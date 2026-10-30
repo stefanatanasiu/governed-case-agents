@@ -1,0 +1,11 @@
+# Agent manifests (ADR-003, layer 3): the only tools each agent is built with, and their action classes.
+# Ceilings are constants in scenario code (layer 2). Loading fails if a tool exceeds its agent's ceiling or
+# declares DECIDE, so CI catches an over-privileged manifest before it ships.
+# Agents join this file as their slice is built.
+version: 0.1.0
+agents:
+  filing_completeness:
+    tools:
+      get_filing: {class: READ}
+      run_checklist: {class: READ}
+      send_form_b_notice: {class: ACT}

@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Local runtime state (cases, audit trails, checkpoints, outbox)
+.gca/
+
+# Secrets and local settings
+.env
+*.local.json
+*.local.ps1

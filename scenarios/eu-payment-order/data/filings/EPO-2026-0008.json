@@ -1,0 +1,26 @@
+{
+  "filing_id": "EPO-2026-0008",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Odra Tekstylia Sp. z o.o.",
+    "address": "ul. Wzorcowa 8, 50-001 Wrocław",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Šiaurės Prekyba",
+    "address": "Pavyzdžių g. 7, LT-01100 Vilnius",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "1250.00",
+  "currency": null,
+  "interest": {
+    "demanded": false
+  },
+  "claim_description": "Supply of 300 metres of upholstery fabric under order ZAM-88 of 12 July 2026, delivered on 25 July 2026; invoice 88/07/2026 is unpaid.",
+  "evidence_description": "Order ZAM-88, invoice 88/07/2026 and the courier's proof of delivery.",
+  "declaration_signed": true,
+  "signed_on": "2026-10-12"
+}

@@ -1,0 +1,47 @@
+# Form A completeness rules, Regulation (EC) No 1896/2006 (ADR-012: versioned rule pack).
+# D-codes can be completed or rectified on Form B (Art. 9). X01 is a possible ground for rejection
+# (Art. 11) and is referred to a judge: no agent may act on it.
+version: form-a-rules-0.1.0
+effective_from: 2026-10-30
+rectification_days: 30   # [verify] the time limit is set by the court under Art. 9(2)
+codes:
+  D01:
+    title: Parties
+    article: Art. 7(2)(a)
+    rectifiable: true
+    notice: Give the full name and address, including the country, of the claimant and of the defendant.
+  D02:
+    title: Amount of the claim
+    article: Art. 7(2)(b) and Art. 4
+    rectifiable: true
+    notice: State the principal amount claimed, which must be a specific amount that has fallen due, and its currency.
+  D03:
+    title: Interest
+    article: Art. 7(2)(c)
+    rectifiable: true
+    notice: Where interest is claimed, state the interest rate or its legal basis, and the date from which it runs.
+  D04:
+    title: Cause of action
+    article: Art. 7(2)(d)
+    rectifiable: true
+    notice: Describe the circumstances on which the claim is based, for example the contract, the goods or services and the relevant dates.
+  D05:
+    title: Evidence
+    article: Art. 7(2)(e)
+    rectifiable: true
+    notice: Describe the evidence supporting the claim, for example contracts, invoices or delivery notes.
+  D06:
+    title: Jurisdiction
+    article: Art. 7(2)(f)
+    rectifiable: true
+    notice: State the grounds on which the court has jurisdiction.
+  D07:
+    title: Declaration and signature
+    article: Art. 7(3) and Art. 7(6)
+    rectifiable: true
+    notice: Sign and date the declaration that the information provided is true to the best of your knowledge.
+  X01:
+    title: Cross-border case
+    article: Art. 3 and Art. 11(1)(a)
+    rectifiable: false
+    notice: null

@@ -1,0 +1,13 @@
+# Runtime autonomy policy (ADR-003, layer 4). This is governed data: every change, including a promotion,
+# demotion or suspension, is approved by a named governance role and recorded in the audit trail.
+# Modes: shadow | pre_approval | post_review | suspended. They apply to PROPOSE and ACT actions only.
+version: 2026.10.30-1
+default_mode: pre_approval
+agents:
+  filing_completeness:
+    mode: pre_approval
+    approver_role: registrar
+    bounds:
+      send_form_b_notice:
+        # Rectifiable under Art. 9. X-codes are possible grounds for rejection and go to a judge.
+        deficiency_codes: [D01, D02, D03, D04, D05, D06, D07]

@@ -1,0 +1,26 @@
+{
+  "filing_id": "EPO-2026-0005",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Wisła Consulting S.A.",
+    "address": "ul. Testowa 5, 30-001 Kraków",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Šiaurės Prekyba",
+    "address": "Pavyzdžių g. 7, LT-01100 Vilnius",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "3900.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": false
+  },
+  "claim_description": "Money owed for services.",
+  "evidence_description": "Consulting agreement CA-17 and invoices 17/2026 and 18/2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-10-07"
+}

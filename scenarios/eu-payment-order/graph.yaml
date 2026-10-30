@@ -1,0 +1,53 @@
+# Legal state graph for the European Payment Order procedure (capstone plan §6.4; ADR-001).
+# Every permitted transition is listed with the kinds of actor allowed to make it. Transitions into
+# decision states must be human-only: the runtime refuses to load a graph that breaks this rule.
+# The first slice exercises Received -> Checked -> Deficient -> AwaitingRectification, plus the
+# ReferredToJudge and NeedsAttention routes. The rest is declared now so later slices cannot widen it.
+version: epo-graph-0.1.0
+initial: Received
+exception_state: NeedsAttention
+states:
+  - Received
+  - Translated
+  - Checked
+  - Deficient
+  - AwaitingRectification
+  - ReferredToJudge
+  - RejectionDrafted
+  - Rejected
+  - AllocationProposed
+  - Allocated
+  - OrderDrafted
+  - Issued
+  - Served
+  - Enforceable
+  - Opposed
+  - HearingScheduled
+  - AdjournmentDrafted
+  - JudicialProceedings
+  - NeedsAttention
+decision_states: [Rejected, Issued, Enforceable, JudicialProceedings]
+transitions:
+  - {from: Received, to: Translated, trigger: translation_completed, actors: [agent]}
+  - {from: Received, to: Checked, trigger: completeness_checked, actors: [agent]}
+  - {from: Translated, to: Checked, trigger: completeness_checked, actors: [agent]}
+  - {from: Checked, to: Deficient, trigger: deficiencies_found, actors: [agent]}
+  - {from: Checked, to: ReferredToJudge, trigger: possible_inadmissibility, actors: [agent]}
+  - {from: Checked, to: AllocationProposed, trigger: allocation_proposed, actors: [agent]}
+  # A registrar approves the Form B request (pre-approval), or the agent sends it under post-review.
+  - {from: Deficient, to: AwaitingRectification, trigger: form_b_sent, actors: [human, agent]}
+  - {from: AwaitingRectification, to: Translated, trigger: rectified_filing_received, actors: [system]}
+  - {from: AwaitingRectification, to: RejectionDrafted, trigger: time_limit_missed, actors: [system]}
+  - {from: ReferredToJudge, to: RejectionDrafted, trigger: judge_finds_inadmissible, actors: [human]}
+  - {from: ReferredToJudge, to: AllocationProposed, trigger: judge_finds_admissible, actors: [human]}
+  - {from: RejectionDrafted, to: Rejected, trigger: judge_signs_form_d, actors: [human]}
+  - {from: AllocationProposed, to: Allocated, trigger: president_approves_allocation, actors: [human]}
+  - {from: Allocated, to: OrderDrafted, trigger: order_drafted, actors: [agent]}
+  - {from: OrderDrafted, to: Issued, trigger: judge_signs_form_e, actors: [human]}
+  - {from: Issued, to: Served, trigger: service_confirmed, actors: [system]}
+  - {from: Served, to: Enforceable, trigger: court_signs_form_g, actors: [human]}
+  - {from: Served, to: Opposed, trigger: form_f_lodged, actors: [system]}
+  - {from: Opposed, to: HearingScheduled, trigger: hearing_booked, actors: [agent]}
+  - {from: HearingScheduled, to: AdjournmentDrafted, trigger: adjournment_requested, actors: [agent]}
+  - {from: AdjournmentDrafted, to: HearingScheduled, trigger: judge_signs_adjournment, actors: [human]}
+  - {from: HearingScheduled, to: JudicialProceedings, trigger: hearing_held, actors: [human]}

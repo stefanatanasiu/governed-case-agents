@@ -1,0 +1,26 @@
+{
+  "filing_id": "EPO-2026-0002",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "de",
+  "claimant": {
+    "name": "Nordlicht Logistik GmbH",
+    "address": "Musterkai 3, 20457 Hamburg",
+    "country": "DE"
+  },
+  "defendant": {
+    "name": "UAB Baltijos Transportas",
+    "address": null,
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "12650.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": false
+  },
+  "claim_description": "Road freight services Hamburg to Kaunas under transport order TO-4471 of 4 April 2026, performed between 7 and 9 April 2026; invoice 2026-0412 of 10 April 2026 is unpaid.",
+  "evidence_description": "",
+  "declaration_signed": true,
+  "signed_on": "2026-09-28"
+}

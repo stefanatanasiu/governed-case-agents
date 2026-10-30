@@ -1,0 +1,26 @@
+{
+  "filing_id": "EPO-2026-0006",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "lv",
+  "claimant": {
+    "name": "SIA Daugava Food",
+    "address": "Parauga iela 9, Rīga, LV-1010",
+    "country": "LV"
+  },
+  "defendant": {
+    "name": "UAB Šiaurės Prekyba",
+    "address": "Pavyzdžių g. 7, LT-01100 Vilnius",
+    "country": "LT"
+  },
+  "jurisdiction_ground": null,
+  "principal_amount": "980.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": false
+  },
+  "claim_description": "Delivery of 120 boxes of frozen fish products on 2 August 2026 under purchase order PO-5521; invoice 5521 of 2 August 2026 is unpaid.",
+  "evidence_description": "Purchase order PO-5521, invoice 5521 and CMR consignment note 0802.",
+  "declaration_signed": false,
+  "signed_on": null
+}

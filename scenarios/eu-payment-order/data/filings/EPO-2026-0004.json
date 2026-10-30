@@ -1,0 +1,26 @@
+{
+  "filing_id": "EPO-2026-0004",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "lt",
+  "claimant": {
+    "name": "UAB Žalgirio Statyba",
+    "address": "Bandomoji g. 2, LT-44100 Kaunas",
+    "country": "LT"
+  },
+  "defendant": {
+    "name": "UAB Šiaurės Prekyba",
+    "address": "Pavyzdžių g. 7, LT-01100 Vilnius",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "2150.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": false
+  },
+  "claim_description": "Renovation of the defendant's office premises under contract R-2026-03 of 10 February 2026; the work was accepted on 30 March 2026 but invoice 0330 remains unpaid.",
+  "evidence_description": "Contract R-2026-03, signed acceptance certificate of 30 March 2026 and invoice 0330.",
+  "declaration_signed": true,
+  "signed_on": "2026-10-05"
+}

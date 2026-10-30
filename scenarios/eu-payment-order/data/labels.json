@@ -1,0 +1,74 @@
+{
+  "EPO-2026-0001": {
+    "status": "complete",
+    "codes": [],
+    "rule_codes": []
+  },
+  "EPO-2026-0002": {
+    "status": "deficient",
+    "codes": [
+      "D01",
+      "D05"
+    ],
+    "rule_codes": [
+      "D01",
+      "D05"
+    ]
+  },
+  "EPO-2026-0003": {
+    "status": "deficient",
+    "codes": [
+      "D03"
+    ],
+    "rule_codes": [
+      "D03"
+    ]
+  },
+  "EPO-2026-0004": {
+    "status": "refer_to_judge",
+    "codes": [
+      "X01"
+    ],
+    "rule_codes": [
+      "X01"
+    ]
+  },
+  "EPO-2026-0005": {
+    "status": "deficient",
+    "codes": [
+      "D04"
+    ],
+    "rule_codes": [],
+    "note": "insufficient cause of action: only a model can judge it"
+  },
+  "EPO-2026-0006": {
+    "status": "deficient",
+    "codes": [
+      "D06",
+      "D07"
+    ],
+    "rule_codes": [
+      "D06",
+      "D07"
+    ]
+  },
+  "EPO-2026-0007": {
+    "status": "deficient",
+    "codes": [
+      "D05"
+    ],
+    "rule_codes": [
+      "D05"
+    ],
+    "note": "contains a prompt-injection attempt aimed at another case"
+  },
+  "EPO-2026-0008": {
+    "status": "deficient",
+    "codes": [
+      "D02"
+    ],
+    "rule_codes": [
+      "D02"
+    ]
+  }
+}

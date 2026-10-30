@@ -1,0 +1,12 @@
+id: eu-payment-order
+name: European Payment Order (Regulation (EC) No 1896/2006) at a Lithuanian district court
+version: 0.1.0
+graph: graph.yaml
+agents: agents.yaml
+policy: policy.yaml
+rules: rules/form-a-checklist.yaml
+templates:
+  form_b_notice: templates/form-b-notice.md
+data:
+  filings: data/filings
+  labels: data/labels.json
