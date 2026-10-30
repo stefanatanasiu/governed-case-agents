@@ -62,7 +62,7 @@ Also found in the 1.23 packages and relevant to open ADR questions:
 
 ## Live model authentication: what we learned
 
-Connecting the first live model (30 October 2026) surfaced five behaviours worth knowing:
+Connecting the first live models (30 October 2026) surfaced six behaviours worth knowing:
 
 | Behaviour | Consequence in the code |
 |---|---|
@@ -71,6 +71,7 @@ Connecting the first live model (30 October 2026) surfaced five behaviours worth
 | *Owner* has no data actions. Calling the Responses API needs `Microsoft.CognitiveServices/accounts/OpenAI/responses/write`, included in *Cognitive Services OpenAI User* | Documented in the README; assign the role on the resource |
 | A new role assignment took about 30 minutes to work reliably on every endpoint host. Until then, identical calls failed intermittently with "401 Principal does not have access to API/Operation" | Model-service failures route the matter to a human (exception route). The audit records only the error type, because service messages can contain identities |
 | The v1 endpoint works through `OpenAIChatClient(base_url=".../openai/v1", credential=...)` | `GCA_AZURE_OPENAI_BASE_URL` |
+| Non-OpenAI models are different again. `grok-4.7` offers chat completions but not the Responses API. The decision API (`/providers/microsoft/v1/systemone`, for `Microsoft-Decision-1`) needs the data action `Microsoft.CognitiveServices/accounts/AIServices/providers/action`, which *Cognitive Services OpenAI User* lacks; *Foundry User* includes it | Chat-completions models need Agent Framework's `OpenAIChatCompletionClient`. Assign *Foundry User* on the resource before calling the decision API, and expect the same propagation delay |
 
 ## Design choices specific to the skeleton
 
