@@ -9,22 +9,33 @@ permissions:
 
 jobs:
   test:
+    name: test (${{ matrix.profile }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The README quick start; tests that need the model clients skip.
+          - profile: minimal
+            extras: dev
+          # Adds the model clients, so the factory tests run too.
+          - profile: full
+            extras: dev,openai,foundry
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install
-        run: pip install -e ".[dev]"
+        run: pip install -e ".[${{ matrix.extras }}]"
       - name: Lint
         run: ruff check src tests
       - name: Test (includes ADR confirmation tests and the manifest check against ceilings)
-        run: pytest -q
+        run: pytest -q -rs
       - name: Evaluate completeness against the labelled set
         run: gca eval --json eval-report.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: eval-report
+          name: eval-report-${{ matrix.profile }}
           path: eval-report.json
