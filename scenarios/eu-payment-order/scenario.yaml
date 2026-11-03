@@ -10,15 +10,19 @@ order_rules: rules/orders.yaml
 glossary: rules/glossary.yaml
 decisions: rules/decisions.yaml
 autonomy: rules/autonomy.yaml
+scheduling: rules/scheduling.yaml
 templates:
   form_b_notice: templates/form-b-notice.md
   form_d_rejection: templates/form-d-rejection.md   # [verify] the Article 11 wording with a legal expert
   form_d_inadmissible: templates/form-d-inadmissible.md
   form_e_order: templates/form-e-order.md           # [verify] the Article 12 wording with a legal expert
   form_g_enforceability: templates/form-g-enforceability.md
+  hearing_notice: templates/hearing-notice.md
+  adjournment_order: templates/adjournment-order.md       # [verify] the wording with a legal expert
 data:
   filings: data/filings
   labels: data/labels.json
   rectifications: data/rectifications.json
   roster: data/roster.json
   translations: data/translations.json
+  calendars: data/calendars.json

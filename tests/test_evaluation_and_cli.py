@@ -1,9 +1,16 @@
 """The evaluation harness and the command line."""
 
+import asyncio
 from pathlib import Path
+
+from test_drafting import drafted, signed_by
 
 from governed_case_agents.cli import main
 from governed_case_agents.scenarios.eu_payment_order.evaluation import EvalReport, FilingResult, evaluate_completeness
+from governed_case_agents.scenarios.eu_payment_order.runtime import Runtime
+from governed_case_agents.scenarios.eu_payment_order.workflow import record_service, sign_order
+
+CASE = "EPO-2026-0001"
 
 
 async def test_harness_runs_the_labelled_set_through_the_workflow(tmp_path):
@@ -47,3 +54,35 @@ def test_cli_runs_a_matter_through_the_gate(tmp_path, pack_dir: Path, capsys):
     assert "AwaitingRectification" in capsys.readouterr().out
     assert main(["--state", state, "audit", "EPO-2026-0006", "--party-view"]) == 0
     assert "verified" in capsys.readouterr().out
+
+
+def test_cli_negotiates_books_adjourns_and_holds_a_hearing(tmp_path, filing, capsys):
+    state = tmp_path / "state"
+    rt = Runtime.create(state)
+    request = asyncio.run(drafted(rt, filing))
+    asyncio.run(sign_order(rt, CASE, signed_by(request)))
+    asyncio.run(record_service(rt, CASE))
+    args = ["--state", str(state)]
+    assert main([*args, "oppose", CASE, "--representative", "portal"]) == 0
+    out = capsys.readouterr().out
+    assert "waits for the defendant" in out and f"gca answer-offer {CASE} --party defendant" in out
+    assert main([*args, "answer-offer", CASE, "--party", "defendant", "--cannot", "9"]) == 1
+    assert main([*args, "answer-offer", CASE, "--party", "defendant"]) == 0
+    assert f"Decide with: gca book {CASE} --approve" in capsys.readouterr().out
+    assert main([*args, "hearing", CASE]) == 0
+    out = capsys.readouterr().out
+    assert "Attempt 1, round 1" in out and "defendant: through portal" in out and "Outcome:" in out
+    assert main([*args, "book", CASE, "--approve", "--by", "registrar-7"]) == 0
+    assert "HearingScheduled" in capsys.readouterr().out
+    assert main([*args, "adjourn", CASE, "--party", "defendant", "--reason", "Our lawyer is ill."]) == 0
+    judge = Runtime.create(state).store.get(CASE)["judge"]
+    assert f"gca sign-adjournment {CASE} --by {judge}" in capsys.readouterr().out
+    assert main([*args, "sign-adjournment", CASE, "--by", judge, "--decline"]) == 0
+    assert "HearingScheduled" in capsys.readouterr().out
+    assert main([*args, "hearing-held", CASE, "--by", judge]) == 0
+    assert "JudicialProceedings" in capsys.readouterr().out
+
+
+def test_cli_simulates_scheduling_without_conflicts(tmp_path, capsys):
+    assert main(["--state", str(tmp_path), "simulate-scheduling", "--hearings", "60"]) == 0
+    assert "Double bookings of a judge, courtroom or interpreter: 0" in capsys.readouterr().out

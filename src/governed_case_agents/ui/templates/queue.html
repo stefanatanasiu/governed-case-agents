@@ -78,6 +78,19 @@
     {% else %}
     <p class="empty">None. The gate screens every application before any agent reads it.</p>
     {% endif %}
+    <h3>Hearing bookings <span class="count">{{ bookings|length }}</span></h3>
+    {% if bookings %}
+    <ul class="queue-list">
+      {% for c in bookings %}
+      <li><a class="queue-item" href="/cases/{{ c.case_id }}#hearing">
+        <span class="queue-main"><strong>{{ c.case_id }}</strong> {{ c.claimant }} v. {{ c.defendant }}</span>
+        <span class="queue-sub">{{ c.booking_slot }}: the slot both parties can attend. Approve, or offer new slots.</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">None. After an opposition, the solver and the parties' agents agree a slot, and the booking comes here.</p>
+    {% endif %}
     <h3>Post-review <span class="count">{{ reviews|length }}</span></h3>
     {% if reviews %}
     <ul class="queue-list">

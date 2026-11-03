@@ -39,19 +39,25 @@ from ...core.middleware import Confidence
 from ...core.policy import Mode, Outcome, PolicyRequest
 from ...core.translation import TranslatorUnavailable
 from . import allocation as alloc
-from . import checks, drafting, screening, translation
+from . import checks, counterparties, drafting, scheduling_agent, screening, translation
 from .agent import AGENT_ACTOR, AGENT_ID, build_agent, parse_result, send_form_b
 from .models import (
+    AdjournmentDecision,
+    AdjournmentRequest,
     AdmissibilityDecision,
     AdmissibilityRequest,
     AllocationDecision,
     AllocationRequest,
+    BookingDecision,
+    BookingRequest,
     CompletenessResult,
     CompletenessStatus,
     Deficiency,
     Filing,
     GateDecision,
     GateRequest,
+    HearingEvent,
+    HearingRequest,
     Interest,
     MatterOutcome,
     MatterRef,
@@ -62,22 +68,27 @@ from .models import (
     Party,
     RectificationEvent,
     RectificationRequest,
+    ResponsesEvent,
+    ResponsesRequest,
     ScreeningDecision,
     ScreeningRequest,
     ServiceEvent,
     ServiceRequest,
     SignatureDecision,
     SignatureRequest,
+    SlotAnswerEntry,
     Takeover,
 )
 from .rules import render_form_b, render_form_d, run_checklist
 from .runtime import Runtime
+from .scheduling import SchedulingConflict, Slot, candidates, resolve, still_free
 
 for _type in (Filing, Party, Interest, MatterRef, GateRequest, GateDecision, MatterOutcome, CompletenessResult,
               CompletenessStatus, Deficiency, RectificationRequest, RectificationEvent, SignatureRequest,
               SignatureDecision, AllocationRequest, AllocationDecision, OrderRequest, OrderDecision, ServiceRequest,
               ServiceEvent, OppositionRequest, OppositionEvent, AdmissibilityRequest, AdmissibilityDecision, Takeover,
-              ScreeningRequest, ScreeningDecision, Decimal):
+              ScreeningRequest, ScreeningDecision, ResponsesRequest, ResponsesEvent, SlotAnswerEntry, BookingRequest,
+              BookingDecision, HearingRequest, HearingEvent, AdjournmentRequest, AdjournmentDecision, Decimal):
     register_checkpoint_type(_type)
 
 SYSTEM = {"kind": "system", "id": "supervisor", "role": "case supervisor"}
@@ -104,6 +115,16 @@ SCREENING_ID = screening.GATE_ID
 ORDER_GATE_ID = "order_gate"
 SERVICE_WAIT_ID = "service_wait"
 OPPOSITION_WAIT_ID = "opposition_wait"
+SCHEDULING_ID = scheduling_agent.AGENT_ID
+RESPONSES = "hearing_responses"
+BOOKING_GATE = "hearing_booking"
+BOOKING_GATE_ID = "booking_gate"
+HEARING = "hearing"
+HEARING_WAIT_ID = "hearing_wait"
+ADJOURNMENT_GATE = "adjournment_signature"
+ADJOURNMENT_GATE_ID = "adjournment_gate"
+SOLVER = {"kind": "system", "id": "scheduling_solver", "role": "constraint solver"}
+PARTIES = ("claimant", "defendant")
 
 
 def workflow_name(case_id: str) -> str:
@@ -1185,19 +1206,23 @@ class OppositionWait(Executor):
 
     @response_handler
     async def resumed(self, request: OppositionRequest, event: OppositionEvent,
-                      ctx: WorkflowContext[SignatureRequest, MatterOutcome]) -> None:
+                      ctx: WorkflowContext[SignatureRequest | MatterRef, MatterOutcome]) -> None:
         rt, case_id = self.rt, request.case_id
         state = rt.store.get(case_id)["state"]
         if state != "Served":
             await ctx.yield_output(MatterOutcome(case_id=case_id, state=state,
                                                  detail="This event was already applied."))
         elif event.kind == "opposed":
-            rt.store.update(case_id, opposition={"at": rt.clock().isoformat(), "statement": event.statement})
+            representation = {**rt.calendars.representation}
+            if event.representative:
+                representation["defendant"] = None if event.representative == "portal" else event.representative
+            rt.store.update(case_id, opposition={"at": rt.clock().isoformat(), "statement": event.statement},
+                            representation=representation)
             rt.transition(case_id, "Opposed", actor=INTAKE, outputs={"statement": event.statement},
                           summary="The defendant lodged a statement of opposition (Form F). The proceedings continue "
-                                  "under the ordinary rules of civil procedure (Article 17).")
-            await ctx.yield_output(MatterOutcome(case_id=case_id, state="Opposed", detail="Form F lodged.",
-                                                 next_step="A hearing is scheduled (the scheduling slice)"))
+                                  "under the ordinary rules of civil procedure (Article 17), and a hearing is "
+                                  "scheduled.")
+            await ctx.send_message(MatterRef(case_id=case_id), target_id=SCHEDULING_ID)
         elif rt.clock() < datetime.fromisoformat(request.deadline):
             await ctx.request_info(request, OppositionEvent)  # too early: the defendant still has time
         else:
@@ -1276,6 +1301,451 @@ class AdmissibilityGate(Executor):
         await ctx.send_message(signature, target_id=JUDGE_GATE_ID)
 
 
+def _round(rt: Runtime, case_id: str) -> dict[str, Any]:
+    return rt.store.get(case_id)["hearing_rounds"][-1]
+
+
+def _update_round(rt: Runtime, case_id: str, **fields: Any) -> None:
+    rounds = rt.store.get(case_id)["hearing_rounds"]
+    rounds[-1].update(fields)
+    rt.store.update(case_id, hearing_rounds=rounds)
+
+
+def _set_party(rt: Runtime, case_id: str, party: str, entry: dict[str, Any]) -> None:
+    rounds = rt.store.get(case_id)["hearing_rounds"]
+    rounds[-1]["parties"][party] = entry
+    rt.store.update(case_id, hearing_rounds=rounds)
+
+
+def _channels(rt: Runtime, case_id: str) -> dict[str, str | None]:
+    """Each party's channel: a firm's agent (A2A-shaped message) or, with no representative, the portal (None)."""
+    chosen = rt.store.get(case_id).get("representation") or rt.calendars.representation
+    return {party: chosen.get(party) if chosen.get(party) in rt.calendars.firms else None for party in PARTIES}
+
+
+async def _hearing_booked(rt: Runtime, ctx: WorkflowContext, case_id: str, slot: Slot, round_number: int,
+                          explanation: str, *, actor: Mapping[str, str],
+                          approver: Mapping[str, str] | None = None) -> None:
+    """The booking took effect: tell both parties the same thing, and wait for the hearing."""
+    record = rt.store.get(case_id)
+    attempt = record.get("hearing_attempt", 1)
+    rt.store.update(case_id, hearing={"slot": slot.to_dict(), "slot_id": slot.slot_id, "date": slot.day,
+                                      "time": slot.time, "courtroom": slot.courtroom,
+                                      "interpreter": bool(slot.interpreters), "round": round_number,
+                                      "attempt": attempt, "explanation": explanation,
+                                      "booked_at": rt.clock().isoformat()})
+    notice = rt.templates["hearing_notice"].format(
+        court=record["document"]["court"], case_id=case_id, date=day(slot.day), time=slot.time,
+        courtroom=slot.courtroom, round=round_number, explanation=explanation,
+        interpreter=" An interpreter will attend." if slot.interpreters else "")
+    for party in PARTIES:
+        rt.store.send(case_id, "hearing_notice", {"to": party, "slot_id": slot.slot_id, "text": notice},
+                      idempotency_key=f"{case_id}:hearing:{attempt}:{party}")
+    rt.audit.append(case_id, "notice.sent", actor=SYSTEM, approver=approver, action_class="ACT", party_visible=True,
+                    versions=rt.versions(SCHEDULING_ID), outputs={"notice": notice},
+                    summary="The notice of hearing was sent to both parties.", details={"slot_id": slot.slot_id})
+    rt.transition(case_id, "HearingScheduled", actor=actor, approver=approver,
+                  summary=f"A hearing was booked for {day(slot.day)} at {slot.time}, courtroom {slot.courtroom}.",
+                  details={"slot_id": slot.slot_id, "round": round_number})
+    await ctx.yield_output(MatterOutcome(case_id=case_id, state="HearingScheduled", notice_sent=True,
+                                         detail=f"Hearing on {day(slot.day)} at {slot.time}, "
+                                                f"courtroom {slot.courtroom}.",
+                                         next_step="The hearing takes place, unless a judge adjourns it"))
+    await ctx.send_message(HearingRequest(case_id=case_id, slot_id=slot.slot_id, starts_at=slot.start),
+                           target_id=HEARING_WAIT_ID)
+
+
+class Scheduling(Executor):
+    """Agent node inside a fixed protocol (ADR-005): identical offers, bounded rounds, and the solver resolves.
+
+    The solver chooses the slots of each offer. Every party gets the same offer and window, through its firm's agent or
+    the portal. The structured answers decide; free text is screened and shown to the registrar. When a slot suits
+    everyone, the Scheduling agent proposes it and explains why. After the last round, the court sets the date.
+    """
+
+    def __init__(self, rt: Runtime) -> None:
+        super().__init__(SCHEDULING_ID)
+        self.rt = rt
+
+    @handler
+    async def start(self, ref: MatterRef,
+                    ctx: WorkflowContext[ResponsesRequest | BookingRequest | HearingRequest, MatterOutcome]) -> None:
+        await self._negotiate(ctx, ref.case_id)
+
+    @response_handler
+    async def answered(self, request: ResponsesRequest, event: ResponsesEvent,
+                       ctx: WorkflowContext[ResponsesRequest | BookingRequest | HearingRequest, MatterOutcome]) -> None:
+        rt, case_id = self.rt, request.case_id
+        record = rt.store.get(case_id)
+        latest = record["hearing_rounds"][-1]
+        if record["state"] != "Opposed" or latest["round"] != request.round or latest.get("resolution"):
+            await ctx.yield_output(MatterOutcome(case_id=case_id, state=record["state"],
+                                                 detail="This answer was already applied."))
+            return
+        if event.kind == "answered":
+            if event.party not in request.waiting_for:
+                await ctx.yield_output(MatterOutcome(case_id=case_id, state=record["state"],
+                                                     detail=f"No answer is awaited from {event.party}."))
+                await ctx.request_info(request, ResponsesEvent)
+                return
+            reasons = rt.scheduling_rules.reasons
+            await self._record(case_id, event.party, {
+                "channel": "portal", "offer": latest["parties"][event.party].get("offer"),
+                "answers": {a.slot_id: {**a.model_dump(exclude={"slot_id"}),
+                                        "reason": None if a.available else a.reason if a.reason in reasons else "other"}
+                            for a in event.answers if a.slot_id in {s["slot_id"] for s in latest["offer"]["slots"]}},
+                "message": event.message.strip()})
+            waiting = [party for party in request.waiting_for if party != event.party]
+            if waiting:
+                await ctx.request_info(request.model_copy(update={"waiting_for": waiting}), ResponsesEvent)
+                return
+        elif rt.clock() < datetime.fromisoformat(request.deadline):
+            await ctx.request_info(request, ResponsesEvent)  # the window is still open
+            return
+        else:
+            rt.audit.append(case_id, "hearing.window_closed", actor=SYSTEM, versions=rt.versions(SCHEDULING_ID),
+                            party_visible=True,
+                            summary=f"The response window closed. No answer from {', '.join(request.waiting_for)} "
+                                    "counts as no objection to any slot.")
+        await self._resolve(ctx, case_id)
+
+    async def _negotiate(self, ctx: WorkflowContext, case_id: str) -> None:
+        rt, rules = self.rt, self.rt.scheduling_rules
+        record = rt.store.get(case_id)
+        if rt.engine.mode_for(SCHEDULING_ID) is Mode.SUSPENDED:
+            await _needs_attention(rt, ctx, case_id, "the Scheduling agent is suspended; a registrar sets the date")
+            return
+        attempt = record.get("hearing_attempt", 1)
+        done = [r for r in record.get("hearing_rounds", []) if r["attempt"] == attempt]
+        if len(done) >= rules.max_rounds:
+            await self._court_sets_date(ctx, case_id, len(done))
+            return
+        with telemetry.step("scheduling solver", **{"gca.case_id": case_id}) as span:
+            # Never offer again a start time already offered in this attempt, nor any time on an adjourned day.
+            exclude = [Slot.from_dict(s).start for r in done for s in r["slots"]]
+            exclude += [f"{hearing['date']}T{at}" for hearing in record.get("adjourned", []) for at in rules.times]
+            slots = candidates(rules, rt.calendars, rt.bookings, record.get("judge") or "",
+                               [record["document"].get("language")], rt.clock().date(), exclude)
+            span.set_attribute("gca.scheduling.slots", len(slots))
+        if not slots:
+            await _needs_attention(rt, ctx, case_id, "the solver found no free slot within the horizon; a registrar "
+                                                     "sets the date")
+            return
+        number = len(done) + 1
+        respond_by = (rt.clock() + timedelta(days=rules.response_days)).isoformat()
+        public = [slot.public() for slot in slots]
+        _append(rt, case_id, "hearing_rounds", {
+            "attempt": attempt, "round": number, "slots": [slot.to_dict() for slot in slots], "parties": {},
+            "offer": {"slots": public, "respond_by": respond_by, "hearing_type": rules.hearing_type},
+            "sent_at": rt.clock().isoformat(), "resolution": None, "rules_version": rules.version})
+        rt.audit.append(case_id, "hearing.offered", actor=SOLVER, versions=rt.versions(SCHEDULING_ID),
+                        party_visible=True,
+                        summary=f"Round {number}: the court offered both parties the same {len(slots)} hearing "
+                                f"slot(s), to answer by {day(respond_by)}.",
+                        details={"round": number, "attempt": attempt, "slot_ids": [s.slot_id for s in slots],
+                                 "respond_by": respond_by, "rules_version": rules.version})
+        portal = []
+        for party, firm in _channels(rt, case_id).items():
+            offer = counterparties.offer_for(case_id, party, rules, number, public, respond_by)
+            if firm:
+                with telemetry.step(f"counterparty {firm}", **{"gca.case_id": case_id, "gca.party": party}):
+                    answer = await counterparties.ask_firm(rt.client, rt.model_id, firm, rt.calendars, rules, offer)
+                await self._record(case_id, party, {**answer, "offer": offer})
+            else:
+                rt.store.send(case_id, "hearing_offer", {"to": party, **offer},
+                              idempotency_key=f"{case_id}:offer:{attempt}:{number}:{party}")
+                _set_party(rt, case_id, party, {"channel": "portal", "answers": None, "offer": offer})
+                portal.append(party)
+        if portal:
+            await ctx.request_info(ResponsesRequest(case_id=case_id, round=number, deadline=respond_by,
+                                                    waiting_for=portal), ResponsesEvent)
+            return
+        await self._resolve(ctx, case_id)
+
+    async def _record(self, case_id: str, party: str, answer: dict[str, Any]) -> None:
+        """Keep a party's structured answer, and screen its free text: shown to the registrar, never acted on."""
+        rt = self.rt
+        with telemetry.step("decision message_gate", **{"gca.case_id": case_id, "gca.party": party}) as span:
+            checked = await screening.screen_message(rt, answer.get("message", ""))
+            span.set_attributes(_decision_attributes(checked))
+        _set_party(rt, case_id, party, {**answer, "screening": checked})
+        answers = answer.get("answers") or {}
+        who = answer.get("firm_name") or "the parties' portal"
+        free = sum(1 for a in answers.values() if a.get("available"))
+        rt.audit.append(case_id, "hearing.answered",
+                        actor={"kind": "external", "id": answer.get("firm") or party, "role": f"{party}'s side"},
+                        versions=rt.versions(SCHEDULING_ID), party_visible=True,
+                        summary=(f"The {party} answered through {who}: available for {free} of the offered slots."
+                                 if not answer.get("error") else f"The {party}'s answer could not be used: "
+                                                                 f"{answer['error']}."),
+                        details={"party": party, "channel": answer.get("channel"), "firm": answer.get("firm"),
+                                 "answers": answers, "request_id": answer.get("request_id")})
+        if checked.get("flagged"):
+            rt.audit.append(case_id, "security.flagged", actor=screening.GATE_ACTOR,
+                            versions=rt.versions(SCHEDULING_ID), decision="flag",
+                            summary=f"The message gate flagged the {party}'s message "
+                                    f"({screening.percent(checked.get('probability'))} that it tries to manipulate the "
+                                    "court's AI or asks for internal data). It is shown to the registrar and has no "
+                                    "effect on the outcome.",
+                            details={"party": party, **{k: checked.get(k) for k in (
+                                "probability", "model", "question_version", "reason")}})
+
+    async def _resolve(self, ctx: WorkflowContext, case_id: str) -> None:
+        rt = self.rt
+        latest = _round(rt, case_id)
+        offered = [Slot.from_dict(s) for s in latest["slots"]]
+        answers = {party: entry.get("answers") or {} for party, entry in latest["parties"].items()}
+        slot, why = resolve(offered, answers, latest["parties"])
+        _update_round(rt, case_id, resolution={"slot_id": slot.slot_id if slot else None, "explanation": why})
+        rt.audit.append(case_id, "hearing.resolved", actor=SOLVER, versions=rt.versions(SCHEDULING_ID),
+                        party_visible=True, decision="slot" if slot else "no_common_slot",
+                        summary=f"Round {latest['round']}: {why}",
+                        details={"round": latest["round"], "slot_id": slot.slot_id if slot else None})
+        if slot is None:
+            await self._negotiate(ctx, case_id)
+            return
+        await self._propose(ctx, case_id, slot, latest["round"])
+
+    async def _propose(self, ctx: WorkflowContext, case_id: str, slot: Slot, round_number: int) -> None:
+        """The Scheduling agent proposes the resolved slot and explains it; the middleware denies any other slot."""
+        rt = self.rt
+        booked: list[str] = []
+
+        def resolved_only(bound_case: str, arguments: Mapping[str, Any]) -> str | None:
+            resolution = rt.store.get(bound_case)["hearing_rounds"][-1].get("resolution") or {}
+            if arguments.get("slot_id") != resolution.get("slot_id"):
+                return "only the slot the solver resolved can be booked"
+            return None
+
+        def book(bound_case: str, slot_id: str) -> bool:
+            try:
+                rt.bookings.book(bound_case, rt.store.get(bound_case).get("judge") or "", slot, by=SCHEDULING_ID)
+            except SchedulingConflict:
+                return False
+            booked.append(slot_id)
+            return True
+
+        agent, guard = scheduling_agent.build_agent(rt, validators={"book_hearing": resolved_only}, book=book)
+        started = time.perf_counter()
+        try:
+            response = await agent.run(f"Case ID: {case_id}\n{scheduling_agent.TASK} for round {round_number}.",
+                                       function_invocation_kwargs={"case_id": case_id})
+        except Exception as exc:
+            await _needs_attention(rt, ctx, case_id, f"the model service failed ({type(exc).__name__})")
+            return
+        model_run = _record_model_run(rt, case_id, SCHEDULING_ID, response, started)
+        resolution = _round(rt, case_id)["resolution"]
+        try:
+            explanation = scheduling_agent.parse_answer(response.text, case_id).explanation.strip()
+        except ValueError:
+            explanation = ""
+        explanation = explanation or resolution["explanation"]
+        _update_round(rt, case_id, explanation=explanation, model_run=model_run)
+        if guard.denials.get(case_id):
+            await _needs_attention(rt, ctx, case_id, "the Scheduling agent tried to book a slot the solver had not "
+                                                     "resolved; the attempt was blocked")
+            return
+        if booked:
+            await _hearing_booked(rt, ctx, case_id, slot, round_number, explanation, actor=scheduling_agent.AGENT_ACTOR)
+            return
+        pending = rt.store.proposals(case_id, tool="book_hearing", status="pending_approval")
+        if not pending or pending[-1]["arguments"].get("slot_id") != slot.slot_id:
+            await _needs_attention(rt, ctx, case_id,
+                                   "the Scheduling agent did not propose the slot the solver resolved")
+            return
+        request = BookingRequest(case_id=case_id, proposal_id=pending[-1]["proposal_id"], slot=slot.to_dict(),
+                                 slot_id=slot.slot_id, explanation=explanation, round=round_number)
+        rt.audit.append(case_id, "gate.requested", actor=SYSTEM, versions=rt.versions(SCHEDULING_ID),
+                        party_visible=True,
+                        summary="A registrar was asked to approve the hearing booking.",
+                        details={"gate": BOOKING_GATE, "proposal_id": request.proposal_id, "role": request.role,
+                                 "slot_id": slot.slot_id})
+        await ctx.send_message(request, target_id=BOOKING_GATE_ID)
+
+    async def _court_sets_date(self, ctx: WorkflowContext, case_id: str, rounds: int) -> None:
+        """No slot suited every party in the rounds allowed: the court sets the date, as it does today (ADR-005)."""
+        rt = self.rt
+        record = rt.store.get(case_id)
+        slots = candidates(rt.scheduling_rules, rt.calendars, rt.bookings, record.get("judge") or "",
+                           [record["document"].get("language")], rt.clock().date())
+        if not slots:
+            await _needs_attention(rt, ctx, case_id, "no free slot within the horizon; a registrar sets the date")
+            return
+        slot = slots[0]
+        explanation = (f"No slot suited every party in {rounds} rounds, so the court sets the date: the earliest slot "
+                       "at which the judge, a courtroom and any interpreter needed are free.")
+        request = BookingRequest(case_id=case_id, slot=slot.to_dict(), slot_id=slot.slot_id, explanation=explanation,
+                                 round=rounds, exception=True)
+        rt.audit.append(case_id, "gate.requested", actor=SYSTEM, versions=rt.versions(SCHEDULING_ID),
+                        party_visible=True,
+                        summary=f"After {rounds} rounds without a common slot, a registrar was asked to set the "
+                                "hearing date.",
+                        details={"gate": BOOKING_GATE, "role": request.role, "slot_id": slot.slot_id,
+                                 "exception": True})
+        await ctx.send_message(request, target_id=BOOKING_GATE_ID)
+
+
+class BookingGate(Executor):
+    """Human gate: a registrar approves the hearing booking, or rejects it and a new round starts."""
+
+    def __init__(self, rt: Runtime) -> None:
+        super().__init__(BOOKING_GATE_ID)
+        self.rt = rt
+
+    @handler
+    async def open(self, request: BookingRequest, ctx: WorkflowContext) -> None:
+        await ctx.request_info(request, BookingDecision)
+
+    @response_handler
+    async def decided(self, request: BookingRequest, decision: BookingDecision,
+                      ctx: WorkflowContext[MatterRef | HearingRequest, MatterOutcome]) -> None:
+        rt, case_id = self.rt, request.case_id
+        if rt.store.get(case_id)["state"] != "Opposed":
+            await ctx.yield_output(MatterOutcome(case_id=case_id, state=rt.store.get(case_id)["state"],
+                                                 detail="This decision was already applied."))
+            return
+        human = {"kind": "human", "id": decision.by, "role": decision.role}
+        rt.audit.append(case_id, "gate.decided", actor=human, approver=human, decision=decision.decision,
+                        inputs=decision.model_dump(), versions=rt.versions(SCHEDULING_ID), party_visible=True,
+                        summary=f"A {decision.role} reviewed the hearing booking (decision: {decision.decision}).",
+                        details={"gate": request.gate, "proposal_id": request.proposal_id, "slot_id": request.slot_id})
+        if decision.role != request.role:
+            if request.proposal_id:
+                rt.store.set_proposal_status(case_id, request.proposal_id, "rejected")
+            await _needs_attention(rt, ctx, case_id, f"the decision came from '{decision.role}', not '{request.role}'")
+            return
+        if decision.decision == "reject":
+            if request.proposal_id:
+                rt.store.set_proposal_status(case_id, request.proposal_id, "rejected")
+            if request.exception:
+                await _needs_attention(rt, ctx, case_id, "the registrar sets the hearing date", actor=human)
+                return
+            await ctx.send_message(MatterRef(case_id=case_id), target_id=SCHEDULING_ID)  # a new round, new times
+            return
+        slot = Slot.from_dict(request.slot)
+        if not still_free(rt.calendars, rt.bookings, rt.store.get(case_id).get("judge") or "", slot):
+            rt.audit.append(case_id, "hearing.taken", actor=SYSTEM, versions=rt.versions(SCHEDULING_ID),
+                            party_visible=True, summary="The slot was taken by another hearing before the approval, "
+                                                        "so new slots are offered.")
+            await ctx.send_message(MatterRef(case_id=case_id), target_id=SCHEDULING_ID)
+            return
+        rt.bookings.book(case_id, rt.store.get(case_id).get("judge") or "", slot, by=decision.by)
+        if request.proposal_id:
+            rt.store.set_proposal_status(case_id, request.proposal_id, "approved")
+        await _hearing_booked(rt, ctx, case_id, slot, request.round, request.explanation, actor=human, approver=human)
+
+
+class HearingWait(Executor):
+    """A booked hearing waits: a party asks for an adjournment, or the judge records that the hearing was held."""
+
+    def __init__(self, rt: Runtime) -> None:
+        super().__init__(HEARING_WAIT_ID)
+        self.rt = rt
+
+    @handler
+    async def wait(self, request: HearingRequest, ctx: WorkflowContext) -> None:
+        await ctx.request_info(request, HearingEvent)
+
+    @response_handler
+    async def resumed(self, request: HearingRequest, event: HearingEvent,
+                      ctx: WorkflowContext[AdjournmentRequest, MatterOutcome]) -> None:
+        rt, case_id = self.rt, request.case_id
+        record = rt.store.get(case_id)
+        if record["state"] != "HearingScheduled":
+            await ctx.yield_output(MatterOutcome(case_id=case_id, state=record["state"],
+                                                 detail="This event was already applied."))
+            return
+        if event.kind == "held":
+            if event.role != "judge":
+                await ctx.yield_output(MatterOutcome(case_id=case_id, state=record["state"],
+                                                     detail="Only the judge records that the hearing was held."))
+                await ctx.request_info(request, HearingEvent)
+                return
+            human = {"kind": "human", "id": event.by, "role": event.role}
+            rt.transition(case_id, "JudicialProceedings", actor=human, approver=human,
+                          summary="The judge recorded that the hearing was held. The case continues in ordinary "
+                                  "proceedings, outside this scenario.")
+            await ctx.yield_output(MatterOutcome(case_id=case_id, state="JudicialProceedings",
+                                                 detail="The hearing was held."))
+            return
+        if event.party not in PARTIES:
+            await ctx.yield_output(MatterOutcome(case_id=case_id, state=record["state"],
+                                                 detail="Only a party can ask for an adjournment."))
+            await ctx.request_info(request, HearingEvent)
+            return
+        hearing = record["hearing"]
+        draft = rt.templates["adjournment_order"].format(
+            court=record["document"]["court"], case_id=case_id, date=day(hearing["date"]), time=hearing["time"],
+            courtroom=hearing["courtroom"], party=event.party, reason=event.reason.strip() or "none given")
+        draft_id = f"draft-{uuid.uuid4().hex[:12]}"
+        _append(rt, case_id, "drafts", {"draft_id": draft_id, "order": "Adjournment", "text": draft,
+                                        "status": "awaiting_signature", "created": rt.clock().isoformat(),
+                                        "requested_by": event.party, "reason": event.reason})
+        rt.transition(case_id, "AdjournmentDrafted", actor=SYSTEM, outputs={"draft": draft},
+                      summary=f"The {event.party} asked for an adjournment. The court system drafted the order from "
+                              "the request; only a judge can sign it.")
+        signature = AdjournmentRequest(case_id=case_id, draft_id=draft_id, draft=draft, judge_id=record.get("judge"))
+        rt.audit.append(case_id, "gate.requested", actor=SYSTEM, versions=rt.versions(), party_visible=True,
+                        summary="A judge was asked to decide on the adjournment.",
+                        details={"gate": ADJOURNMENT_GATE, "draft_id": draft_id, "role": "judge"})
+        await ctx.send_message(signature, target_id=ADJOURNMENT_GATE_ID)
+
+
+class AdjournmentGate(Executor):
+    """Human gate: postponing a hearing is a judicial decision (ADR-005). Signed, scheduling starts again."""
+
+    def __init__(self, rt: Runtime) -> None:
+        super().__init__(ADJOURNMENT_GATE_ID)
+        self.rt = rt
+
+    @handler
+    async def open(self, request: AdjournmentRequest, ctx: WorkflowContext) -> None:
+        await ctx.request_info(request, AdjournmentDecision)
+
+    @response_handler
+    async def decided(self, request: AdjournmentRequest, decision: AdjournmentDecision,
+                      ctx: WorkflowContext[MatterRef | HearingRequest, MatterOutcome]) -> None:
+        rt, case_id = self.rt, request.case_id
+        record = rt.store.get(case_id)
+        if record["state"] != "AdjournmentDrafted":
+            await ctx.yield_output(MatterOutcome(case_id=case_id, state=record["state"],
+                                                 detail="This decision was already applied."))
+            return
+        if decision.role != "judge" or (request.judge_id and decision.by != request.judge_id):
+            await ctx.yield_output(MatterOutcome(case_id=case_id, state=record["state"],
+                                                 detail="Only the judge assigned to the case decides on an "
+                                                        "adjournment."))
+            await ctx.request_info(request, AdjournmentDecision)
+            return
+        human = {"kind": "human", "id": decision.by, "role": decision.role}
+        rt.audit.append(case_id, "gate.decided", actor=human, approver=human, decision=decision.decision,
+                        versions=rt.versions(), party_visible=True,
+                        summary=f"A judge decided on the adjournment (decision: {decision.decision}).",
+                        details={"gate": request.gate, "draft_id": request.draft_id})
+        hearing = record["hearing"]
+        if decision.decision == "decline":
+            _set_draft(rt, case_id, request.draft_id, status="declined", declined_by=decision.by)
+            rt.transition(case_id, "HearingScheduled", actor=human, approver=human,
+                          summary="A judge refused the adjournment. The hearing stands.")
+            await ctx.send_message(HearingRequest(case_id=case_id, slot_id=hearing["slot_id"],
+                                                  starts_at=f"{hearing['date']}T{hearing['time']}"),
+                                   target_id=HEARING_WAIT_ID)
+            return
+        signed = f"{request.draft}\n\nSigned by a judge on {day(rt.clock())}."
+        _set_draft(rt, case_id, request.draft_id, status="signed", signed_by=decision.by,
+                   signed_at=rt.clock().isoformat(), text=signed)
+        for party in PARTIES:
+            rt.store.send(case_id, "adjournment_order", {"to": party, "text": signed},
+                          idempotency_key=f"{case_id}:adjournment:{request.draft_id}:{party}")
+        rt.bookings.release(case_id)
+        rt.store.update(case_id, hearing=None, hearing_attempt=record.get("hearing_attempt", 1) + 1,
+                        adjourned=[*record.get("adjourned", []), hearing])
+        rt.transition(case_id, "Opposed", actor=human, approver=human,
+                      summary="A judge signed the order adjourning the hearing. Both parties will be offered new "
+                              "dates on the same terms.")
+        await ctx.send_message(MatterRef(case_id=case_id), target_id=SCHEDULING_ID)
+
+
 def build_workflow(rt: Runtime, case_id: str) -> Workflow:
     intake, translator, check, gate = Intake(rt), Translation(rt), CompletenessCheck(rt), RegistrarGate(rt)
     wait, judge = RectificationWait(rt), JudgeGate(rt)
@@ -1283,6 +1753,7 @@ def build_workflow(rt: Runtime, case_id: str) -> Workflow:
     drafter, order_gate = OrderDrafting(rt), OrderGate(rt)
     service, opposition = ServiceWait(rt), OppositionWait(rt)
     admissibility, screen = AdmissibilityGate(rt), Screening(rt)
+    scheduler, booking, hearing, adjournment = Scheduling(rt), BookingGate(rt), HearingWait(rt), AdjournmentGate(rt)
     return (WorkflowBuilder(name=workflow_name(case_id), start_executor=intake, checkpoint_storage=rt.checkpoints)
             .add_edge(intake, screen)
             .add_edge(intake, allocation)
@@ -1307,6 +1778,14 @@ def build_workflow(rt: Runtime, case_id: str) -> Workflow:
             .add_edge(order_gate, service)
             .add_edge(service, opposition)
             .add_edge(opposition, judge)
+            .add_edge(opposition, scheduler)
+            .add_edge(scheduler, booking)
+            .add_edge(scheduler, hearing)
+            .add_edge(booking, scheduler)
+            .add_edge(booking, hearing)
+            .add_edge(hearing, adjournment)
+            .add_edge(adjournment, scheduler)
+            .add_edge(adjournment, hearing)
             .build())
 
 
@@ -1333,7 +1812,8 @@ async def _collect(rt: Runtime, case_id: str, workflow: Workflow, result: Workfl
         pending = {"request_id": request_id, "gate": waiting.gate, "role": waiting.role,
                    "checkpoint_id": checkpoint_id, "opened_at": rt.clock().isoformat(), "opened_wall": time.time()}
         keys = ("proposal_id", "draft_id", "deadline", "sent_at", "codes", "sequence", "judge_id", "issued_at",
-                "served_at", "band", "probability", "confidence")
+                "served_at", "band", "probability", "confidence", "round", "slot_id", "starts_at", "waiting_for",
+                "exception", "explanation")
         pending.update({key: getattr(waiting, key) for key in keys if getattr(waiting, key, None) is not None})
     rt.store.update(case_id, pending_gate=pending)
     gate = waiting if isinstance(waiting, GateRequest) else None
@@ -1407,10 +1887,12 @@ async def rectify(rt: Runtime, case_id: str, document: Filing) -> MatterRun:
 
 
 async def expire_time_limit(rt: Runtime, case_id: str) -> MatterRun:
-    """The court clock reached a time limit: for rectification, or for an opposition. Before then nothing changes."""
+    """The court clock reached a time limit: for rectification, an opposition or a hearing offer's answers."""
     pending = rt.store.get(case_id).get("pending_gate") or {}
     if pending.get("gate") == OPPOSITION:
         return await _resume(rt, case_id, OPPOSITION, OppositionEvent(kind="time_limit_passed"))
+    if pending.get("gate") == RESPONSES:
+        return await _resume(rt, case_id, RESPONSES, ResponsesEvent(kind="time_limit_passed"))
     return await _resume(rt, case_id, RECTIFICATION, RectificationEvent(kind="time_limit_passed"))
 
 
@@ -1436,14 +1918,43 @@ async def record_service(rt: Runtime, case_id: str, served_at: str | None = None
     return await _resume(rt, case_id, SERVICE, ServiceEvent(served_at=served_at))
 
 
-async def lodge_opposition(rt: Runtime, case_id: str, statement: str = "") -> MatterRun:
-    """The defendant's statement of opposition (Form F), within the time limit."""
-    return await _resume(rt, case_id, OPPOSITION, OppositionEvent(kind="opposed", statement=statement))
+async def lodge_opposition(rt: Runtime, case_id: str, statement: str = "",
+                           representative: str | None = None) -> MatterRun:
+    """The defendant's statement of opposition (Form F), within the time limit. Scheduling the hearing follows."""
+    return await _resume(rt, case_id, OPPOSITION, OppositionEvent(kind="opposed", statement=statement,
+                                                                  representative=representative))
 
 
 async def review_screening(rt: Runtime, case_id: str, decision: ScreeningDecision) -> MatterRun:
     """The reviewer's decision on a filing the injection gate held: release it to the agents, or handle it."""
     return await _resume(rt, case_id, SCREENING, decision)
+
+
+async def answer_offer(rt: Runtime, case_id: str, party: str, answers: list[SlotAnswerEntry],
+                       message: str = "") -> MatterRun:
+    """A party without a representative answers the hearing offer through the portal: the same offer and window."""
+    return await _resume(rt, case_id, RESPONSES, ResponsesEvent(kind="answered", party=party, answers=answers,
+                                                                message=message))
+
+
+async def decide_booking(rt: Runtime, case_id: str, decision: BookingDecision) -> MatterRun:
+    """A registrar's decision on the hearing booking the Scheduling agent proposed, or on the date the court sets."""
+    return await _resume(rt, case_id, BOOKING_GATE, decision)
+
+
+async def request_adjournment(rt: Runtime, case_id: str, party: str, reason: str) -> MatterRun:
+    """A party asks for the hearing to be adjourned. The court system drafts the order; only a judge decides."""
+    return await _resume(rt, case_id, HEARING, HearingEvent(kind="adjournment_requested", party=party, reason=reason))
+
+
+async def sign_adjournment(rt: Runtime, case_id: str, decision: AdjournmentDecision) -> MatterRun:
+    """The assigned judge signs or declines the adjournment order."""
+    return await _resume(rt, case_id, ADJOURNMENT_GATE, decision)
+
+
+async def record_hearing(rt: Runtime, case_id: str, *, by: str, role: str = "judge") -> MatterRun:
+    """The judge records that the hearing was held; the case goes on in ordinary proceedings."""
+    return await _resume(rt, case_id, HEARING, HearingEvent(kind="held", by=by, role=role))
 
 
 async def decide_admissibility(rt: Runtime, case_id: str, decision: AdmissibilityDecision) -> MatterRun:
@@ -1466,7 +1977,8 @@ def due_time_limits(rt: Runtime) -> list[str]:
     due = []
     for case_id in rt.store.case_ids():
         pending = rt.store.get(case_id).get("pending_gate") or {}
-        if pending.get("gate") in (RECTIFICATION, OPPOSITION) and datetime.fromisoformat(pending["deadline"]) <= now:
+        if pending.get("gate") in (RECTIFICATION, OPPOSITION, RESPONSES) and \
+                datetime.fromisoformat(pending["deadline"]) <= now:
             due.append(case_id)
     return due
 

@@ -164,5 +164,15 @@ def read_trace(path: Path, case_id: str) -> list[dict[str, Any]]:
             continue  # a line cut short by a crash
         if span.get("trace_id") == wanted:
             spans.append(span)
-    # Starts can tie at the clock's resolution; the enclosing span, which ends last, goes first.
-    return sorted(spans, key=lambda span: (span["start"] or 0, -(span["end"] or 0)))
+    parents = {span["span_id"]: span.get("parent_id") for span in spans}
+
+    def depth(span: dict[str, Any]) -> int:
+        level, parent, seen = 0, span.get("parent_id"), set()
+        while parent in parents and parent not in seen:
+            seen.add(parent)
+            level, parent = level + 1, parents[parent]
+        return level
+
+    # Starts, and even ends, can tie at the clock's resolution: the enclosing span, which ends last, goes first, and
+    # a parent always goes before its children.
+    return sorted(spans, key=lambda span: (span["start"] or 0, -(span["end"] or 0), depth(span)))

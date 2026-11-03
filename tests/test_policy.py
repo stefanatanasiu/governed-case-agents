@@ -79,7 +79,7 @@ def scenario_engine(pack_dir: Path) -> PolicyEngine:
 
 
 def test_shipped_manifests_and_policy_load_and_are_versioned(scenario_engine):
-    assert scenario_engine.version.startswith("2026.11.02-1+")
+    assert scenario_engine.version.startswith("2026.11.03-1+")
     assert scenario_engine.mode_for("filing_completeness") is Mode.PRE_APPROVAL
 
 

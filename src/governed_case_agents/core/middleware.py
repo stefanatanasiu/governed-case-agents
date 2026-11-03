@@ -47,6 +47,9 @@ class Confidence:
 
 
 ConfidenceHook = Callable[[str, Mapping[str, Any]], Confidence]
+# A scenario's check on one tool's arguments, from case data the static policy cannot hold (for example, that a slot
+# is the one the solver resolved). It returns the reason to deny, or None. It can only ever deny.
+Validator = Callable[[str, Mapping[str, Any]], str | None]
 
 
 def _as_dict(arguments: Any) -> dict[str, Any]:
@@ -65,6 +68,7 @@ class PolicyEnforcementMiddleware(FunctionMiddleware):
         agent_id: str,
         versions: Mapping[str, str],
         confidence: ConfidenceHook | None = None,
+        validators: Mapping[str, Validator] | None = None,
     ) -> None:
         self.engine = engine
         self.audit = audit
@@ -72,6 +76,7 @@ class PolicyEnforcementMiddleware(FunctionMiddleware):
         self.agent_id = agent_id
         self.versions = dict(versions)
         self.confidence = confidence
+        self.validators = dict(validators or {})
         self.denials: dict[str, int] = {}
 
     async def process(self, context: FunctionInvocationContext, call_next: Callable[[], Awaitable[None]]) -> None:
@@ -79,6 +84,10 @@ class PolicyEnforcementMiddleware(FunctionMiddleware):
         tool = context.function.name
         args = _as_dict(context.arguments)
         decision = self.engine.evaluate(PolicyRequest(self.agent_id, tool, case_id, args))
+        if decision.outcome is not Outcome.DENY and tool in self.validators and case_id:
+            refusal = self.validators[tool](case_id, args)
+            if refusal:
+                decision = replace(decision, outcome=Outcome.DENY, reason=refusal)
         confidence = None
         if decision.outcome is Outcome.ALLOW_WITH_POST_REVIEW and self.confidence is not None:
             confidence = self.confidence(tool, args)

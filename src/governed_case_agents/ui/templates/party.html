@@ -75,7 +75,55 @@
         <label class="field-label" for="statement">Statement of opposition (optional)</label>
         <textarea id="statement" name="statement" rows="3">I contest the claim.</textarea>
       </div>
+      <div class="reply-field">
+        <label class="field-label" for="representative">For the hearing, the defendant is represented by</label>
+        <select id="representative" name="representative">
+          {% for firm_id, name in opposition.firms.items() %}<option value="{{ firm_id }}"{% if firm_id == opposition.default %} selected{% endif %}>{{ name }}, whose agent answers hearing offers</option>{% endfor %}
+          <option value="portal">No lawyer: the defendant answers through this portal</option>
+        </select>
+      </div>
       <button class="button">Lodge the statement of opposition</button>
+    </form>
+  </section>
+  {% endif %}
+  {% if offer %}
+  <section class="portal-reply" id="offer">
+    <h2>Choose a hearing date (round {{ offer.round }})</h2>
+    <p>The court offers these slots to both parties on the same terms. Answer by <strong>{{ offer.deadline|date }}</strong>; if you do not, you are taken to have no objection to any of them.</p>
+    {% for party in offer.waiting_for %}
+    <form method="post" action="/cases/{{ case_id }}/offer-answer" data-once>
+      <input type="hidden" name="party" value="{{ party }}">
+      <p class="note">For the demonstration, you answer as the {{ party }}.</p>
+      {% for slot in offer.slots %}
+      <div class="reply-field">
+        <span class="field-label">{{ slot.text }}</span>
+        <label class="check"><input type="radio" name="slot-{{ loop.index0 }}" value="yes" checked> I can attend</label>
+        <label class="check"><input type="radio" name="slot-{{ loop.index0 }}" value="no"> I cannot attend</label>
+      </div>
+      {% endfor %}
+      <div class="reply-field">
+        <label class="field-label" for="message-{{ party }}">Message to the court (optional)</label>
+        <textarea id="message-{{ party }}" name="message" rows="2"></textarea>
+      </div>
+      <button class="button">Send the answer as the {{ party }}</button>
+    </form>
+    {% endfor %}
+  </section>
+  {% endif %}
+  {% if hearing %}
+  <section class="portal-reply" id="adjournment">
+    <h2>Your hearing: {{ hearing.text }}</h2>
+    <p>If you cannot attend, you may ask for an adjournment and give the reason. Only the judge decides; if the hearing is adjourned, both parties are offered new dates on the same terms.</p>
+    <form method="post" action="/cases/{{ case_id }}/adjournment-request" data-once>
+      <div class="reply-field">
+        <label class="field-label" for="party">Asking as</label>
+        <select id="party" name="party"><option value="defendant">The defendant</option><option value="claimant">The claimant</option></select>
+      </div>
+      <div class="reply-field">
+        <label class="field-label" for="reason">Reason</label>
+        <textarea id="reason" name="reason" rows="2">Our lawyer is ill on that day.</textarea>
+      </div>
+      <button class="button button-quiet">Ask for an adjournment</button>
     </form>
   </section>
   {% endif %}

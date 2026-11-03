@@ -23,6 +23,7 @@ The core (`src/governed_case_agents/core`) knows nothing about payment orders. A
    - human gates built with `request_info` and `@response_handler`;
    - the exception route.
 6. **Scripted model behaviour.** Write it for offline tests, including at least one hostile case.
+7. **Counterparties.** If agents outside your organisation take part, as the law firms do in the EPO pack (ADR-005), send them only what they need, accept only answers that validate against a schema, and screen their free text with a calibrated question before anyone reads it. Their answers then cannot steer the outcome, whatever they say.
 
 The EPO pack in this repository is the worked example. Compare `scenarios/eu-payment-order/` with `src/governed_case_agents/scenarios/eu_payment_order/` to see what each part does.
 

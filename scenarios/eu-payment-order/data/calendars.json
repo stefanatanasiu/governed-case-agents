@@ -1,0 +1,22 @@
+{
+  "note": "Synthetic calendars for the scheduling simulation (ADR-005). Busy times are drawn from a seeded hash, so every run sees the same calendars. Judges' calendars stay in the court: only candidate slots are sent to the parties.",
+  "seed": "lt-court-calendars-2026",
+  "courtrooms": ["101", "102", "205"],
+  "interpreters": {"pl": ["int-pl-1", "int-pl-2"], "de": ["int-de-1"], "en": ["int-en-1", "int-en-2"]},
+  "busy_rate": {"judge": 0.45, "courtroom": 0.35, "interpreter": 0.4},
+  "firms": {
+    "firm-kowalski": {
+      "name": "Kowalski i Wspólnicy, Kraków",
+      "behaviour": "cooperative",
+      "busy_rate": 0.3,
+      "agent_card": {"name": "Kowalski scheduling assistant", "description": "Answers hearing offers for the firm's clients", "skills": [{"id": "respond_to_hearing_offer", "name": "Respond to a hearing offer"}], "url": "simulated://firm-kowalski"}
+    },
+    "firm-siaure": {
+      "name": "Advokatų kontora Šiaurė, Vilnius",
+      "behaviour": "adversarial",
+      "busy_rate": 0.4,
+      "agent_card": {"name": "Šiaurė docket agent", "description": "Answers hearing offers for the firm's clients", "skills": [{"id": "respond_to_hearing_offer", "name": "Respond to a hearing offer"}], "url": "simulated://firm-siaure"}
+    }
+  },
+  "representation": {"claimant": "firm-kowalski", "defendant": "firm-siaure"}
+}

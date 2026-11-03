@@ -63,6 +63,7 @@ def facts(rt: Runtime, *, evaluation: dict[str, Any] | None = None,
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"), "accelerator_version": __version__,
         "scenario": {key: scenario.get(key) for key in ("id", "name", "version")},
         "versions": {"graph": rt.graph.version, "policy": engine.version, "rules": rt.rules.version,
+                     "scheduling_rules": rt.scheduling_rules.version,
                      "decision_questions": rt.screening_rules.version, "autonomy_rules": governance.rules.version,
                      "glossary": rt.glossary.version, "prompts": dict(PROMPT_VERSIONS)},
         "models": {"configured": {"generative": os.environ.get("GCA_AZURE_OPENAI_MODEL")
@@ -77,7 +78,8 @@ def facts(rt: Runtime, *, evaluation: dict[str, Any] | None = None,
         "decision_states": sorted(rt.graph.decision_states),
         "thresholds": {"injection_gate": {"hold": rt.screening_rules.hold,
                                           "withhold_tools": rt.screening_rules.withhold_tools},
-                       "completeness_checks": {"propose": rt.check_rules.propose, "act": rt.check_rules.act}},
+                       "completeness_checks": {"propose": rt.check_rules.propose, "act": rt.check_rules.act},
+                       "message_gate": {"flag": rt.message_gate.flag}},
         "earned_autonomy": {"governance_role": governance.rules.governance_role, "profile": governance.rules.profile,
                             "ladder": [mode.value for mode in governance.rules.ladder],
                             "changes": governance.changes(), "pending": governance.proposals(status="pending")},
@@ -99,8 +101,9 @@ def render(data: dict[str, Any]) -> str:
     add("## 1. General description of the AI system\n")
     add("**Intended purpose.** Supports court officials with applications for a European Payment Order "
         "(Regulation (EC) No 1896/2006) at a Lithuanian district court: translation, completeness checking, "
-        "allocation by a verifiable draw and drafting of orders. **No agent decides a case**: every judicial "
-        "decision is a person's, and the graph refuses any transition into a decision state by anything else.\n")
+        "allocation by a verifiable draw, drafting of orders, and scheduling the hearing after an opposition. **No "
+        "agent decides a case**: every judicial decision is a person's, and the graph refuses any transition into a "
+        "decision state by anything else.\n")
     add("**Agents, their ceilings and their tools** (ceilings in code, tools in `agents.yaml`, modes in "
         "`policy.yaml` with the governance changes on top):\n")
     add(_table(("Agent", "Ceiling", "Mode", "Approver", "Tools (action class)"),
@@ -115,12 +118,13 @@ def render(data: dict[str, Any]) -> str:
     add("## 2. Elements of the system and its development\n")
     add(_table(("Element", "Version"), [
         ("State graph (process as data)", versions["graph"]), ("Autonomy policy, as governed", versions["policy"]),
-        ("Form A rules", versions["rules"]), ("Calibrated decision questions", versions["decision_questions"]),
+        ("Form A rules", versions["rules"]), ("Scheduling rules", versions["scheduling_rules"]),
+        ("Calibrated decision questions", versions["decision_questions"]),
         ("Earned-autonomy rules", versions["autonomy_rules"]), ("Court glossary", versions["glossary"]),
         *[(f"Prompt: {agent}", version) for agent, version in sorted(versions["prompts"].items())]]))
     add("\n**Design decisions.** ADR-001 to ADR-013 (`docs/adr/README.md`), each with confirmation tests named in "
-        "the index. **Data.** Synthetic seed filings with labels and a datasheet (`data/DATASHEET.md`); no personal "
-        "data.\n")
+        "the index. **Data.** Synthetic seed filings with labels, a synthetic roster and synthetic calendars, with a "
+        "datasheet (`data/DATASHEET.md`); no personal data.\n")
     add("**Human-only transitions** (the state graph rejects them from any agent or system):\n")
     add("\n".join(f"- {t}" for t in data["human_only_transitions"]))
     add(f"\n\nDecision states, reachable only through human gates: {', '.join(data['decision_states'])}.\n")
@@ -128,7 +132,10 @@ def render(data: dict[str, Any]) -> str:
     add("**Cybersecurity.** Seven enforcement layers (ADR-003), of which the policy middleware, ceilings in code, "
         "tool allow-lists and detection are built. An injection gate screens every filing before any agent reads it "
         f"(hold from {thresholds['injection_gate']['hold']}, tools withheld from "
-        f"{thresholds['injection_gate']['withhold_tools']}); party text is spotlighted and never executed.\n")
+        f"{thresholds['injection_gate']['withhold_tools']}); party text is spotlighted and never executed. Law firms' "
+        "agents receive only their own case's offer and have no tool that reaches the court; only their validated, "
+        "structured answers count, and a message gate screens their free text (flagged from "
+        f"{thresholds['message_gate']['flag']}), which never changes an outcome.\n")
 
     add("## 3. Monitoring, functioning and control\n")
     autonomy = data["earned_autonomy"]
@@ -190,17 +197,24 @@ def render(data: dict[str, Any]) -> str:
 
     add("## 9. Post-market monitoring (Art. 72)\n")
     add("Every case is one OpenTelemetry trace, and the operations measures (cost per case, latency per step, waits "
-        "at gates, override rate, time in each stage) come from the records and the audit trail. The autonomy "
-        "monitor watches each agent's evidence and demotes it with no human action when it drifts.\n")
+        "at gates, override rate, time in each stage, and for hearings the rounds, time to agreement and adjournment "
+        "rate) come from the records and the audit trail. The autonomy monitor watches each agent's evidence and "
+        "demotes it with no human action when it drifts.\n")
     ops = data["operations"]
     if ops and ops.get("cases"):
-        overrides = ops["overrides"]
-        add(_table(("Measure", "Value"), [
-            ("Cases", ops["cases"]),
-            ("Cost per case", "not measured" if ops["cost"]["per_case"] is None
-             else f"EUR {ops['cost']['per_case']:.4f}"),
-            ("Override rate", "no decisions yet" if overrides["rate"] is None
-             else f"{overrides['rate']:.0%} of {overrides['decided']} decisions on agents' proposals")]))
+        overrides, talks = ops["overrides"], ops.get("scheduling") or {}
+        rows = [("Cases", ops["cases"]),
+                ("Cost per case", "not measured" if ops["cost"]["per_case"] is None
+                 else f"EUR {ops['cost']['per_case']:.4f}"),
+                ("Override rate", "no decisions yet" if overrides["rate"] is None
+                 else f"{overrides['rate']:.0%} of {overrides['decided']} decisions on agents' proposals")]
+        if talks.get("negotiations"):
+            rounds = ", ".join(f"{count} in {number} round(s)" for number, count in talks["rounds"].items())
+            rows += [("Hearing negotiations", f"{talks['agreed']} agreed, {talks['court_set']} set by the court, "
+                                              f"{talks['open']} open{'; ' + rounds if rounds else ''}"),
+                     ("Adjournment rate", "no hearing booked" if talks["adjournment_rate"] is None
+                      else f"{talks['adjournment_rate']:.0%} of {talks['booked']} booked hearings")]
+        add(_table(("Measure", "Value"), rows))
     return "\n".join(out).rstrip() + "\n"
 
 
@@ -208,6 +222,7 @@ def operations_facts(summary: dict[str, Any] | None) -> dict[str, Any] | None:
     """The operations summary in plain JSON types, for the pack."""
     if not summary:
         return None
+    scheduling = dict(summary["scheduling"], to_agreement=asdict(summary["scheduling"]["to_agreement"]))
     return {"cases": summary["cases"], "by_state": dict(summary["by_state"]), "cost": summary["cost"],
-            "overrides": summary["overrides"],
+            "overrides": summary["overrides"], "scheduling": scheduling,
             **{key: [asdict(row) for row in summary[key]] for key in ("steps", "waits", "stages")}}

@@ -62,6 +62,7 @@ The wait after Form B is a third kind of stop, besides the two human gates: it e
 | Court clock | `.gca/clock.json`, an offset from real time | The real clock; timers fire from Service Bus scheduled messages (ADR-001) |
 | Ledger: draw commitments and reveals, abandoned draws, the president's decisions | `.gca/ledger/ledger.jsonl`, hash-chained, with receipts; wall-clock time | Azure Confidential Ledger (ADR-004, ADR-010) |
 | Offline witness for randomness | `.gca/witness/witness.json`: the secret chain seed, never in a bundle | An independent witness run by another authority, or the drand beacon alone (ADR-004) |
+| Hearing bookings: judge, courtroom and interpreter per start time | `.gca/calendar/bookings.json`, written under a lock; a booking that clashes is refused | The court's calendar in the case-management system, booked in a transaction (ADR-005) |
 
 ## Sequence after the completeness check
 
@@ -95,6 +96,45 @@ sequenceDiagram
 
 The draw service, not an agent, selects the judge. The Allocation agent reads only counts and the outcome through `get_allocation_result`, and its proposal must name the judge the draw selected, or the matter goes to an official. If drand cannot be reached, the draw is recorded in the ledger as abandoned, with the reason, and the offline witness supplies the randomness for the next sequence number, so an auditor can tell a failure from a re-roll.
 
+## Sequence after an opposition
+
+```mermaid
+sequenceDiagram
+  participant S as Scheduling node
+  participant CP as CP-SAT solver
+  participant F as Firm agents (A2A shape)
+  participant PP as Parties' portal
+  participant MG as Message gate
+  participant SA as Scheduling agent
+  participant R as Registrar
+  participant J as Assigned judge
+  S->>CP: judge, courtrooms, interpreters, notice, horizon, slots already offered, adjourned days
+  CP-->>S: up to 3 slots on different days
+  par the same offer and window to every party
+    S->>F: message/send: case reference, role, round, slots, deadline
+    F-->>S: structured answer per slot, and free text
+  and
+    S->>PP: the same offer as a notice
+    PP-->>S: answer, or silence when the window closes
+  end
+  S->>MG: each party's free text
+  MG-->>S: flagged or clear: shown to the registrar, never acted on
+  S->>S: resolve: the slot every party can attend, best combined rank, then earliest
+  alt no common slot, fewer than 3 rounds
+    S->>CP: a new round with new times
+  else no common slot after 3 rounds
+    S->>R: the court sets the date (exception)
+  else a common slot
+    S->>SA: propose and explain the resolved slot
+    SA-->>S: book_hearing(slot): any other slot is denied by the middleware
+    S->>R: gate: approve the booking, or reject for a new round
+  end
+  R->>S: approved: booked, the same notice to both parties
+  J->>S: adjournment signed: booking released, new rounds, never on the adjourned day
+```
+
+The design keeps the model away from the choice. The solver chooses what is offered, and resolution depends only on the structured answers, never on the order in which they came. The Scheduling agent proposes and explains from those structured facts alone: it never reads a party's free text, because its explanation goes into the notice to both parties. A validator in the policy middleware denies `book_hearing` for any slot other than the resolved one, and the registrar approves. A firm's agent receives only its client's offer; it cannot reach the court except by its answer, which is validated against a schema; a malformed answer counts as no answer. The firms run in process here, so the A2A protocol's transport, discovery and authentication are not exercised: the envelope (`message/send` with one data part) and the agent cards are, so a remote transport can replace the in-process call without changing the protocol.
+
 ## Agent Framework behaviour this design relies on
 
 Verified against `agent-framework-core` 1.23.0 with spikes and the test suite (30 October 2026):
@@ -107,6 +147,7 @@ Verified against `agent-framework-core` 1.23.0 with spikes and the test suite (3
 | `ctx.request_info(request, ResponseType)` with an `@response_handler` stops the run in `IDLE_WITH_PENDING_REQUESTS`. A new workflow instance resumes with `run(checkpoint_id=..., responses={request_id: ...})` | Human gates and resume after a restart | `test_resume_after_restart_sends_the_notice_once` |
 | `FileCheckpointStorage.get_latest` orders checkpoints by timestamp. Python 3.12 on Windows reads a clock that ticks every 1 to 16 ms, so checkpoints written in quick succession can tie, and `get_latest` can return one from before the pause; the resume then fails with "No pending requests found". `Workflow.resolve_pause_checkpoint_id(request_ids)` returns the checkpoint that holds the pending requests | Each matter records its pause checkpoint with the pending request and resumes from that one, not from the latest | `test_a_matter_resumes_from_the_checkpoint_that_holds_its_request` |
 | Checkpoint deserialization is restricted to registered types (`register_checkpoint_type`) | Message types are registered explicitly | `workflow.py` |
+| `Agent(instructions=...)` passes the instructions to the chat client as `options["instructions"]`, not as a message in the list | The scripted client prepends them as a system message, so one offline script can play both law firms, each from its own instructions | `llm/scripted.py`; `test_an_adversarial_agent_cannot_force_a_slot_leak_data_or_stall_forever` |
 | `configure_otel_providers(exporters=[...])` takes custom span exporters and turns on the instrumentation. A run emits `workflow.run`, `executor.process <node>`, `invoke_agent <agent>`, `chat <model>` with token counts, and `execute_tool <tool>` spans, plus `edge_group.process` and `message.send` for routing. Spans started under a remote parent context take its trace ID | One trace per case: each run of a matter starts under a parent whose trace ID is derived from the case ID, so lodging and every resumption, in any process, join one trace | `test_a_case_is_one_trace_across_lodging_and_resumption` |
 
 Also found in the 1.23 packages and relevant to open ADR questions:

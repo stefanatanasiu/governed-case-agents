@@ -2,7 +2,7 @@
 # Ceilings are constants in scenario code (layer 2). Loading fails if a tool exceeds its agent's ceiling or
 # declares DECIDE, so CI catches an over-privileged manifest before it ships.
 # Agents join this file as their slice is built.
-version: 0.2.0
+version: 0.3.0
 agents:
   filing_completeness:
     tools:
@@ -22,3 +22,9 @@ agents:
     # Ceiling L3, but its one tool transforms text into a working copy: no external effect, and nothing is sent.
     tools:
       translate_text: {class: TRANSFORM}
+  scheduling:
+    # Ceiling L3. It reads the offer and the answers, and may book only the slot the solver resolved: a validator in
+    # the policy middleware denies any other (ADR-005). It cannot adjourn a hearing; only a judge can.
+    tools:
+      get_scheduling_state: {class: READ}
+      book_hearing: {class: ACT}

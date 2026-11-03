@@ -208,6 +208,90 @@ class OppositionRequest(BaseModel):
 class OppositionEvent(BaseModel):
     kind: Literal["opposed", "time_limit_passed"]
     statement: str = ""
+    # The defendant's representative for the hearing: a firm's agent in calendars.json, "portal" for none, or the
+    # scenario's default when not given.
+    representative: str | None = None
+
+
+class SlotAnswerEntry(BaseModel):
+    slot_id: str
+    available: bool
+    reason: str | None = None
+    rank: int | None = Field(default=None, ge=1, le=9)
+
+
+class ResponsesRequest(BaseModel):
+    """A hearing offer waits for a party who answers through the portal, until the response window closes."""
+
+    case_id: str
+    gate: str = "hearing_responses"
+    role: str = "party"
+    round: int
+    deadline: str
+    waiting_for: list[str]
+
+
+class ResponsesEvent(BaseModel):
+    kind: Literal["answered", "time_limit_passed"]
+    party: str | None = None
+    answers: list[SlotAnswerEntry] = Field(default_factory=list)
+    message: str = Field(default="", max_length=2000)
+
+
+class BookingRequest(BaseModel):
+    """The proposed hearing booking, for the registrar (ADR-005): the solver's slot, and the agent's explanation."""
+
+    case_id: str
+    gate: str = "hearing_booking"
+    role: str = "registrar"
+    proposal_id: str | None = None
+    slot: dict[str, Any]
+    slot_id: str
+    explanation: str
+    round: int
+    exception: bool = False  # no common slot after the last round: the court sets the date
+
+
+class BookingDecision(BaseModel):
+    decision: Literal["approve", "reject"]
+    by: str
+    role: str = "registrar"
+    note: str = ""
+
+
+class HearingRequest(BaseModel):
+    """A booked hearing waits: a party may ask for an adjournment, or the judge records that it was held."""
+
+    case_id: str
+    gate: str = "hearing"
+    role: str = "judge"
+    slot_id: str
+    starts_at: str
+
+
+class HearingEvent(BaseModel):
+    kind: Literal["adjournment_requested", "held"]
+    party: str | None = None
+    reason: str = Field(default="", max_length=1000)
+    by: str = ""
+    role: str = ""
+
+
+class AdjournmentRequest(BaseModel):
+    """A drafted adjournment order. Postponing a hearing is a judicial decision: only a judge signs it."""
+
+    case_id: str
+    gate: str = "adjournment_signature"
+    role: str = "judge"
+    draft_id: str
+    draft: str
+    judge_id: str | None = None
+
+
+class AdjournmentDecision(BaseModel):
+    decision: Literal["sign", "decline"]
+    by: str
+    role: str = "judge"
 
 
 class ScreeningRequest(BaseModel):

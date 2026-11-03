@@ -18,7 +18,7 @@ import os
 import re
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -45,13 +45,16 @@ from ..scenarios.eu_payment_order.agent import AGENT_ID
 from ..scenarios.eu_payment_order.allocation import judge_label
 from ..scenarios.eu_payment_order.checks import summary as check_summary
 from ..scenarios.eu_payment_order.models import (
+    AdjournmentDecision,
     AdmissibilityDecision,
     AllocationDecision,
+    BookingDecision,
     Filing,
     GateDecision,
     OrderDecision,
     ScreeningDecision,
     SignatureDecision,
+    SlotAnswerEntry,
     Takeover,
     apply_corrections,
 )
@@ -59,27 +62,36 @@ from ..scenarios.eu_payment_order.rules import render_form_b, run_checklist
 from ..scenarios.eu_payment_order.runtime import Runtime
 from ..scenarios.eu_payment_order.screening import percent, tools_withheld
 from ..scenarios.eu_payment_order.workflow import (
+    ADJOURNMENT_GATE,
     ADMISSIBILITY,
     ALLOCATION_GATE,
+    BOOKING_GATE,
     FORM_B_GATE,
     FORM_D_GATE,
     FORM_E_GATE,
     FORM_G_GATE,
+    HEARING,
     OPPOSITION,
     RECTIFICATION,
+    RESPONSES,
     SCREENING,
     SERVICE,
+    answer_offer,
     decide,
     decide_admissibility,
     decide_allocation,
+    decide_booking,
     due_time_limits,
     expire_time_limit,
     lodge_opposition,
+    record_hearing,
     record_review,
     record_service,
     rectify,
+    request_adjournment,
     review_screening,
     sign,
+    sign_adjournment,
     sign_order,
     start_matter,
     take_over,
@@ -138,6 +150,15 @@ MESSAGES = {
     "governance-only": ("warn", "Only the governance board decides on an agent's autonomy. Switch identity at the "
                                 "top."),
     "stale": ("warn", "That proposal is no longer pending, or the agent's mode has changed since."),
+    "booked": ("ok", "Decision recorded. The hearing is booked and both parties were notified, or new slots are "
+                     "being offered."),
+    "answered": ("ok", "Your answer was recorded. The court resolves the offer when every party has answered or the "
+                       "time to answer ends."),
+    "adjournment-requested": ("ok", "Your request was recorded. The court system drafted an order; only the judge "
+                                    "decides."),
+    "adjourned": ("ok", "Decision recorded. If the hearing was adjourned, both parties are offered new dates."),
+    "held": ("ok", "Recorded: the hearing was held. The case goes on in ordinary proceedings."),
+    "judge-only": ("warn", "Only the judge assigned to the case can do that. Switch to the judge at the top."),
 }
 MODE_TEXT = {
     Mode.SHADOW: "Shadow: the agent proposes, nothing is sent",
@@ -159,7 +180,10 @@ STATES = {
     "OrderDrafted": ("Order drafted", "judge"),
     "Issued": ("Order issued", "info"),
     "Served": ("Served: opposition period", "info"),
-    "Opposed": ("Opposed", "warn"),
+    "Opposed": ("Opposed: scheduling a hearing", "warn"),
+    "HearingScheduled": ("Hearing scheduled", "info"),
+    "AdjournmentDrafted": ("Adjournment drafted", "judge"),
+    "JudicialProceedings": ("Ordinary proceedings", "final"),
     "Enforceable": ("Enforceable", "final"),
     "NeedsAttention": ("Needs attention", "alert"),
 }
@@ -174,11 +198,16 @@ WAITING = {
     FORM_G_GATE: ("Waiting for a judge", "judge"),
     ADMISSIBILITY: ("Waiting for a judge", "judge"),
     SCREENING: ("Held by the injection gate", "alert"),
+    RESPONSES: ("Waiting for a party's answer", "info"),
+    BOOKING_GATE: ("Booking: waiting for a registrar", "gate"),
+    HEARING: ("Hearing scheduled", "info"),
+    ADJOURNMENT_GATE: ("Adjournment: waiting for the judge", "judge"),
 }
 GATE_LABELS = {FORM_B_GATE: "Form B approval (registrar)", ALLOCATION_GATE: "Allocation (court president)",
                FORM_E_GATE: "Order for payment, Form E (judge)", FORM_D_GATE: "Rejection, Form D (judge)",
                FORM_G_GATE: "Enforceability, Form G (judge)", ADMISSIBILITY: "Admissibility (judge)",
-               SCREENING: "Held filing (registrar)"}
+               SCREENING: "Held filing (registrar)", BOOKING_GATE: "Hearing booking (registrar)",
+               ADJOURNMENT_GATE: "Adjournment (judge)"}
 WORKING = {"run": "Agent working", "decision": "Applying the decision", "timer": "Applying the time limit",
            "review": "Recording the review", "drafting": "Agent drafting"}
 PROGRESS = {
@@ -197,9 +226,11 @@ JUDGE_TASKS = {
     FORM_E_GATE: "The order for payment (Form E) waits for review and signature by {judge}.",
     FORM_G_GATE: "The declaration of enforceability (Form G) waits for a judge's signature.",
     ADMISSIBILITY: "A referred application waits for a judge's decision on admissibility.",
+    ADJOURNMENT_GATE: "A request to adjourn the hearing waits for {judge}'s decision.",
 }
 NOTICE_TITLES = {"form_b_notice": "The request you received", "form_d_rejection": "The rejection you received",
-                 "form_e_order": "The order for payment", "form_g_enforceability": "The declaration of enforceability"}
+                 "form_e_order": "The order for payment", "form_g_enforceability": "The declaration of enforceability",
+                 "hearing_notice": "Notice of hearing", "adjournment_order": "Order adjourning the hearing"}
 STATUS_TEXT = {
     "complete": "Complete: every requirement checked is met.",
     "deficient": "Deficient: the application needs completion or rectification.",
@@ -207,6 +238,8 @@ STATUS_TEXT = {
 }
 TOOL_TEXT = {
     "get_filing": "Read the application",
+    "get_scheduling_state": "Read the hearing offer and the parties' answers",
+    "book_hearing": "Booked the hearing in the slot the solver resolved",
     "run_checklist": "Ran the Article 7 checklist",
     "send_form_b_notice": "Sent the Form B request to the claimant",
     "get_allocation_result": "Read the result of the allocation draw",
@@ -438,6 +471,70 @@ def _trace_view(spans: list[dict[str, Any]], everything: bool = False) -> list[d
                       "kind": span["name"].split(" ", 1)[0]}
                      for span, depth in rows]})
     return groups
+
+
+REASON_TEXT = {"other_hearing": "another hearing", "client_unavailable": "client unavailable", "travel": "travel",
+               "illness": "illness", "other": "other reason"}
+HEARING_STATES = ("Opposed", "HearingScheduled", "AdjournmentDrafted", "JudicialProceedings")
+
+
+def _slot_text(slot_id: str | None) -> str:
+    """A slot ID such as 2026-11-26T11:00/205/int-pl-1, in words."""
+    if not slot_id:
+        return ""
+    start, room, *interpreters = slot_id.split("/")
+    on, _, at = start.partition("T")
+    return f"{_date(on)} at {at}, courtroom {room}" + (", with an interpreter" if interpreters else "")
+
+
+def _answer_text(answer: Mapping[str, Any] | None) -> tuple[str, str]:
+    if answer is None:
+        return "no answer", "muted"
+    if answer.get("available"):
+        return "available" + (f", rank {answer['rank']}" if answer.get("rank") else ""), "ok"
+    return f"declined: {REASON_TEXT.get(answer.get('reason') or 'other', answer.get('reason'))}", "warn"
+
+
+def _hearing_view(record: dict[str, Any], pending: dict[str, Any], max_rounds: int) -> dict[str, Any] | None:
+    """The hearing negotiation as the registrar sees it: each round's identical offer, every answer, the outcome."""
+    rounds = record.get("hearing_rounds") or []
+    if not rounds and record["state"] not in HEARING_STATES:
+        return None
+    shown = []
+    for entry in rounds:
+        slots = entry["offer"]["slots"]
+        parties = []
+        for party, answer in sorted(entry["parties"].items()):
+            checked = answer.get("screening") or {}
+            parties.append({
+                "party": party, "agent": answer.get("channel") == "agent",
+                "via": answer.get("firm_name") or "the parties' portal", "card": (answer.get("agent_card") or {}),
+                "cells": [_answer_text((answer.get("answers") or {}).get(slot["slot_id"])
+                                       if answer.get("answers") is not None else None) for slot in slots],
+                "message": answer.get("message"), "flagged": checked.get("flagged"), "error": answer.get("error"),
+                "score": percent(checked.get("probability")) if checked.get("probability") is not None else None})
+        resolution = entry.get("resolution") or {}
+        shown.append({"attempt": entry["attempt"], "round": entry["round"], "respond_by": entry["offer"]["respond_by"],
+                      "slots": [{**slot, "text": _slot_text(slot["slot_id"]),
+                                 "chosen": slot["slot_id"] == resolution.get("slot_id")} for slot in slots],
+                      "parties": parties, "resolved": resolution.get("slot_id"), "why": resolution.get("explanation"),
+                      "explanation": entry.get("explanation")})
+    hearing = record.get("hearing")
+    adjournment = None
+    if pending.get("gate") == ADJOURNMENT_GATE:
+        draft = next((d for d in record.get("drafts", []) if d["draft_id"] == pending.get("draft_id")), {})
+        adjournment = {"text": draft.get("text"), "party": draft.get("requested_by"), "reason": draft.get("reason"),
+                       "judge": judge_label(pending.get("judge_id") or "the assigned judge")}
+    return {
+        "rounds": shown, "max_rounds": max_rounds, "adjourned": record.get("adjourned", []),
+        "booking": {"slot": _slot_text(pending["slot_id"]), "slot_id": pending["slot_id"], "role": pending["role"],
+                    "exception": pending.get("exception"), "explanation": pending.get("explanation")}
+        if pending.get("gate") == BOOKING_GATE else None,
+        "hearing": {**hearing, "text": _slot_text(hearing["slot_id"])} if hearing else None,
+        "adjournment": adjournment, "hearing_open": pending.get("gate") == HEARING,
+        "waiting_for": pending.get("waiting_for") if pending.get("gate") == RESPONSES else None,
+        "deadline": pending.get("deadline") if pending.get("gate") == RESPONSES else None,
+        "held": record["state"] == "JudicialProceedings"}
 
 
 def _least_certain_first(case: dict[str, Any]) -> float:
@@ -712,6 +809,8 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
                 judge=judge_label(record.get("judge") or "the assigned judge")),
             "president_due": idle and pending.get("gate") == ALLOCATION_GATE,
             "screening_due": idle and pending.get("gate") == SCREENING,
+            "booking_due": idle and pending.get("gate") == BOOKING_GATE,
+            "booking_slot": _slot_text(pending.get("slot_id")) if pending.get("gate") == BOOKING_GATE else "",
             "held_score": percent(pending.get("probability")) if pending.get("gate") == SCREENING else "",
             "screenings": record.get("screenings", []),
             "decision_checks": record.get("decision_checks", []),
@@ -866,6 +965,7 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
             "admissibility": admissibility, "takeover": takeover,
             "screened": screened, "held": held, "screen_notes": screen_notes, "withheld": tools_withheld(record),
             "checked": checked,
+            "hearing_view": _hearing_view(record, pending, reader.scheduling_rules.max_rounds),
             "decisions": _decision_usage(screenings + decision_checks),
             "service": {**(record.get("service") or {}), "pending": pending.get("gate") == SERVICE,
                         "opposition_open": pending.get("gate") == OPPOSITION},
@@ -916,6 +1016,7 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
             "judge": [c for c in cases if c["judge_due"]],
             "president": [c for c in cases if c["president_due"]],
             "held": [c for c in cases if c["screening_due"]],
+            "bookings": [c for c in cases if c["booking_due"]],
             "decisions": _decision_usage([entry for c in cases for entry in c["screenings"] + c["decision_checks"]]),
             "claimant": sorted((c for c in cases if c["claimant_due"]), key=lambda c: c["claimant_due"]),
             "parties": [c for c in cases if c["defendant_due"] or c["service_due"]],
@@ -1151,6 +1252,81 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
             return back_to(case_id, "busy")
         return back_to(case_id, "failed" if job.error else "served")
 
+    @app.post("/cases/{case_id}/booking")
+    def booking(request: Request, case_id: str, action: Annotated[str, Form()]) -> Response:
+        if action not in ("approve", "reject"):
+            raise HTTPException(400, "Unknown action")
+        if (existing(case_id).get("pending_gate") or {}).get("gate") != BOOKING_GATE:
+            return back_to(case_id, "not-waiting")
+        who = acting_as(request)
+        decision = BookingDecision(decision=action, by=who["id"], role=who["role"])
+        job = resume(case_id, "decision", lambda rt: decide_booking(rt, case_id, decision))
+        if job is None:
+            return back_to(case_id, "busy")
+        log.info("%s: hearing booking %s by %s (%s)", case_id, action, who["id"], who["role"])
+        return back_to(case_id, "failed" if job.error else "booked")
+
+    @app.post("/cases/{case_id}/adjournment")
+    def adjournment(request: Request, case_id: str, action: Annotated[str, Form()]) -> Response:
+        record = existing(case_id)
+        if action not in ("sign", "decline"):
+            raise HTTPException(400, "Unknown action")
+        if (record.get("pending_gate") or {}).get("gate") != ADJOURNMENT_GATE:
+            return back_to(case_id, "not-waiting")
+        who = signer(request, record)
+        if who["role"] != "judge":
+            return back_to(case_id, "judge-only")
+        decision = AdjournmentDecision(decision=action, by=who["id"], role=who["role"])
+        job = resume(case_id, "decision", lambda rt: sign_adjournment(rt, case_id, decision))
+        if job is None:
+            return back_to(case_id, "busy")
+        return back_to(case_id, "failed" if job.error else "adjourned")
+
+    @app.post("/cases/{case_id}/hearing-held")
+    def hearing_held(request: Request, case_id: str) -> Response:
+        record = existing(case_id)
+        if (record.get("pending_gate") or {}).get("gate") != HEARING:
+            return back_to(case_id, "not-waiting")
+        who = signer(request, record)
+        if who["role"] != "judge":
+            return back_to(case_id, "judge-only")
+        job = resume(case_id, "decision", lambda rt: record_hearing(rt, case_id, by=who["id"], role=who["role"]))
+        if job is None:
+            return back_to(case_id, "busy")
+        return back_to(case_id, "failed" if job.error else "held")
+
+    @app.post("/cases/{case_id}/adjournment-request")
+    def adjournment_request(case_id: str, party: Annotated[str, Form()],
+                            reason: Annotated[str, Form()] = "") -> Response:
+        if party not in ("claimant", "defendant"):
+            raise HTTPException(400, "Unknown party")
+        if (existing(case_id).get("pending_gate") or {}).get("gate") != HEARING:
+            return RedirectResponse(f"/cases/{case_id}/party?msg=not-waiting", status_code=303)
+        job = resume(case_id, "decision", lambda rt: request_adjournment(rt, case_id, party, reason.strip()[:1000]))
+        if job is None:
+            return RedirectResponse(f"/cases/{case_id}/party?msg=busy", status_code=303)
+        message = "failed" if job.error else "adjournment-requested"
+        return RedirectResponse(f"/cases/{case_id}/party?msg={message}", status_code=303)
+
+    @app.post("/cases/{case_id}/offer-answer")
+    async def offer_answer(request: Request, case_id: str) -> Response:
+        record = existing(case_id)
+        pending = record.get("pending_gate") or {}
+        form = await request.form()
+        party = str(form.get("party", ""))
+        if pending.get("gate") != RESPONSES or party not in (pending.get("waiting_for") or []):
+            return RedirectResponse(f"/cases/{case_id}/party?msg=not-waiting", status_code=303)
+        slots = record["hearing_rounds"][-1]["offer"]["slots"]
+        answers = [SlotAnswerEntry(slot_id=slot["slot_id"], available=form.get(f"slot-{index}") == "yes",
+                                   reason=None if form.get(f"slot-{index}") == "yes" else "other")
+                   for index, slot in enumerate(slots)]
+        message = str(form.get("message", ""))[:2000]
+        job = resume(case_id, "decision", lambda rt: answer_offer(rt, case_id, party, answers, message))
+        if job is None:
+            return RedirectResponse(f"/cases/{case_id}/party?msg=busy", status_code=303)
+        return RedirectResponse(f"/cases/{case_id}/party?msg={'failed' if job.error else 'answered'}",
+                                status_code=303)
+
     @app.post("/cases/{case_id}/allocation")
     def allocation_decision(request: Request, case_id: str, action: Annotated[str, Form()],
                             ground: Annotated[str, Form()] = "") -> Response:
@@ -1267,14 +1443,25 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
             reply = {"deadline": pending["deadline"], "fields": fields, "demo": demo and submitted is None,
                      "errors": errors or []}
         document = record["document"]
+        idle = not (job and job.running)
+        offer = None
+        if pending.get("gate") == RESPONSES and idle:
+            latest = record["hearing_rounds"][-1]
+            offer = {"waiting_for": pending.get("waiting_for") or [], "deadline": pending["deadline"],
+                     "round": latest["round"],
+                     "slots": [{**slot, "text": _slot_text(slot["slot_id"])} for slot in latest["offer"]["slots"]]}
+        hearing = record.get("hearing") if pending.get("gate") == HEARING and idle else None
         context = {
             "case_id": case_id, "claimant": _party(document, "claimant"), "defendant": _party(document, "defendant"),
             "entries": party_view(events), "check": verify_chain(events), "reply": reply,
             "draw": bool(record.get("allocations")),
-            "opposition": ({"deadline": pending["deadline"]}
-                           if pending.get("gate") == OPPOSITION and not (job and job.running) else None),
+            "opposition": ({"deadline": pending["deadline"],
+                            "firms": {firm_id: firm["name"] for firm_id, firm in reader.calendars.firms.items()},
+                            "default": reader.calendars.representation.get("defendant")}
+                           if pending.get("gate") == OPPOSITION and idle else None),
+            "offer": offer, "hearing": {**hearing, "text": _slot_text(hearing["slot_id"])} if hearing else None,
             "notices": [{"kind": m["kind"], "title": NOTICE_TITLES.get(m["kind"], "A document from the court"),
-                         "text": m["payload"]["text"]} for m in outbox],
+                         "text": m["payload"]["text"]} for m in outbox if "text" in m["payload"]],
             "checking": bool(job and job.running),
         }
         return page(request, "party.html", context, status_code=status_code)
@@ -1284,12 +1471,16 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
         return party_page(request, case_id)
 
     @app.post("/cases/{case_id}/opposition")
-    def opposition(case_id: str, statement: Annotated[str, Form()] = "") -> Response:
+    def opposition(case_id: str, statement: Annotated[str, Form()] = "",
+                   representative: Annotated[str, Form()] = "") -> Response:
         if (existing(case_id).get("pending_gate") or {}).get("gate") != OPPOSITION:
             return RedirectResponse(f"/cases/{case_id}/party?msg=not-waiting", status_code=303)
         if len(statement) > 4000:
             raise HTTPException(400, "The statement is too long")
-        job = resume(case_id, "decision", lambda rt: lodge_opposition(rt, case_id, statement.strip()))
+        if representative not in ("", "portal", *reader.calendars.firms):
+            raise HTTPException(400, "Unknown representative")
+        job = resume(case_id, "decision",
+                     lambda rt: lodge_opposition(rt, case_id, statement.strip(), representative or None))
         if job is None:
             return RedirectResponse(f"/cases/{case_id}/party?msg=busy", status_code=303)
         log.info("%s: opposition lodged by the defendant", case_id)

@@ -70,6 +70,20 @@
   </section>
 </div>
 
+{% if ops.scheduling.negotiations %}
+{% set s = ops.scheduling %}
+<section class="card">
+  <h2>Scheduling the hearing</h2>
+  <p class="muted small">ADR-005's measures: the rounds each negotiation took, the court time from the first offer to the parties' agreement, and how many booked hearings were adjourned.</p>
+  <ul class="plain">
+    <li>{{ s.negotiations }} negotiation{{ "s" if s.negotiations != 1 }}: {{ s.agreed }} agreed by the parties, {{ s.court_set }} set by the court after the last round, {{ s.open }} still open</li>
+    {% if s.rounds %}<li>Rounds: {% for number, count in s.rounds.items() %}{{ count }} in {{ number }} round{{ "s" if number != 1 }}{% if not loop.last %}, {% endif %}{% endfor %}</li>{% endif %}
+    <li>Time to agreement: median {{ s.to_agreement.p50|seconds }}, P95 {{ s.to_agreement.p95|seconds }}</li>
+    <li>Adjourned: {{ s.adjourned }} of {{ s.booked }} booked hearing{{ "s" if s.booked != 1 }}{% if s.adjournment_rate is not none %} ({{ "%.0f"|format(s.adjournment_rate * 100) }}%){% endif %}</li>
+  </ul>
+</section>
+{% endif %}
+
 {% if costs %}
 <section class="card">
   <h2>By case</h2>

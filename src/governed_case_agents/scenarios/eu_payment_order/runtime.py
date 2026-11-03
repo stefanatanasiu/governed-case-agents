@@ -25,19 +25,21 @@ from ...core.store import CaseStore
 from ...core.translation import RecordedTranslator, Translator
 from ...llm.factory import live_model_id, make_critic_client, make_decider, make_live_client, make_translator
 from ...llm.scripted import ScriptedChatClient
-from . import CEILINGS, default_pack_dir, drafting
+from . import CEILINGS, default_pack_dir, drafting, scheduling_agent
 from . import allocation as allocation_agent
 from .agent import AGENT_ID, PROMPT_VERSION
 from .allocation import AllocationRules
 from .checks import CheckRules
 from .drafting import OrderRules
 from .rules import RulePack
-from .screening import ScreeningRules
+from .scheduling import Bookings, Calendars, SchedulingRules
+from .screening import MessageGate, ScreeningRules
 from .scripted_model import decision_script, scenario_script
 from .translation import Glossary
 
 PROMPT_VERSIONS = {AGENT_ID: PROMPT_VERSION, allocation_agent.AGENT_ID: allocation_agent.PROMPT_VERSION,
                    drafting.AGENT_ID: drafting.PROMPT_VERSION, drafting.CRITIC_ID: drafting.CRITIC_PROMPT_VERSION,
+                   scheduling_agent.AGENT_ID: scheduling_agent.PROMPT_VERSION,
                    "translation": "machine-translation-0.1.0"}
 ENTROPY_SOURCES = ("witness", "drand")
 
@@ -70,6 +72,10 @@ class Runtime:
     screening_rules: ScreeningRules
     check_rules: CheckRules
     governance: Governance
+    scheduling_rules: SchedulingRules
+    calendars: Calendars
+    bookings: Bookings
+    message_gate: MessageGate
     screen_filings: bool = True
     deny_threshold: int = 3
 
@@ -163,6 +169,10 @@ class Runtime:
             screening_rules=ScreeningRules.from_yaml(pack / manifest["decisions"]),
             check_rules=CheckRules.from_yaml(pack / manifest["decisions"]),
             governance=governance,
+            scheduling_rules=SchedulingRules.from_yaml(pack / manifest["scheduling"]),
+            calendars=Calendars.from_json(pack / data["calendars"]),
+            bookings=Bookings(state / "calendar" / "bookings.json"),
+            message_gate=MessageGate.from_yaml(pack / manifest["decisions"]),
             screen_filings=screening,
         )
 

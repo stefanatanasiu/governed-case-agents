@@ -1,7 +1,7 @@
 # Runtime autonomy policy (ADR-003, layer 4). This is governed data: every change, including a promotion,
 # demotion or suspension, is approved by a named governance role and recorded in the audit trail.
 # Modes: shadow | pre_approval | post_review | suspended. They apply to PROPOSE and ACT actions only.
-version: 2026.11.02-1
+version: 2026.11.03-1
 default_mode: pre_approval
 agents:
   filing_completeness:
@@ -24,3 +24,7 @@ agents:
     # party (tier 2) or relied on as evidence (tier 3) need a human translator first (ADR-006).
     mode: pre_approval
     approver_role: certified_translator
+  scheduling:
+    # A booking waits for a registrar until the agent earns post-review (ADR-005, ADR-003).
+    mode: pre_approval
+    approver_role: registrar

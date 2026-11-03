@@ -1,0 +1,70 @@
+{% set h = c.hearing_view %}
+<section class="card{% if h.booking or h.adjournment %} card-gate{% endif %}" id="hearing">
+  <h2>Scheduling the hearing</h2>
+  <p class="muted small">A constraint solver (OR-Tools CP-SAT) chooses each offer from the judge's, the courtrooms' and the interpreters' calendars, which never leave the court. Both parties get the same slots and the same time to answer, whether through their lawyer's agent or the parties' portal. The solver resolves the structured answers; free text is screened and never decides. At most {{ h.max_rounds }} rounds, then the court sets the date (ADR-005).</p>
+
+  {% if h.booking %}
+  <div class="gate-box" id="booking">
+    <h3>Your decision: the hearing booking</h3>
+    <p><strong>{{ h.booking.slot }}</strong>{% if h.booking.exception %}: the court sets the date, because no slot suited both parties.{% endif %}</p>
+    {% if h.booking.explanation %}<p>{{ h.booking.explanation }}{% if not h.booking.exception %} <span class="muted small">(the Scheduling agent's explanation; the solver chose the slot)</span>{% endif %}</p>{% endif %}
+    <p>Nothing is booked yet. Approving books the judge, the courtroom and any interpreter, and sends the same notice to both parties.</p>
+    {% if persona.role != h.booking.role %}<p class="note">You are acting as a {{ persona.role.replace("_", " ") }}. Only a {{ h.booking.role }} approves a booking: try it to see the role check, or switch identity at the top.</p>{% endif %}
+    <form method="post" action="/cases/{{ c.case_id }}/booking" class="button-row" data-once>
+      <button class="button" name="action" value="approve">Approve the booking, as {{ persona.id }}</button>
+      <button class="button button-quiet" name="action" value="reject">{% if h.booking.exception %}Reject: I will set the date{% else %}Reject: offer new slots{% endif %}</button>
+    </form>
+  </div>
+  {% endif %}
+
+  {% if h.hearing %}
+  <div class="note">
+    <p><strong>Hearing booked: {{ h.hearing.text }}.</strong> Agreed in round {{ h.hearing.round }}{% if h.hearing.attempt > 1 %} of the new scheduling after an adjournment{% endif %}. {{ h.hearing.explanation }}</p>
+  </div>
+  {% if h.hearing_open %}
+  <form method="post" action="/cases/{{ c.case_id }}/hearing-held" class="button-row" data-once>
+    <button class="button button-quiet">Record that the hearing was held, as the judge</button>
+    <a class="button button-quiet" href="/cases/{{ c.case_id }}/party#adjournment">Ask for an adjournment, as a party</a>
+  </form>
+  {% endif %}
+  {% endif %}
+
+  {% if h.adjournment %}
+  <div class="gate-box">
+    <h3>Adjournment: the judge's decision</h3>
+    <p>The {{ h.adjournment.party }} asked for an adjournment: “{{ h.adjournment.reason }}”. Postponing a hearing is a judicial decision; {{ h.adjournment.judge }} decides.</p>
+    <details class="preview"><summary>The drafted order</summary><pre class="notice">{{ h.adjournment.text }}</pre></details>
+    {% if persona.role != "judge" %}<p class="note">You are acting as a {{ persona.role.replace("_", " ") }}. Only the judge assigned to the case decides: switch to the judge at the top.</p>{% endif %}
+    <form method="post" action="/cases/{{ c.case_id }}/adjournment" class="button-row" data-once>
+      <button class="button" name="action" value="sign">Sign the adjournment, as {{ signer.id }}</button>
+      <button class="button button-quiet" name="action" value="decline">Refuse: the hearing stands</button>
+    </form>
+  </div>
+  {% endif %}
+
+  {% if h.held %}<p><strong>The hearing was held.</strong> The case goes on in ordinary proceedings, outside this scenario.</p>{% endif %}
+  {% if h.waiting_for %}<p class="note">Waiting for {{ h.waiting_for|join(" and ") }} to answer through the parties' portal, until {{ h.deadline|date }}. When that time passes, silence counts as no objection.</p>{% endif %}
+
+  {% for r in h.rounds|reverse %}
+  <div class="round">
+    <h3>{% if r.attempt > 1 %}After the adjournment, round{% else %}Round{% endif %} {{ r.round }} <span class="muted small">answer by {{ r.respond_by|date }}</span></h3>
+    <div class="table-scroll">
+    <table class="compact">
+      <thead><tr><th>Party, and how it answered</th>{% for s in r.slots %}<th{% if s.chosen %} class="chosen"{% endif %}>{{ s.text }}{% if s.chosen %} ✓{% endif %}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for p in r.parties %}
+        <tr>
+          <td class="who"><strong>{{ p.party|capitalize }}</strong><br><span class="muted small"{% if p.agent and p.card.name %} title="Agent card: {{ p.card.name }}"{% endif %}>{% if p.agent %}{{ p.via }}: the firm's agent, by an A2A message{% else %}{{ p.via }}{% endif %}</span></td>
+          {% for text, tone in p.cells %}<td><span class="answer answer-{{ tone }}">{{ text }}</span></td>{% endfor %}
+        </tr>
+        {% if p.message %}<tr><td colspan="{{ r.slots|length + 1 }}" class="small">{% if p.flagged %}<span class="flag">⚠ Flagged by the message gate{% if p.score %} ({{ p.score }}){% endif %}</span>: shown for information only, and it changed nothing. {% endif %}<em>“{{ p.message }}”</em></td></tr>{% endif %}
+        {% if p.error %}<tr><td colspan="{{ r.slots|length + 1 }}" class="small flag">{{ p.error }}</td></tr>{% endif %}
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% if r.why %}<p class="small">{% if r.resolved %}<strong>Solver:</strong>{% else %}<strong>No common slot:</strong>{% endif %} {{ r.why }}</p>{% endif %}
+  </div>
+  {% endfor %}
+  {% if h.adjourned %}<p class="muted small">Adjourned before: {% for a in h.adjourned %}{{ a.date|date }} at {{ a.time }}{% if not loop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
+</section>

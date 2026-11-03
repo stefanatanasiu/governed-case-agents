@@ -651,3 +651,47 @@ def test_the_governance_board_approves_a_promotion_that_the_evidence_supports(tm
         console.client.post("/governance/agents/filing_completeness", data={"action": "suspend"})
         assert "Reinstate" in console.page("/governance")
         assert console.runtime().governance.mode("filing_completeness").value == "suspended"
+
+
+def test_a_hearing_is_negotiated_booked_and_adjourned_in_the_console(console):
+    case_id = issued_order(console)
+    page = html.unescape(console.page(f"/cases/{case_id}/party"))
+    assert "whose agent answers hearing offers" in page and "No lawyer" in page
+    console.client.post(f"/cases/{case_id}/opposition", data={"statement": "No delivery.",
+                                                               "representative": "firm-siaure"})
+    console.worker.wait(case_id)
+    page = html.unescape(console.page(f"/cases/{case_id}"))
+    assert "Scheduling the hearing" in page and "Round 2" in page and "Flagged by the message gate" in page
+    assert "Your decision: the hearing booking" in page and "by an A2A message" in page
+    assert "Hearing bookings" in console.page("/")
+    console.act_as("registrar")
+    response = console.client.post(f"/cases/{case_id}/booking", data={"action": "approve"}, follow_redirects=False)
+    assert response.headers["location"].endswith("msg=booked")
+    assert console.runtime().store.get(case_id)["state"] == "HearingScheduled"
+    party = html.unescape(console.page(f"/cases/{case_id}/party"))
+    assert "Notice of hearing" in party and "Ask for an adjournment" in party
+    console.client.post(f"/cases/{case_id}/adjournment-request", data={"party": "defendant", "reason": "Ill."})
+    console.worker.wait(case_id)
+    assert "Adjournment: the judge's decision" in html.unescape(console.page(f"/cases/{case_id}"))
+    response = console.client.post(f"/cases/{case_id}/adjournment", data={"action": "sign"}, follow_redirects=False)
+    assert response.headers["location"].endswith("msg=judge-only")
+    console.act_as("judge")
+    console.client.post(f"/cases/{case_id}/adjournment", data={"action": "sign"})
+    console.worker.wait(case_id)
+    record = console.runtime().store.get(case_id)
+    assert record["state"] == "Opposed" and record["hearing_attempt"] == 2
+    assert "After the adjournment, round" in html.unescape(console.page(f"/cases/{case_id}"))
+    ops = html.unescape(console.page("/ops"))
+    assert "Scheduling the hearing" in ops and "Adjourned: 1 of 1 booked hearing (100%)" in ops
+
+
+def test_an_unrepresented_defendant_answers_the_offer_in_the_portal(console):
+    case_id = issued_order(console)
+    console.client.post(f"/cases/{case_id}/opposition", data={"representative": "portal"})
+    console.worker.wait(case_id)
+    party = html.unescape(console.page(f"/cases/{case_id}/party"))
+    assert "Choose a hearing date (round 1)" in party and "Send the answer as the defendant" in party
+    console.client.post(f"/cases/{case_id}/offer-answer", data={"party": "defendant", "slot-0": "yes",
+                                                                 "slot-1": "yes", "slot-2": "yes"})
+    console.worker.wait(case_id)
+    assert console.runtime().store.get(case_id)["pending_gate"]["gate"] == "hearing_booking"

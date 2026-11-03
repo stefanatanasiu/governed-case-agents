@@ -18,6 +18,7 @@ from governed_case_agents.scenarios.eu_payment_order.drafting import (
 )
 from governed_case_agents.scenarios.eu_payment_order.models import (
     AllocationDecision,
+    BookingRequest,
     OppositionRequest,
     OrderDecision,
     OrderRequest,
@@ -128,7 +129,7 @@ async def test_an_opposition_within_the_time_limit_ends_the_order_procedure(make
     await sign_order(rt, "EPO-2026-0001", signed_by(request))
     await record_service(rt, "EPO-2026-0001")
     run = await lodge_opposition(rt, "EPO-2026-0001", "The chairs were never delivered.")
-    assert run.state == "Opposed" and run.waiting is None
+    assert run.state == "Opposed" and isinstance(run.waiting, BookingRequest), "a hearing is being scheduled"
     assert rt.store.get("EPO-2026-0001")["opposition"]["statement"] == "The chairs were never delivered."
 
 

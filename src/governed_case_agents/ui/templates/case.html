@@ -296,7 +296,7 @@
       {% elif c.state == "Allocated" %}
       <p><strong>Allocated to {{ c.allocation.judge }}.</strong> The court president approved the draw{% if c.allocation.decided_at %} on {{ c.allocation.decided_at|date }}{% endif %}. Anyone can <a href="/cases/{{ c.case_id }}/allocation">verify the draw</a>.</p>
       <p class="muted small">Next: the Order Drafting agent prepares the order for payment (Form E) for the judge's signature.</p>
-      {% elif c.state in ("Issued", "Served", "Opposed", "Enforceable") and c.issued %}
+      {% elif c.state in ("Issued", "Served", "Opposed", "HearingScheduled", "AdjournmentDrafted", "JudicialProceedings", "Enforceable") and c.issued %}
       <p><strong>{{ c.allocation.judge if c.allocation else "The judge" }} signed the order for payment (Form E)</strong> on {{ c.issued.signed_at|date }}{% if c.issued.edited %}, after editing the description of the claim{% endif %}. It was sent for service on the defendant, with a copy to the claimant.</p>
       {% if c.state == "Issued" and c.service.pending %}
       <p>The defendant must now be served. In production, e-delivery or the postal service confirms it.</p>
@@ -314,8 +314,8 @@
       </div>
       <p class="muted small">Letting the time limit pass moves the court clock to the day after it, for every case.</p>
       {% endif %}
-      {% elif c.state == "Opposed" %}
-      <p><strong>The defendant opposed the order</strong> on {{ c.opposition.at|date }}{% if c.opposition.statement %}: “{{ c.opposition.statement }}”{% endif %}. The proceedings continue under the ordinary rules of civil procedure (Article 17). Scheduling a hearing is the next slice.</p>
+      {% elif c.state in ("Opposed", "HearingScheduled", "AdjournmentDrafted", "JudicialProceedings") %}
+      <p><strong>The defendant opposed the order</strong>{% if c.opposition %} on {{ c.opposition.at|date }}{% if c.opposition.statement %}: “{{ c.opposition.statement }}”{% endif %}{% endif %}. The proceedings continue under the ordinary rules of civil procedure (Article 17). <a href="#hearing">Scheduling the hearing</a> is shown below.</p>
       {% elif c.state == "Enforceable" %}
       <p><strong>The order is enforceable.</strong> No opposition was received, and a judge signed the declaration of enforceability (Form G){% if c.enforceable %} on {{ c.enforceable.signed_at|date }}{% endif %}. It was sent to the claimant, who can have the order enforced in any Member State (Article 19).</p>
       {% endif %}
@@ -385,6 +385,7 @@
     </section>
     {% endif %}
 
+    {% if c.hearing_view and not running %}{% include "_hearing.html" %}{% endif %}
     {% if not running %}
     <section class="card">
       <h2>What happened</h2>

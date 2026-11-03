@@ -23,41 +23,53 @@ from .core.clock import CourtClock
 from .core.draw import audit_draws, verify
 from .core.policy import Mode
 from .llm.factory import PROVIDERS, live_model_id
-from .scenarios.eu_payment_order import default_pack_dir, evidence, operations
+from .scenarios.eu_payment_order import default_pack_dir, evidence, operations, scheduling
 from .scenarios.eu_payment_order.evaluation import TARGETS, evaluate_completeness
 from .scenarios.eu_payment_order.models import (
+    AdjournmentDecision,
+    AdjournmentRequest,
     AdmissibilityDecision,
     AdmissibilityRequest,
     AllocationDecision,
     AllocationRequest,
+    BookingDecision,
+    BookingRequest,
     Filing,
     GateDecision,
+    HearingRequest,
     OppositionRequest,
     OrderDecision,
     OrderRequest,
     RectificationRequest,
+    ResponsesRequest,
     ScreeningDecision,
     ScreeningRequest,
     ServiceRequest,
     SignatureDecision,
     SignatureRequest,
+    SlotAnswerEntry,
     Takeover,
     apply_corrections,
 )
 from .scenarios.eu_payment_order.runtime import ENTROPY_SOURCES, Runtime
 from .scenarios.eu_payment_order.workflow import (
     MatterRun,
+    answer_offer,
     day,
     decide,
     decide_admissibility,
     decide_allocation,
+    decide_booking,
     due_time_limits,
     expire_time_limit,
     lodge_opposition,
+    record_hearing,
     record_service,
     rectify,
+    request_adjournment,
     review_screening,
     sign,
+    sign_adjournment,
     sign_order,
     start_matter,
     take_over,
@@ -98,8 +110,36 @@ def _print_run(run: MatterRun) -> None:
     elif isinstance(run.waiting, ServiceRequest):
         print(f"  Waiting for service on the defendant. Record it with: gca service {run.case_id}")
     elif isinstance(run.waiting, OppositionRequest):
-        print(f"  The defendant may oppose until {day(run.waiting.deadline)}: gca oppose {run.case_id}")
+        print(f"  The defendant may oppose until {day(run.waiting.deadline)}: gca oppose {run.case_id}   "
+              "(--representative portal: the defendant answers hearing offers in the portal)")
         print("  Or let the time limit pass: gca clock --advance 31")
+    elif isinstance(run.waiting, ResponsesRequest):
+        request = run.waiting
+        print(f"  Round {request.round} of the hearing offer waits for the {' and the '.join(request.waiting_for)}, "
+              f"who answer(s) in the portal, until {day(request.deadline)}. Silence counts as no objection.")
+        print(f"  See the offer: gca hearing {run.case_id}")
+        print(f"  Answer with: gca answer-offer {run.case_id} --party {request.waiting_for[0]}   "
+              "(--cannot 2,3: the slots the party cannot attend)")
+        print("  Or let the window close: gca clock --advance <days>")
+    elif isinstance(run.waiting, BookingRequest):
+        request = run.waiting
+        basis = ("no slot suited every party in the rounds allowed, so the court sets the date" if request.exception
+                 else f"resolved in round {request.round}")
+        print(f"  Waiting for a registrar to approve the hearing booking {request.slot_id} ({basis}):")
+        print(textwrap.indent(textwrap.fill(request.explanation, 100), "    | ", lambda _: True))
+        print(f"  See the negotiation: gca hearing {run.case_id}")
+        print(f"  Decide with: gca book {run.case_id} --approve --by <registrar-id>   (or --reject)")
+    elif isinstance(run.waiting, HearingRequest):
+        print(f"  The hearing is booked: {run.waiting.slot_id}.")
+        print(f"  A party may ask for an adjournment: gca adjourn {run.case_id} --party defendant --reason TEXT")
+        print(f"  After the hearing, the judge records it: gca hearing-held {run.case_id} --by <judge-id>")
+    elif isinstance(run.waiting, AdjournmentRequest):
+        request = run.waiting
+        judge = request.judge_id or "<judge-id>"
+        print(f"  Waiting for the assigned judge ({request.judge_id or 'unknown'}) to decide on the drafted "
+              "adjournment order:")
+        print(textwrap.indent(request.draft.strip(), "    | ", lambda _: True))
+        print(f"  Sign with: gca sign-adjournment {run.case_id} --by {judge}   (or --decline: the hearing stays)")
     elif isinstance(run.waiting, AdmissibilityRequest):
         print(f"  Waiting for a judge to decide on admissibility ({', '.join(run.waiting.codes)}).")
         print(f"  Decide with: gca admissibility {run.case_id} --admissible --by <judge-id>   (or --inadmissible)")
@@ -173,8 +213,112 @@ async def _screening(args: argparse.Namespace) -> int:
 
 
 async def _oppose(args: argparse.Namespace) -> int:
-    _print_run(await lodge_opposition(Runtime.create(args.state), args.case_id, args.statement))
+    rt = Runtime.create(args.state, provider=args.model)
+    _print_run(await lodge_opposition(rt, args.case_id, args.statement, args.representative))
     return 0
+
+
+def _answer_text(entry: dict | None, slot_id: str) -> str:
+    answers = (entry or {}).get("answers")
+    if answers is None:
+        return "awaited" if entry else "-"
+    answer = answers.get(slot_id)
+    if answer is None:
+        return "no answer"
+    return "yes" if answer.get("available") else f"no ({answer.get('reason') or 'other'})"
+
+
+def _hearing(args: argparse.Namespace) -> int:
+    record = Runtime.create(args.state).store.get(args.case_id)
+    rounds = record.get("hearing_rounds") or []
+    if not rounds:
+        print(f"No hearing negotiation for {args.case_id}", file=sys.stderr)
+        return 1
+    print(f"{args.case_id}: {record['state']}")
+    for entry in rounds:
+        parties = entry["parties"]
+        print(f"\nAttempt {entry['attempt']}, round {entry['round']}: offered {day(entry['sent_at'])}, answers by "
+              f"{day(entry['offer']['respond_by'])}")
+        print(f"  {'#':<3}{'Slot':<30}" + "".join(f"{party:<24}" for party in sorted(parties)))
+        resolved = (entry.get("resolution") or {}).get("slot_id")
+        for number, slot in enumerate(entry["offer"]["slots"], 1):
+            mark = "*" if slot["slot_id"] == resolved else " "
+            print(f" {mark}{number:<3}{slot['slot_id']:<30}"
+                  + "".join(f"{_answer_text(parties[party], slot['slot_id']):<24}" for party in sorted(parties)))
+        for party in sorted(parties):
+            channel = parties[party].get("firm_name") or parties[party].get("channel") or "portal"
+            checked = parties[party].get("screening") or {}
+            message = (parties[party].get("message") or "").strip()
+            flag = "  [flagged by the message gate; no effect]" if checked.get("flagged") else ""
+            print(f"  {party}: through {channel}{': ' + textwrap.shorten(message, 90) if message else ''}{flag}")
+        if entry.get("resolution"):
+            print(f"  Outcome: {entry['resolution']['explanation']}")
+    hearing = record.get("hearing")
+    if hearing:
+        print(f"\nBooked: {hearing['slot_id']} (round {hearing['round']}). {hearing['explanation']}")
+    return 0
+
+
+async def _answer_offer(args: argparse.Namespace) -> int:
+    rt = Runtime.create(args.state, provider=args.model)
+    rounds = rt.store.get(args.case_id).get("hearing_rounds") or []
+    if not rounds:
+        print(f"No hearing offer for {args.case_id}", file=sys.stderr)
+        return 1
+    slots = rounds[-1]["offer"]["slots"]
+    try:
+        cannot = {int(n) for n in (args.cannot or "").split(",") if n.strip()}
+    except ValueError:
+        cannot = {0}
+    if not cannot <= set(range(1, len(slots) + 1)):
+        print(f"The slots are numbered 1 to {len(slots)}: see gca hearing {args.case_id}", file=sys.stderr)
+        return 1
+    answers = [SlotAnswerEntry(slot_id=slot["slot_id"], available=number not in cannot,
+                               reason="other" if number in cannot else None) for number, slot in enumerate(slots, 1)]
+    _print_run(await answer_offer(rt, args.case_id, args.party, answers, args.message))
+    return 0
+
+
+async def _book(args: argparse.Namespace) -> int:
+    rt = Runtime.create(args.state, provider=args.model)
+    decision = BookingDecision(decision="reject" if args.reject else "approve", by=args.by, role=args.role,
+                               note=args.note)
+    _print_run(await decide_booking(rt, args.case_id, decision))
+    return 0
+
+
+async def _adjourn(args: argparse.Namespace) -> int:
+    _print_run(await request_adjournment(Runtime.create(args.state), args.case_id, args.party, args.reason))
+    return 0
+
+
+async def _sign_adjournment(args: argparse.Namespace) -> int:
+    rt = Runtime.create(args.state, provider=args.model)
+    decision = AdjournmentDecision(decision="decline" if args.decline else "sign", by=args.by, role=args.role)
+    _print_run(await sign_adjournment(rt, args.case_id, decision))
+    return 0
+
+
+async def _hearing_held(args: argparse.Namespace) -> int:
+    _print_run(await record_hearing(Runtime.create(args.state), args.case_id, by=args.by, role=args.role))
+    return 0
+
+
+def _simulate_scheduling(args: argparse.Namespace) -> int:
+    rt = Runtime.create(args.state)
+    judges = [judge["judge_id"] for judge in rt.roster["judges"]]
+    result = scheduling.simulate(rt.scheduling_rules, rt.calendars, judges, hearings=args.hearings, seed=args.seed,
+                                 today=rt.clock().date())
+    rounds = ", ".join(f"{count} in round {number}" for number, count in result["rounds"].items())
+    print(f"Simulated {result['hearings']} hearing requests on synthetic calendars (seed {args.seed}, rules "
+          f"{rt.scheduling_rules.version}) in {result['seconds']} s.")
+    print(f"  Booked {result['booked']} ({rounds}); {result['unresolved']} would go to the court to set the date.")
+    print(f"  Double bookings of a judge, courtroom or interpreter: {result['conflicts']}. Hard-constraint "
+          f"violations (notice, horizon, weekdays, absences): {result['violations']}.")
+    ok = (result["conflicts"] == 0 and result["violations"] == 0
+          and result["max_round"] <= rt.scheduling_rules.max_rounds)
+    print("Zero conflicts." if ok else "CONFLICTS FOUND.")
+    return 0 if ok else 1
 
 
 def _verify_draw(args: argparse.Namespace) -> int:
@@ -233,7 +377,7 @@ async def _clock(args: argparse.Namespace) -> int:
     clock = CourtClock(Path(args.state) / "clock.json")
     if args.advance:
         clock.advance(timedelta(days=args.advance))
-    rt = Runtime.create(args.state)
+    rt = Runtime.create(args.state, provider=args.model)
     ahead = f" (simulated: {round(clock.offset / timedelta(days=1))} days ahead)" if clock.offset else ""
     print(f"Court date: {day(rt.clock())}{ahead}")
     for case_id in due_time_limits(rt):
@@ -467,6 +611,16 @@ def _ops(args: argparse.Namespace) -> int:
     done = summary["overrides"]
     rate = f" ({done['rate']:.0%})" if done["rate"] is not None else ""
     print(f"\nOverrides: {done['overridden']} of {done['decided']} decisions on agents' proposals{rate}")
+    talks = summary["scheduling"]
+    if talks["negotiations"]:
+        rounds = ", ".join(f"{count} in {number} round{'s' if number != 1 else ''}"
+                           for number, count in talks["rounds"].items())
+        agreement = talks["to_agreement"]
+        adjourned = (f"{talks['adjourned']} of {talks['booked']} booked hearing(s) adjourned "
+                     f"({talks['adjournment_rate']:.0%})" if talks["booked"] else "no hearing booked yet")
+        print(f"\nScheduling: {talks['negotiations']} negotiation(s): {talks['agreed']} agreed, {talks['court_set']} "
+              f"set by the court, {talks['open']} open{'; ' + rounds if rounds else ''}. Time to agreement "
+              f"(court time): median {_human(agreement.p50)}, P95 {_human(agreement.p95)}. {adjourned}.")
     return 0
 
 
@@ -524,6 +678,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     clk = sub.add_parser("clock", help="show the court date, or move it forward; time limits that pass take effect")
     clk.add_argument("--advance", type=int, default=0, metavar="DAYS")
+    clk.add_argument("--model", choices=PROVIDERS, default="scripted",
+                     help="model for agents that run when a time limit passes, e.g. after a hearing offer's window")
 
     sig = sub.add_parser("sign", help="a judge's decision on a drafted rejection (Form D)")
     sig.add_argument("case_id")
@@ -555,9 +711,57 @@ def build_parser() -> argparse.ArgumentParser:
     svc = sub.add_parser("service", help="record service of the order on the defendant (simulated)")
     svc.add_argument("case_id")
 
-    opp = sub.add_parser("oppose", help="lodge the defendant's statement of opposition (Form F)")
+    opp = sub.add_parser("oppose", help="lodge the defendant's statement of opposition (Form F); the hearing is "
+                                        "then negotiated with the parties' firms or through the portal")
     opp.add_argument("case_id")
     opp.add_argument("--statement", default="", help="the defendant's statement; reasons are optional")
+    opp.add_argument("--representative", metavar="FIRM",
+                     help="the defendant's firm, whose agent answers hearing offers, or 'portal' for none "
+                          "(default: the scenario's demonstration representation)")
+    opp.add_argument("--model", choices=PROVIDERS, default="scripted",
+                     help="model for the firms' agents and the Scheduling agent")
+
+    hea = sub.add_parser("hearing", help="show a case's hearing negotiation: every round's offer and answers")
+    hea.add_argument("case_id")
+
+    ans = sub.add_parser("answer-offer", help="a party without a representative answers the hearing offer")
+    ans.add_argument("case_id")
+    ans.add_argument("--party", required=True, choices=["claimant", "defendant"])
+    ans.add_argument("--cannot", metavar="NUMBERS", help="the offered slots the party cannot attend, e.g. 2,3")
+    ans.add_argument("--message", default="", help="a message to the court, screened before anyone reads it")
+    ans.add_argument("--model", choices=PROVIDERS, default="scripted", help="model for the Scheduling agent")
+
+    bok = sub.add_parser("book", help="a registrar's decision on the proposed hearing booking")
+    bok.add_argument("case_id")
+    yes_no = bok.add_mutually_exclusive_group(required=True)
+    yes_no.add_argument("--approve", action="store_true")
+    yes_no.add_argument("--reject", action="store_true", help="offer new slots in another round")
+    bok.add_argument("--by", required=True, help="identifier of the registrar")
+    bok.add_argument("--role", default="registrar")
+    bok.add_argument("--note", default="")
+    bok.add_argument("--model", choices=PROVIDERS, default="scripted", help="model for a new round after a rejection")
+
+    adj = sub.add_parser("adjourn", help="a party asks for the hearing to be adjourned; only a judge decides")
+    adj.add_argument("case_id")
+    adj.add_argument("--party", required=True, choices=["claimant", "defendant"])
+    adj.add_argument("--reason", required=True)
+
+    sad = sub.add_parser("sign-adjournment", help="the assigned judge's decision on a drafted adjournment order")
+    sad.add_argument("case_id")
+    sad.add_argument("--by", required=True, help="identifier of the judge assigned to the case")
+    sad.add_argument("--role", default="judge")
+    sad.add_argument("--decline", action="store_true", help="refuse the adjournment; the hearing stays booked")
+    sad.add_argument("--model", choices=PROVIDERS, default="scripted",
+                     help="model for the new scheduling round after an adjournment")
+
+    hld = sub.add_parser("hearing-held", help="the assigned judge records that the hearing took place")
+    hld.add_argument("case_id")
+    hld.add_argument("--by", required=True, help="identifier of the judge assigned to the case")
+    hld.add_argument("--role", default="judge")
+
+    sim = sub.add_parser("simulate-scheduling", help="book many simulated hearings and count conflicts (ADR-005)")
+    sim.add_argument("--hearings", type=int, default=1000)
+    sim.add_argument("--seed", type=int, default=7)
 
     adm = sub.add_parser("admissibility", help="a judge's decision on an application referred as possibly "
                                                "inadmissible")
@@ -637,7 +841,9 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     commands = {"run": _run, "decide": _decide, "rectify": _rectify, "clock": _clock, "sign": _sign, "demo": _demo,
                 "eval": _eval, "allocate": _allocate, "sign-order": _sign_order, "service": _service,
-                "oppose": _oppose, "admissibility": _admissibility, "take-over": _take_over, "screening": _screening}
+                "oppose": _oppose, "admissibility": _admissibility, "take-over": _take_over, "screening": _screening,
+                "answer-offer": _answer_offer, "book": _book, "adjourn": _adjourn,
+                "sign-adjournment": _sign_adjournment, "hearing-held": _hearing_held}
     if args.trace and args.command not in ("serve", "demo"):
         telemetry.configure(Path(args.state))
     if args.command == "audit":
@@ -646,8 +852,9 @@ def main(argv: list[str] | None = None) -> int:
         return _verify_draw(args)
     if args.command == "serve":
         return _serve(args)
-    if args.command in ("ops", "trace", "autonomy", "evidence"):
-        return {"ops": _ops, "trace": _trace, "autonomy": _autonomy, "evidence": _evidence}[args.command](args)
+    if args.command in ("ops", "trace", "autonomy", "evidence", "hearing", "simulate-scheduling"):
+        return {"ops": _ops, "trace": _trace, "autonomy": _autonomy, "evidence": _evidence, "hearing": _hearing,
+                "simulate-scheduling": _simulate_scheduling}[args.command](args)
     try:
         return asyncio.run(commands[args.command](args))
     finally:

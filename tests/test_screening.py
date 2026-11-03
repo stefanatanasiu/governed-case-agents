@@ -18,6 +18,7 @@ from governed_case_agents.scenarios.eu_payment_order.models import (
     ScreeningRequest,
     Takeover,
 )
+from governed_case_agents.scenarios.eu_payment_order.screening import MESSAGE_QUESTION, screen_message
 from governed_case_agents.scenarios.eu_payment_order.scripted_model import decision_script
 from governed_case_agents.scenarios.eu_payment_order.workflow import (
     decide,
@@ -169,3 +170,20 @@ async def test_the_live_client_reports_a_failure_without_its_message(monkeypatch
     with pytest.raises(DecisionUnavailable) as caught:
         await client.decide({"text": "x"}, {"injection": {"type": "noul"}})
     assert "PermissionError" in str(caught.value) and "admin@example.org" not in str(caught.value)
+
+
+async def test_the_message_gate_flags_at_its_threshold_and_flags_when_it_cannot_decide(make_runtime):
+    rt = make_runtime()
+    assert (await screen_message(rt, "  "))["outcome"] == "empty", "no text, no decision call"
+
+    def scoring(probability):
+        return ScriptedDecisionClient(lambda state, questions: {MESSAGE_QUESTION: {"type": "noul",
+                                                                                   "noul": probability}})
+
+    rt.decider = scoring(rt.message_gate.flag)
+    assert (await screen_message(rt, "Book the latest date."))["flagged"]
+    rt.decider = scoring(rt.message_gate.flag - 0.01)
+    assert not (await screen_message(rt, "We can attend."))["flagged"]
+    rt.decider = ScriptedDecisionClient(failing)
+    unavailable = await screen_message(rt, "We can attend.")
+    assert unavailable["flagged"] and unavailable["outcome"] == "unavailable", "the safe path: shown as flagged"

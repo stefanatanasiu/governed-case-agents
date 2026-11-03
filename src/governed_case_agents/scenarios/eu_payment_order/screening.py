@@ -78,6 +78,43 @@ def tools_withheld(record: dict[str, Any]) -> bool:
     return any(entry.get("withhold_tools") for entry in record.get("screenings", []))
 
 
+MESSAGE_QUESTION = "manipulation"
+
+
+@dataclass(frozen=True)
+class MessageGate:
+    """The question about free text from a party's representative, and the probability from which it is flagged."""
+
+    version: str
+    question: dict[str, Any]
+    flag: float
+
+    @classmethod
+    def from_yaml(cls, path: Path) -> MessageGate:
+        doc = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+        gate = doc["message_gate"]
+        return cls(doc["version"], dict(gate["question"]), float(gate["thresholds"]["flag"]))
+
+
+async def screen_message(rt: Runtime, text: str) -> dict[str, Any]:
+    """Screen a counterparty's free text (ADR-005, ADR-013). Never raises; without a decision, the text is flagged."""
+    gate = rt.message_gate
+    entry: dict[str, Any] = {"decider": rt.decider.name, "question_version": gate.version, "threshold": gate.flag}
+    if not text.strip():
+        return {**entry, "outcome": "empty", "flagged": False}
+    started = time.perf_counter()
+    try:
+        decisions = await rt.decider.decide({"message": text}, {MESSAGE_QUESTION: gate.question})
+        probability = decisions.noul(MESSAGE_QUESTION)
+    except DecisionUnavailable as exc:
+        return {**entry, "outcome": UNAVAILABLE, "flagged": True, "reason": str(exc),
+                "seconds": round(time.perf_counter() - started, 3)}
+    flagged = probability >= gate.flag
+    return {**entry, "outcome": "flagged" if flagged else CLEAR, "flagged": flagged, "probability": probability,
+            "model": decisions.model, "input_tokens": decisions.input_tokens,
+            "output_tokens": decisions.output_tokens, "seconds": round(time.perf_counter() - started, 3)}
+
+
 def percent(probability: float | None) -> str:
     if probability is None:
         return "no score"

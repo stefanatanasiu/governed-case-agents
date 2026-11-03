@@ -245,3 +245,13 @@ table.compact th, table.compact td { padding: 0.3rem 0.5rem; }
 .proposal { border-top: 1px solid var(--line); padding-top: 0.6rem; margin-top: 0.6rem; }
 .proposal:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
 .proposal input[type=text] { flex: 1 1 16rem; min-width: 12rem; }
+/* Scheduling the hearing (WP-09) */
+.gate-box { border: 2px solid var(--accent); border-radius: 6px; padding: 0.6rem 0.9rem; margin: 0.75rem 0; }
+.gate-box h3 { margin-top: 0; }
+.round { border-top: 1px solid var(--line); margin-top: 0.75rem; padding-top: 0.5rem; }
+.round td.who { min-width: 14rem; }
+th.chosen { color: var(--accent); }
+.answer { font-size: 0.82rem; white-space: nowrap; }
+.answer-ok { color: #2f6b3a; font-weight: 600; }
+.answer-warn { color: var(--alert); }
+.answer-muted { color: var(--muted); font-style: italic; }

@@ -8,7 +8,7 @@ An accelerator for **human-oversight-by-design agents** in EU high-risk public-s
 
 The first scenario pack implements the **European Payment Order** procedure (Regulation (EC) No 1896/2006) at a Lithuanian district court.
 
-> **Status: walking skeleton, v0.1.** Four of the scenario's five agents (filing completeness, translation, allocation and order drafting) run end to end on the real Agent Framework runtime, behind an injection gate that screens every filing with a calibrated decision model before any agent reads it. They run offline or with live Azure models, from the command line or in a local browser console, and each case is one OpenTelemetry trace with a measured cost. Scheduling and the opposition hearing are next. Read [Known limitations](#known-limitations) before relying on anything here.
+> **Status: walking skeleton, v0.1.** All five of the scenario's agents (filing completeness, translation, allocation, order drafting and scheduling) run end to end on the real Agent Framework runtime, behind an injection gate that screens every filing with a calibrated decision model before any agent reads it. After an opposition, a constraint solver and the Scheduling agent negotiate the hearing with the parties' law-firm agents through A2A-shaped messages. Everything runs offline or with live Azure models, from the command line or in a local browser console, and each case is one OpenTelemetry trace with a measured cost. Read [Known limitations](#known-limitations) before relying on anything here.
 
 ## Purpose
 
@@ -46,7 +46,10 @@ flowchart LR
   P -- reject on a listed ground --> R
   P -- approve --> O[Order Drafting agent<br/>verifier + critic] --> JE{{Assigned judge<br/>confirms, edits, signs}}
   JE --> S{{Service, then 30 days<br/>for an opposition}}
-  S -- opposition --> OP([Opposed])
+  S -- opposition --> SC[Solver offers slots; firms' agents<br/>or the portal answer; Scheduling<br/>agent proposes the resolved slot]
+  SC --> BK{{Registrar approves<br/>the booking}} --> H([Hearing scheduled])
+  H -- adjournment asked --> AJ{{Assigned judge signs<br/>the adjournment}} --> SC
+  H -- held --> JP([Ordinary proceedings])
   S -- no opposition --> G2[Form G from the record] --> JG{{Judge signs}} --> E([Enforceable])
   C -. anything unexpected .-> N([Needs attention:<br/>a registrar takes over])
   RV -- handle --> N
@@ -57,11 +60,13 @@ flowchart LR
 2. **Filing Completeness agent** (ADR-003). It runs the deterministic Article 7 checklist, judges the free text, and proposes a Form B request, which the policy middleware holds for a registrar. Just before it reads the filing, `Microsoft-Decision-1` answers two calibrated questions the checklist can't: does the claim state its cause of action (D04), and does the evidence description name any evidence (D05)? A probable "no" is proposed to the agent and shown to the registrar; the agent decides whether to keep it. The same answers give a **per-case confidence** that the agent's proposal is right. In post-review mode the agent sends Form B on its own only from 90%; below it, or with no decision, a registrar approves first, and a "complete" result below it goes to a registrar before allocation. After Form B the matter waits for the claimant's corrections or for the time limit on the court clock; a missed time limit leads to a Form D drafted by code, which only a judge can sign. A possible ground for rejection goes to a judge, who decides on admissibility.
 3. **Allocation** (ADR-004). Eligibility and weights are rules in code over a roster snapshot. The draw service commits the pool to a ledger before the randomness exists, takes the next round of the public drand beacon, selects deterministically and records the outcome. The **Allocation agent** only explains the result and proposes it; if it names any other judge, the matter goes to an official. The court president approves, or rejects on a closed-list ground, which starts a new draw without that judge. Anyone can verify the draw.
 4. **Order Drafting agent** (ADR-007). Code fills the parties, the amounts and the interest (calculated by code). The agent writes only the description of the claim, naming its Form A sources and citing provisions from a fixed catalogue. A deterministic verifier and a **critic from another model family** check the draft, with at most two revisions. Only the judge assigned to the case can sign, after confirming each critical field; an edit is kept as a difference from the agent's draft.
-5. **Service and opposition.** After service (simulated), the defendant has 30 days to oppose (Form F). If no opposition arrives, the court system drafts the declaration of enforceability (Form G) and a judge signs it.
+5. **Service and opposition.** After service (simulated), the defendant has 30 days to oppose (Form F). If no opposition arrives, the court system drafts the declaration of enforceability (Form G) and a judge signs it. An opposition moves the case to ordinary proceedings, which start with a hearing.
+6. **Scheduling the hearing** (ADR-005). An OR-Tools CP-SAT solver chooses up to three slots, on different days, from the judge's, the courtrooms' and the interpreters' calendars, which never leave the court. Both parties get the same offer and the same five days to answer: through their law firm's agent, reached with an A2A-shaped `message/send`, or through the parties' portal. Only the structured answers count. Free text goes through the **message gate**, a second calibrated question on `Microsoft-Decision-1`, and is shown to the registrar, never acted on. The solver resolves the answers, in whatever order they came; silence counts as no objection. The **Scheduling agent** proposes the resolved slot and explains it, the middleware denies any other slot, and a registrar approves the booking. After three rounds with no common slot, the court sets the date. A party may ask for an adjournment: the court system drafts the order, only the assigned judge signs it, and new dates are offered, never on the adjourned day.
 
 Every wait, at a gate or for a party, stops the workflow at a checkpoint and holds no compute; any process resumes it when the decision or event arrives, and side effects are sent exactly once. Anything the graph does not expect goes to *needs attention*, where a registrar takes over and records the outcome of their own check. Two safety nets apply throughout:
 - **Deterministic floor.** Each agent node checks the agent's answer against code: the checklist, the draw's outcome, the draft verifier. A model cannot drop a rule finding, change who was drawn or invent a citation.
 - **Injection containment.** Two independent layers. The injection gate holds a filing whose text looks aimed at an AI before any agent reads it. If a registrar releases it anyway, a filing that tells an agent to read another case gets the read **denied** by the policy middleware; the attempt is logged as a security event and flagged at the gate. Neither layer appears in the party view.
+- **Counterparties outside the court.** A law firm's agent sees only the offer: the case reference, its client's role, the round, the slots and the deadline, never the judge or another case. Its one tool is its own diary. Its answer is validated against a schema. Its free text is screened by the message gate and shown to the registrar; no agent reads it, and it cannot change the outcome.
 
 The court clock (`core/clock.py`) is real time plus an offset stored with the case records. Demonstrations and tests move it forward to let a 30-day time limit pass in seconds.
 
@@ -75,11 +80,13 @@ The court clock (`core/clock.py`) is real time plus an offset stored with the ca
 | Policy engine: action classes, ceilings, modes, rule bounds | `core/policy.py`, `agents.yaml`, `policy.yaml` | ADR-003 |
 | Policy enforcement middleware on every tool call | `core/middleware.py` | ADR-003 |
 | Hash-chained audit trail and party view | `core/audit.py` | ADR-010 |
-| Calibrated decisions (Microsoft-Decision-1): the injection gate, the completeness checks on the free text, and per-case confidence | `core/decisions.py`, `scenarios/eu_payment_order/screening.py`, `scenarios/eu_payment_order/checks.py`, `rules/decisions.yaml` | ADR-013 |
+| Calibrated decisions (Microsoft-Decision-1): the injection gate, the completeness checks on the free text, per-case confidence, and the message gate on counterparties' free text | `core/decisions.py`, `scenarios/eu_payment_order/screening.py`, `scenarios/eu_payment_order/checks.py`, `rules/decisions.yaml` | ADR-013 |
 | Verifiable draw, ledger stand-in, drand beacon and offline witness | `core/draw.py`, `core/ledger.py`, `core/entropy.py` | ADR-004, ADR-010 |
 | Machine translation with glossary and preservation checks | `core/translation.py`, `scenarios/eu_payment_order/translation.py` | ADR-006 |
-| Versioned rule packs: checklist, allocation rules, order rules, glossary; Forms B, D, E and G templates | `rules.py`, `rules/`, `templates/` | ADR-012, ADR-007 |
-| Agents: Filing Completeness, Allocation, Order Drafting (with its critic) | `agent.py`, `allocation.py`, `drafting.py` in `scenarios/eu_payment_order/` | ADR-003, ADR-004, ADR-007, ADR-008 |
+| Versioned rule packs: checklist, allocation rules, order rules, scheduling rules, glossary; Forms B, D, E and G, the hearing notice and the adjournment order | `rules.py`, `rules/`, `templates/` | ADR-012, ADR-007 |
+| Agents: Filing Completeness, Allocation, Order Drafting (with its critic), Scheduling | `agent.py`, `allocation.py`, `drafting.py`, `scheduling_agent.py` in `scenarios/eu_payment_order/` | ADR-003, ADR-004, ADR-005, ADR-007, ADR-008 |
+| Hearing scheduling: CP-SAT solver over synthetic calendars, the bookings ledger, order-independent resolution, and a 1,000-hearing simulation | `scenarios/eu_payment_order/scheduling.py`, `rules/scheduling.yaml`, `data/calendars.json` | ADR-005 |
+| Simulated law firms: agent cards, A2A-shaped `message/send` offers, a diary tool, schema validation of answers | `scenarios/eu_payment_order/counterparties.py` | ADR-005, ADR-013 |
 | Local case store and outbox (mock system of record) | `core/store.py` | ADR-002 (stand-in) |
 | Model clients: scripted, Foundry, Azure OpenAI, and a critic on another family | `llm/` | ADR-008 |
 | Oversight console: queues by role, case view, every gate, the parties' portal, the draw's verifier, the court clock, audit trail, model use, each case's trace, and operations | `ui/` | ADR-011 (stand-in for the case-management UI) |
@@ -97,7 +104,7 @@ How the seven enforcement layers of ADR-003 appear in v0.1:
 | 4. Policy middleware | `PolicyEnforcementMiddleware` decides allow, require approval, shadow, post-review or deny for every call, and logs the policy version |
 | 5. Identity and resource-side authorisation | Designed in ADR-003; not in the offline skeleton |
 | 6. Data-plane isolation | The supervisor binds the case. Calls naming another case are denied |
-| 7. Detection | The injection gate screens every filing with a calibrated decision model before any agent reads it, and holds likely injections for a registrar (ADR-013). Denials become security events, are counted at the gate, and repeated denials route the matter to a human |
+| 7. Detection | The injection gate screens every filing with a calibrated decision model before any agent reads it, and holds likely injections for a registrar (ADR-013). The message gate screens counterparties' free text during scheduling. Denials become security events, are counted at the gate, and repeated denials route the matter to a human |
 
 More detail, including the Agent Framework behaviour this design relies on, is in [docs/architecture.md](docs/architecture.md).
 
@@ -151,6 +158,18 @@ gca service EPO-2026-0001                                  # simulated service; 
 gca clock --advance 31                                     # no opposition: Form G is drafted
 gca sign EPO-2026-0001 --by <assigned judge>               # Enforceable. Or, before that: gca oppose EPO-2026-0001
 
+# The opposition branch (on a case served but not yet enforceable): the hearing is negotiated with both parties.
+gca oppose EPO-2026-0001 --representative firm-siaure     # the defendant's firm stalls in round 1
+gca hearing EPO-2026-0001                                  # every round's offer, answers, flagged messages, outcome
+gca book EPO-2026-0001 --approve --by registrar-7          # or --reject: new slots in another round
+gca adjourn EPO-2026-0001 --party defendant --reason "Our lawyer is ill on that day."
+gca sign-adjournment EPO-2026-0001 --by <assigned judge>   # new dates, never on the adjourned day; or --decline
+gca book EPO-2026-0001 --approve --by registrar-7          # the new booking
+gca hearing-held EPO-2026-0001 --by <assigned judge>       # ordinary proceedings continue outside this scenario
+# With --representative portal the defendant has no lawyer and answers in the portal:
+#   gca answer-offer EPO-2026-0001 --party defendant --cannot 2     (or let the window close: gca clock --advance 6)
+gca simulate-scheduling --hearings 1000                    # zero double bookings across 1,000 simulated hearings
+
 # A referred application (both parties in Lithuania): a judge decides on admissibility.
 gca run scenarios/eu-payment-order/data/filings/EPO-2026-0004.json
 gca admissibility EPO-2026-0004 --inadmissible --by judge-3   # Form D follows; or --admissible: allocation
@@ -199,6 +218,7 @@ The oversight console shows the procedure as officials and parties would see it,
 - **The claimant's reply and the court clock.** The claimant sends corrections from the parties' portal, or one button lets the time limit pass and a judge signs the rejection (Form D).
 - **The court president's gate and the draw's verifier.** Every judge with their weight and chance, or the reason they were not eligible; the commitment, the beacon round and the outcome; approve, or reject on a listed ground. A page verifies the draw as a party and as an auditor.
 - **The judge's order.** The drafted Form E with each field's source, the AI-written text highlighted and editable, the verifier's and critic's reports, and a confirmation for each critical field. Then service, the defendant's opposition from the portal, or Form G.
+- **Scheduling the hearing.** After an opposition: each round's identical offer, every party's answer and channel (a firm's agent by A2A message, or the portal), messages flagged by the message gate, and the solver's resolution. The registrar approves or rejects the booking; the parties' portal answers offers and asks for adjournments, and only the assigned judge signs an adjournment.
 - **Taking over.** A matter passed to an official offers the registrar the outcomes of their own check: Form B, complete, refer to a judge, or a new draft.
 - **Acting as.** A switch at the top stands in for sign-in: registrar, court president, judge or clerk. The judge acts as the judge assigned to the case. Acting under the wrong role shows the role checks refusing.
 - **Audit trail, party view and model use.** The verified hash chain, the plain-language view the parties see, a demonstration of what tampering does to the chain, and the tokens and estimated cost of every agent run.
@@ -275,15 +295,16 @@ src/governed_case_agents/
                  machine translation, calibrated decisions, telemetry  (scenario-independent)
   llm/           scripted model client and live client factory, including the critic, translator and decision model
   scenarios/eu_payment_order/
-                 models, rules, the injection gate and completeness checks, the agents (completeness, translation,
-                 allocation, drafting), scripted model behaviour, runtime, workflow, evaluation, operations metrics
+                 models, rules, the injection gate, completeness checks and message gate, the agents (completeness,
+                 translation, allocation, drafting, scheduling), the scheduling solver, the simulated law firms,
+                 scripted model behaviour, runtime, workflow, evaluation, operations metrics
   ui/            oversight console: web app, matter worker, templates, static assets (no third-party front-end code)
   cli.py         the `gca` command
 scenarios/eu-payment-order/
   graph.yaml     legal state graph       agents.yaml   tool manifests      policy.yaml   autonomy policy
-  rules/         Form A rules, allocation rules, order rules, glossary, decision questions and thresholds
-  templates/     Forms B, D, E and G
-  data/          seed filings, labels, corrections, roster, recorded translations, datasheet
+  rules/         Form A rules, allocation rules, order rules, scheduling rules, glossary, decision questions and thresholds
+  templates/     Forms B, D, E and G, the hearing notice and the adjournment order
+  data/          seed filings, labels, corrections, roster, calendars and law firms, recorded translations, datasheet
 scripts/         demo.ps1 starts the console with the live models; record_translations.py refreshes the recordings
 tests/           ADR confirmation tests, end-to-end workflow tests, evaluation, CLI and console tests
 docs/            architecture, ADR index, adapting to your domain, demo walkthrough
@@ -293,27 +314,28 @@ infra/           deployment (planned)
 
 ## Known limitations
 
-- **Four agents of five.** Filing completeness, translation, allocation and order drafting run end to end, with every gate: registrar, court president, judge (admissibility, Forms D, E and G) and the parties' replies. Scheduling a hearing after an opposition is designed (ADR-005) but not built: an opposed matter stops at *Opposed*.
+- **Five agents, one scenario.** Filing completeness, translation, allocation, order drafting and scheduling run end to end, with every gate: registrar (Form B, screening, booking), court president, judge (admissibility, Forms D, E and G, adjournment) and the parties' replies. The case leaves the scenario when the judge records that the hearing was held; ordinary proceedings are not modelled.
+- **Simulated law firms.** The two firms' agents run in process behind the message shape of A2A (`message/send` with one data part, and an agent card each). There is no remote transport, card discovery or authentication yet. In this simulation they use the court's model deployment, and their tokens are not counted as the court's cost. The calendars are synthetic, with busy times drawn from a seeded hash. The notice period (14 days), the response window (5 days) and the limit of three rounds are marked `[verify]`.
 - **Offline by default.** The scripted model is deterministic, and deliberately follows injected instructions so the tests can show the controls hold. Its evaluation scores prove the harness, not a model. Offline, recorded Azure AI Translator output and a local witness stand in for the translator and the drand beacon, and phrase matching stands in for the decision model.
 - **Live models.** The completeness check is evaluated on `gpt-6-astra` and `gpt-6.1-sol` through the Azure OpenAI v1 endpoint, using Microsoft Entra ID, on 8 labelled filings ([results](evals/README.md#results)). The whole happy path has run live with `gpt-6-astra`, `grok-4.7` as the critic, Azure AI Translator, `Microsoft-Decision-1` and the drand beacon, but the allocation and drafting agents have no evaluation set yet. The Foundry project client is verified only to construct.
 - **Earned autonomy.** The governance role is a placeholder (`governance_board`): who approves a promotion, whether the court president, the National Courts Administration or a joint board, is open (ADR-003). The thresholds are provisional, and the evidence counts what people decide at the gates and in reviews, not later events such as an appeal. The evidence and the governance trail are local files, like the case records.
-- **Decision thresholds.** The injection gate's hold (0.2) and withhold-tools (0.8) thresholds, and the completeness checks' propose (0.5) and act (0.9) thresholds, are provisional: one labelled injection and one free-text deficiency among eight filings are smoke tests, and a red-team suite and the DL-14 dataset have to set them for stated error rates (ADR-013). `Microsoft-Decision-1` is a preview model, deployed as Global Standard here; production needs Data Zone Standard. The gate screens filings, not yet the defendant's opposition text, which no agent reads today.
+- **Decision thresholds.** The injection gate's hold (0.2) and withhold-tools (0.8) thresholds, and the completeness checks' propose (0.5) and act (0.9) thresholds, are provisional: one labelled injection and one free-text deficiency among eight filings are smoke tests, and a red-team suite and the DL-14 dataset have to set them for stated error rates (ADR-013). `Microsoft-Decision-1` is a preview model, deployed as Global Standard here; production needs Data Zone Standard. The message gate's flag threshold (0.5) is provisional too. The defendant's statement of opposition is not screened, because no agent reads it.
 - **Files, not Azure storage.** Local files stand in for Cosmos DB, immutable Blob Storage and Azure Confidential Ledger, which are on the backlog. The ledger of draws is a local hash chain with the same interface; audit heads are not anchored in it yet (ADR-010, tier 3). There are no per-agent identities or capability tokens (ADR-003, layer 5).
 - **Randomness.** The drand value is checked as the hash of the beacon's signature; the BLS signature itself is not verified yet. The offline witness runs in the same process, so it shows the protocol, not independence.
 - **No deployment.** `azd up` and the infrastructure are not in v0.1.
 - **A local console only.** The console stands in for the case-management UI. *Acting as* stands in for sign-in, and the UI is in English. A run stopped while an agent is working stays where it stopped; resuming in the middle of a node is still untested (ADR-001).
 - **Simulated time, service and signature.** The court clock is an offset that only moves forward; `-Reset` starts a new session. Service on the defendant is a button. The judge's signature is a receipt binding the text, the judge and the time, not a qualified electronic signature.
-- **Orders in English.** Forms B, D, E and G are rendered in English from templates, with the Article wording marked `[verify]`; the court's Lithuanian templates come later. The Order Drafting agent writes only the description of the claim, in English. Forms D and G are filled by code.
+- **Orders in English.** Forms B, D, E and G, the hearing notice and the adjournment order are rendered in English from templates, with the Article wording marked `[verify]`; the court's Lithuanian templates come later. The Order Drafting agent writes only the description of the claim, in English. Forms D and G and the adjournment order are filled by code.
 - **Checkpoint format.** Agent Framework's `FileCheckpointStorage` pickles state behind an allowlist of registered types. Production storage follows ADR-001.
 - **Graph compilation.** The state graph is data, and every transition is checked against it. The workflow is still assembled in code rather than compiled from the graph.
-- **Seed data only.** Eight hand-authored filings and demonstration corrections for six of them, and a synthetic roster of eight judges. Labels are not yet reviewed by a legal expert. EPO-2026-0001 is in Polish; the other filings' free text is in English, and Form A is reduced to the fields the slices check.
+- **Seed data only.** Eight hand-authored filings and demonstration corrections for six of them, a synthetic roster of eight judges, and synthetic calendars for three courtrooms, five interpreters and two law firms. Labels are not yet reviewed by a legal expert. EPO-2026-0001 is in Polish; the other filings' free text is in English, and Form A is reduced to the fields the slices check.
 - **Lithuanian procedure.** Points such as the time limits, the statutory interest rate, the glossary, the allocation rules and the wording of the orders are marked `[verify]` and need review by a legal expert.
 - **No licence yet.** A licence will be added through Microsoft's open-source release process. Until then, treat the code as internal.
 
 ## Roadmap
 
-1. Calibration of the decision questions on the DL-14 dataset and a red-team suite, so that each threshold is set for a stated error rate (ADR-013); screening counterparty messages once scheduling exists.
-2. Scheduling with a constraint solver and A2A negotiation, covering the opposition branch and adjournments (ADR-005).
+1. Calibration of the decision questions, including the message gate, on the DL-14 dataset and a red-team suite, so that each threshold is set for a stated error rate (ADR-013).
+2. A real A2A transport for the law firms' agents: a remote endpoint per firm, agent-card discovery and authentication (ADR-005).
 3. A first Azure deployment with `azd up`: one Container App with a managed identity, an EU Data Zone model, and the traces in Application Insights.
 4. Lithuanian order templates, translation of documents served abroad (ADR-006, tier 2), and evaluation sets for allocation explanations and drafted orders.
 5. The full Azure topology: one Container App and managed identity per agent with capability tokens, Service Bus, and Azure storage in place of local files: Cosmos DB for case records and checkpoints, immutable Blob Storage for the audit trail, and Confidential Ledger for draws and audit heads (ADR-002, ADR-003, ADR-009, ADR-010).

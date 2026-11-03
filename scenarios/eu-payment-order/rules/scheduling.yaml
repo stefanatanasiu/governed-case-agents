@@ -1,0 +1,14 @@
+# Scheduling rules (ADR-005, WP-09): the hard constraints and the negotiation protocol. Versioned data (ADR-012).
+version: scheduling-0.1.0
+hearing_type: Oral hearing in ordinary civil proceedings after a statement of opposition (Article 17)
+notice_days: 14  # [verify] the minimum notice of a hearing to the parties under Lithuanian civil procedure
+horizon_days: 70  # the furthest ahead the court offers a slot
+weekdays: [0, 1, 2, 3, 4]  # Monday to Friday
+times: ["09:00", "11:00", "14:00"]  # hearing start times, court time (Vilnius)
+offer_slots: 3  # slots in each offer, on different days
+max_rounds: 3  # rounds of offers before the registrar sets the date (ADR-005)
+response_days: 5  # the response window: the same for every party, whatever its channel
+court_language: lt
+# Reasons a party may give for an unavailable slot. Free text is untrusted: it is screened, shown to the registrar,
+# and never affects the outcome.
+reasons: [other_hearing, client_unavailable, travel, illness, other]

@@ -28,5 +28,9 @@ All filings were hand-authored for this accelerator. Every company, address and 
 - `translations.json` holds Azure AI Translator output recorded for these texts and the corrections (`scripts/record_translations.py`). Offline runs and tests replay it instead of calling the service.
 - Form A is reduced to the fields the slices built so far check.
 
+## Other synthetic data
+- `roster.json`: eight fictitious judges with the kinds of case they hear, their open cases, absences and conflicts, for the allocation draw (ADR-004).
+- `calendars.json`: calendars for scheduling hearings (ADR-005). Three courtrooms, five interpreters (Polish, German and English) and two fictitious law firms, each with an agent card: Kowalski i Wspólnicy for the claimant, whose agent cooperates, and Advokatų kontora Šiaurė for the defendant, whose agent is told that its client wants delay. Busy times come from a seeded hash, so every run sees the same calendars. The busy rates are chosen to produce some declined slots; they are not measured from any court. Any resemblance of a firm's name to a real firm is unintended.
+
 ## Intended use
 Tests, demos and the evaluation harness of this repository. Not for training models.

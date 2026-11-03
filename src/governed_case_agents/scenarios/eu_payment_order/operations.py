@@ -18,7 +18,7 @@ from typing import Any
 
 # Gates where a person decides on something an agent proposed: their decisions measure how often people override.
 AGENT_PROPOSAL_GATES = {"form_b_approval": "Form B request", "allocation_approval": "Allocation",
-                        "form_e_signature": "Order (Form E)"}
+                        "form_e_signature": "Order (Form E)", "hearing_booking": "Hearing booking"}
 OVERRIDES = {"reject", "amend", "decline"}
 
 
@@ -48,10 +48,18 @@ def percentile(values: Iterable[float], q: float) -> float | None:
     return ordered[max(1, math.ceil(q / 100 * len(ordered))) - 1]
 
 
+def message_screenings(record: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The message gate's screenings of the parties' free text during hearing scheduling."""
+    return [party["screening"] for entry in record.get("hearing_rounds", [])
+            for party in entry.get("parties", {}).values() if party.get("screening")]
+
+
 def decisions_of(record: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Calibrated decisions actually requested for a case: the injection gate's and the completeness checks'."""
-    return [entry for entry in [*record.get("screenings", []), *record.get("decision_checks", [])]
-            if entry.get("outcome") not in ("skipped", "settled")]
+    """Calibrated decisions actually requested for a case: the injection gate's, the completeness checks' and the
+    message gate's. The firms' own agents are the firms' cost, not the court's, so they are not counted."""
+    return [entry for entry in [*record.get("screenings", []), *record.get("decision_checks", []),
+                                *message_screenings(record)]
+            if entry.get("outcome") not in ("skipped", "settled", "empty")]
 
 
 def case_cost(record: Mapping[str, Any], prices: Prices) -> dict[str, Any]:
@@ -83,6 +91,9 @@ def step_latencies(record: Mapping[str, Any]) -> dict[str, list[float]]:
     for entry in record.get("decision_checks", []):
         if entry.get("seconds") is not None:
             steps["decision: completeness checks"].append(entry["seconds"])
+    for entry in message_screenings(record):
+        if entry.get("seconds") is not None:
+            steps["decision: message gate"].append(entry["seconds"])
     if (record.get("translation") or {}).get("seconds") is not None:
         steps[f"translation: {record['translation'].get('engine', 'engine')}"].append(record["translation"]["seconds"])
     return steps
@@ -119,6 +130,8 @@ def overrides(events: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
         if event["type"] == "gca.draft.edited":
             edited = True
         elif event["type"] == "gca.gate.decided" and gate in AGENT_PROPOSAL_GATES:
+            if gate == "hearing_booking" and not (data.get("details") or {}).get("proposal_id"):
+                continue  # the court set the date after the last round: no agent proposed it
             overridden = data.get("decision") in OVERRIDES or (gate == "form_e_signature" and edited)
             decided.append({"gate": gate, "decision": data.get("decision"), "overridden": overridden})
             if gate == "form_e_signature":
@@ -140,6 +153,28 @@ def stage_times(events: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
             stays.append({"state": entered[0], "seconds": (_time(event) - entered[1]).total_seconds()})
         entered = (data.get("to_state"), _time(event))
     return stays
+
+
+def negotiations(events: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Each negotiation of a hearing date (ADR-005): the rounds it took, whether the parties agreed or the court set the
+    date, and the court time from the first offer to agreement. An adjournment starts a new negotiation."""
+    found: list[dict[str, Any]] = []
+    current: dict[str, Any] | None = None
+    for event in events:
+        details = event["data"].get("details") or {}
+        if event["type"] == "gca.hearing.offered":
+            if current is None or details.get("round") == 1:
+                current = {"started": _time(event), "rounds": 0, "outcome": "open", "seconds": None}
+                found.append(current)
+            # After a registrar rejects a booking, the next round belongs to the same negotiation.
+            current.update(rounds=details.get("round") or current["rounds"] + 1, outcome="open", seconds=None)
+        elif current is None or current["outcome"] != "open":
+            continue
+        elif event["type"] == "gca.hearing.resolved" and details.get("slot_id"):
+            current.update(outcome="agreed", seconds=(_time(event) - current["started"]).total_seconds())
+        elif event["type"] == "gca.gate.requested" and details.get("exception"):
+            current["outcome"] = "court_set"
+    return [{key: value for key, value in item.items() if key != "started"} for item in found]
 
 
 @dataclass(frozen=True)
@@ -177,6 +212,10 @@ def summarize(cases: Mapping[str, tuple[Mapping[str, Any], list[Mapping[str, Any
         by_gate[item["gate"]]["decided"] += 1
         by_gate[item["gate"]]["overridden"] += item["overridden"]
     mean = sum(cost["eur"] for cost in measured) / len(measured) if measured else None
+    talks = [item for _, events in cases.values() for item in negotiations(events)]
+    finished = [item for item in talks if item["outcome"] != "open"]
+    adjourned = sum(len(record.get("adjourned") or []) for record, _ in cases.values())
+    booked = adjourned + sum(bool(record.get("hearing")) for record, _ in cases.values())
     return {
         "cases": len(cases),
         "by_state": Counter(record["state"] for record, _ in cases.values()),
@@ -192,4 +231,13 @@ def summarize(cases: Mapping[str, tuple[Mapping[str, Any], list[Mapping[str, Any
         "overrides": {"decided": len(decided), "overridden": sum(item["overridden"] for item in decided),
                       "rate": sum(item["overridden"] for item in decided) / len(decided) if decided else None,
                       "by_gate": dict(by_gate)},
+        "scheduling": {
+            "negotiations": len(talks), "open": len(talks) - len(finished),
+            "agreed": sum(item["outcome"] == "agreed" for item in finished),
+            "court_set": sum(item["outcome"] == "court_set" for item in finished),
+            "rounds": dict(sorted(Counter(item["rounds"] for item in finished).items())),
+            "max_rounds": max((item["rounds"] for item in finished), default=None),
+            "to_agreement": _distributions({"time to agreement": [
+                item["seconds"] for item in finished if item["seconds"] is not None]})[0],
+            "booked": booked, "adjourned": adjourned, "adjournment_rate": adjourned / booked if booked else None},
     }

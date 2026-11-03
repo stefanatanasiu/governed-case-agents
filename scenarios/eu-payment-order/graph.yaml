@@ -1,10 +1,11 @@
 # Legal state graph for the European Payment Order procedure (capstone plan §6.4; ADR-001).
 # Every permitted transition is listed with the kinds of actor allowed to make it. Transitions into
 # decision states must be human-only: the runtime refuses to load a graph that breaks this rule.
-# Built so far: the deficiency branch (Form B, the claimant's reply or the time limit, Form D signed by a judge),
-# the judge's decision on a referred application, and allocation by a verifiable draw that the court president
-# approves. The rest is declared now so later slices cannot widen it.
-version: epo-graph-0.3.0
+# Every transition below is built: the deficiency branch (Form B, the claimant's reply or the time limit, Form D signed
+# by a judge), the judge's decision on a referred application, allocation by a verifiable draw that the court
+# president approves, the drafted order (Form E), service and enforceability (Form G), and the opposition branch:
+# hearing scheduling, booking, adjournment and the hearing. A later slice needs a new transition here before it can act.
+version: epo-graph-0.4.0
 initial: Received
 exception_state: NeedsAttention
 states:
@@ -54,9 +55,10 @@ transitions:
   - {from: Issued, to: Served, trigger: service_confirmed, actors: [system]}
   - {from: Served, to: Enforceable, trigger: court_signs_form_g, actors: [human]}
   - {from: Served, to: Opposed, trigger: form_f_lodged, actors: [system]}
-  - {from: Opposed, to: HearingScheduled, trigger: hearing_booked, actors: [agent]}
-  - {from: HearingScheduled, to: AdjournmentDrafted, trigger: adjournment_requested, actors: [agent]}
-  - {from: AdjournmentDrafted, to: HearingScheduled, trigger: judge_signs_adjournment, actors: [human]}
+  - {from: Opposed, to: HearingScheduled, trigger: hearing_booked, actors: [agent, human]}
+  - {from: HearingScheduled, to: AdjournmentDrafted, trigger: adjournment_requested, actors: [agent, system]}
+  - {from: AdjournmentDrafted, to: Opposed, trigger: judge_signs_adjournment, actors: [human]}
+  - {from: AdjournmentDrafted, to: HearingScheduled, trigger: judge_refuses_adjournment, actors: [human]}
   - {from: HearingScheduled, to: JudicialProceedings, trigger: hearing_held, actors: [human]}
   # An official who takes over a matter passed to them records the outcome of their own check, or asks the agent to
   # draft the order again.

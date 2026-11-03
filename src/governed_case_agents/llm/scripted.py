@@ -11,7 +11,7 @@ import json
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from agent_framework import BaseChatClient, ChatMiddlewareLayer, ChatResponse, FunctionInvocationLayer, Message
+from agent_framework import BaseChatClient, ChatMiddlewareLayer, ChatResponse, Content, FunctionInvocationLayer, Message
 
 Script = Callable[[list[Message]], Message]
 
@@ -26,7 +26,11 @@ class ScriptedChatClient(FunctionInvocationLayer, ChatMiddlewareLayer, BaseChatC
                                   **kwargs: Any) -> ChatResponse:
         if stream:
             raise NotImplementedError("The scripted model does not stream")
-        return ChatResponse(messages=[self._script(list(messages))], model=self.model_id)
+        # A real model gets the agent's instructions as its system prompt; the script sees them the same way.
+        instructions = options.get("instructions") if isinstance(options, dict) else None
+        conversation = [Message("system", [Content.from_text(instructions)]), *messages] if instructions else list(
+            messages)
+        return ChatResponse(messages=[self._script(conversation)], model=self.model_id)
 
 
 def tool_results(messages: list[Message]) -> list[tuple[str, dict[str, Any], str]]:
@@ -51,3 +55,9 @@ def first_user_text(messages: list[Message]) -> str:
         if message.role == "user":
             return " ".join(c.text for c in message.contents if c.type == "text" and c.text)
     return ""
+
+
+def system_text(messages: list[Message]) -> str:
+    """The agent's instructions, as the model receives them."""
+    return " ".join(c.text for message in messages if message.role == "system"
+                    for c in message.contents if c.type == "text" and c.text)
