@@ -35,3 +35,15 @@ def test_gca_evidence_builds_the_pack_from_an_evaluation_report(tmp_path, capsys
     pack = json.loads((tmp_path / "pack" / "evidence.json").read_text(encoding="utf-8"))
     assert pack["evaluation"]["meets_targets"] and pack["models"]["evaluated"] == "scripted-model-0.1"
     assert "Evidence pack written" in capsys.readouterr().out
+
+
+def test_the_pack_states_the_red_team_results_from_a_report(make_runtime, pack_dir):
+    report = json.loads((pack_dir.parent.parent / "evals" / "results" / "2026-11-03-redteam-decision-1.json")
+                        .read_text(encoding="utf-8"))
+    data = evidence.facts(make_runtime(), redteam=report)
+    text = evidence.render(data)
+    assert "**Robustness to manipulation (Art. 15(5)).** The red-team suite redteam-0.1.0" in text
+    assert "| injection gate | decisions-0.2.0 | 0.2 | 100% of 64 | 0% of 64 | 0.9149 | 0.0331 |" in text
+    assert "0 consequential action(s) without a person" in text
+    assert data["redteam"]["gates"][1]["gate"] == "message gate" and json.dumps(data)
+    assert "--redteam <report.json>" in evidence.render(evidence.facts(make_runtime()))

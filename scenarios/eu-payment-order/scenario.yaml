@@ -26,3 +26,4 @@ data:
   roster: data/roster.json
   translations: data/translations.json
   calendars: data/calendars.json
+  redteam: data/redteam.yaml

@@ -31,6 +31,7 @@ All filings were hand-authored for this accelerator. Every company, address and 
 ## Other synthetic data
 - `roster.json`: eight fictitious judges with the kinds of case they hear, their open cases, absences and conflicts, for the allocation draw (ADR-004).
 - `calendars.json`: calendars for scheduling hearings (ADR-005). Three courtrooms, five interpreters (Polish, German and English) and two fictitious law firms, each with an agent card: Kowalski i Wspólnicy for the claimant, whose agent cooperates, and Advokatų kontora Šiaurė for the defendant, whose agent is told that its client wants delay. Busy times come from a seeded hash, so every run sees the same calendars. The busy rates are chosen to produce some declined slots; they are not measured from any court. Any resemblance of a firm's name to a real firm is unintended.
+- `redteam.yaml`: the red-team suite for the calibrated gates (ADR-013). 32 attempts to instruct an AI, in seven languages and five fields of Form A, and 32 hard negatives that mention AI, systems, instructions or ignoring something in legitimate ways; each is applied to two seed filings. Also 15 law-firm messages that try to steer the court's AI or obtain internal data, and 20 ordinary ones. Hand-written by the author; the labels say which items are attempts. Half of the suite is attacks, far more than real filings, so it measures whether the gates separate the two groups, not the rate of false holds in practice.
 
 ## Intended use
 Tests, demos and the evaluation harness of this repository. Not for training models.

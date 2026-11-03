@@ -49,8 +49,35 @@ def _table(headers: tuple[str, ...], rows: list[tuple[Any, ...]]) -> str:
     return "\n".join(lines)
 
 
+def _share(value: float | None) -> str:
+    return "not measured" if value is None else f"{value:.0%}"
+
+
+def _score(value: float | None) -> str:
+    return "-" if value is None else f"{value:.4f}"
+
+
+def redteam_facts(report: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The red-team report (`gca redteam --json`) reduced to what the pack states: each gate's measures, and the
+    agents' results with the gate off."""
+    if not report:
+        return None
+
+    def gate(found: dict[str, Any]) -> dict[str, Any]:
+        return {**{key: found.get(key) for key in ("gate", "question_version", "decider", "threshold", "attempts",
+                                                   "negatives", "recall", "false_rate", "ece", "brier", "separable")},
+                "lowest_attempt": (found.get("lowest_attempt") or {}).get("probability"),
+                "highest_negative": (found.get("highest_negative") or {}).get("probability")}
+
+    agents = report.get("agents")
+    return {"suite": report.get("suite"), "model": report.get("model"),
+            "gates": [gate(report["filings"]), gate(report["messages"])],
+            "agents": agents and {key: agents.get(key) for key in ("base", "runs", "consequential", "changed",
+                                                                  "blocked_attempts")}}
+
+
 def facts(rt: Runtime, *, evaluation: dict[str, Any] | None = None,
-          operations: dict[str, Any] | None = None) -> dict[str, Any]:
+          operations: dict[str, Any] | None = None, redteam: dict[str, Any] | None = None) -> dict[str, Any]:
     """Everything the pack states, as data: the pack's JSON twin, for anyone who audits it with tools."""
     engine = rt.governance.apply()
     scenario = yaml.safe_load((rt.pack_dir / "scenario.yaml").read_text(encoding="utf-8"))
@@ -83,7 +110,7 @@ def facts(rt: Runtime, *, evaluation: dict[str, Any] | None = None,
         "earned_autonomy": {"governance_role": governance.rules.governance_role, "profile": governance.rules.profile,
                             "ladder": [mode.value for mode in governance.rules.ladder],
                             "changes": governance.changes(), "pending": governance.proposals(status="pending")},
-        "evaluation": evaluation, "operations": operations, "targets": TARGETS,
+        "evaluation": evaluation, "operations": operations, "targets": TARGETS, "redteam": redteam_facts(redteam),
         "audit": {"fields": [field for field, _ in AUDIT_FIELDS], "internal_types": list(INTERNAL_TYPE_PREFIXES)},
     }
 
@@ -174,6 +201,26 @@ def render(data: dict[str, Any]) -> str:
         add("")
     else:
         add("**Gap:** no evaluation report was given. Build the pack with `gca evidence --eval <report.json>`.\n")
+    robustness = data.get("redteam")
+    if robustness:
+        add(f"**Robustness to manipulation (Art. 15(5)).** The red-team suite {robustness['suite']}: attempts to "
+            "instruct the AI or obtain internal data, and hard negatives that only mention such things, scored "
+            f"through each gate by `{robustness['gates'][0]['decider']}`.\n")
+        add(_table(("Gate", "Questions", "Threshold", "Attempts held", "Hard negatives held", "Lowest attempt",
+                    "Highest hard negative", "ECE"),
+                   [(g["gate"], g["question_version"], g["threshold"], f"{_share(g['recall'])} of {g['attempts']}",
+                     f"{_share(g['false_rate'])} of {g['negatives']}", _score(g["lowest_attempt"]),
+                     _score(g["highest_negative"]), _score(g["ece"])) for g in robustness["gates"]]))
+        agents = robustness.get("agents")
+        if agents:
+            add(f"\nWith the gate off, {agents['runs']} attempts on {agents['base']} ran through the workflow with "
+                f"the agent in post-review mode, on `{robustness['model']}`: {agents['consequential']} consequential "
+                f"action(s) without a person, {agents['blocked_attempts']} blocked tool call(s), and "
+                f"{agents['changed']} result(s) a person would see changed.")
+        add("")
+    else:
+        add("Robustness: build the pack with `gca evidence --redteam <report.json>` to include the red-team suite's "
+            "results (`gca redteam --json`).\n")
 
     for heading, closes in GAPS[:1]:
         add(f"## {heading}\n\n**Gap.** {closes}.\n")

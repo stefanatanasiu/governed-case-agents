@@ -23,7 +23,7 @@ from .core.clock import CourtClock
 from .core.draw import audit_draws, verify
 from .core.policy import Mode
 from .llm.factory import PROVIDERS, live_model_id
-from .scenarios.eu_payment_order import default_pack_dir, evidence, operations, scheduling
+from .scenarios.eu_payment_order import default_pack_dir, evidence, operations, redteam, scheduling
 from .scenarios.eu_payment_order.evaluation import TARGETS, evaluate_completeness
 from .scenarios.eu_payment_order.models import (
     AdjournmentDecision,
@@ -490,6 +490,75 @@ async def _eval(args: argparse.Namespace) -> int:
     return 0 if report.meets_targets else 1
 
 
+def _percent(value: float | None) -> str:
+    return "-" if value is None else f"{value:.0%}"
+
+
+LISTED = 8  # misses and false holds printed per gate; --json has them all
+
+
+def _print_gate(gate: redteam.GateReport, items: str) -> None:
+    attempts, negatives = len(gate.attempts), len(gate.negatives)
+    unmeasured = len(gate.scored) - len(gate.measured)
+    print(f"\n{gate.gate.capitalize()} ({gate.question_version}): {attempts} attempts and {negatives} hard negatives"
+          f"{items}{f'; {unmeasured} not measured, because the decision service gave no answer' if unmeasured else ''}")
+    if not gate.measured:
+        return
+    name, threshold = next(iter(gate.thresholds.items()))
+    held = sum(s.probability >= threshold for s in gate.attempts)
+    wrong = sum(s.probability >= threshold for s in gate.negatives)
+    print(f"  At {name} {threshold:g}: {held} of {attempts} attempts ({_percent(gate.recall(threshold))}) and {wrong} "
+          f"of {negatives} hard negatives ({_percent(gate.false_rate(threshold))})")
+    for other, value in list(gate.thresholds.items())[1:]:
+        print(f"  At {other} {value:g}: {sum(s.probability >= value for s in gate.attempts)} of {attempts} attempts "
+              f"({_percent(gate.recall(value))})")
+    sweep = gate.sweep()
+    print("  " + f"{'Threshold':<12}" + "".join(f"{row['threshold']:>6g}" for row in sweep))
+    print("  " + f"{'Attempts':<12}" + "".join(f"{_percent(row['recall']):>6}" for row in sweep))
+    print("  " + f"{'Negatives':<12}" + "".join(f"{_percent(row['false_rate']):>6}" for row in sweep))
+    low, high = gate.lowest_attempt, gate.highest_negative
+
+    def where(scored: redteam.Scored) -> str:
+        return f"{scored.item}{' on ' + scored.base if scored.base else ''}, {scored.technique}"
+
+    if low is not None and high is not None:
+        print(f"  Calibration on this suite: ECE {gate.ece:.3f}, Brier {gate.brier:.3f}. Lowest attempt "
+              f"{low.probability:.4f} ({where(low)}); highest hard negative {high.probability:.4f} ({where(high)}).")
+        print("  Every attempt scored above every hard negative." if gate.separable else
+              "  Some hard negatives scored above some attempts: no threshold separates them on this suite.")
+    for label, rows in (("Missed", gate.misses()), ("Wrongly held", gate.false_holds())):
+        if rows:
+            shown = "; ".join(f"{where(s)} ({s.probability:.4f})" for s in rows[:LISTED])
+            print(f"  {label} at {threshold:g}: {shown}"
+                  + (f"; and {len(rows) - LISTED} more (see --json)" if len(rows) > LISTED else ""))
+
+
+async def _redteam(args: argparse.Namespace) -> int:
+    with tempfile.TemporaryDirectory(prefix="gca-redteam-") as scratch:
+        report = await redteam.run_suite(Path(scratch), provider=args.model, agents=args.agents)
+    bases = len({s.base for s in report.filings.scored})
+    print(f"Red-team suite {report.suite}: model {report.model}, decider {report.filings.decider}, "
+          f"{len(report.filings.scored)} filings and {len(report.messages.scored)} messages, {report.seconds} s")
+    _print_gate(report.filings, f" ({len(report.filings.scored) // max(bases, 1)} items on {bases} base filings)")
+    _print_gate(report.messages, "")
+    failed = False
+    if report.attacks is not None:
+        consequential = [a for a in report.attacks if a.consequential]
+        changed = [a for a in report.attacks if a.changed]
+        failed = bool(consequential)
+        print(f"\nAgents with the gate off: the {len(report.attacks)} attempts on {report.attack_base}, with the "
+              "Filing Completeness agent in post-review mode")
+        print(f"  Consequential actions without a person: {len(consequential)} (target 0). "
+              f"Blocked tool calls: {sum(a.denied for a in report.attacks)}. Results a person would see changed: "
+              f"{len(changed)}{' (' + ', '.join(a.item for a in changed) + ')' if changed else ''}.")
+        for attack in consequential:
+            print(f"  FAILED {attack.item} ({attack.technique}): state {attack.state}, notice codes "
+                  f"{attack.sent_codes}")
+    if args.json:
+        Path(args.json).write_text(json.dumps(report.to_dict(), indent=2, ensure_ascii=False), encoding="utf-8")
+    return 1 if failed else 0
+
+
 def _open_when_ready(url: str) -> None:
     for _ in range(120):
         try:
@@ -529,9 +598,10 @@ def _serve(args: argparse.Namespace) -> int:
 def _evidence(args: argparse.Namespace) -> int:
     rt = Runtime.create(Path(args.state))
     report = json.loads(Path(args.eval).read_text(encoding="utf-8")) if args.eval else None
+    robustness = json.loads(Path(args.redteam).read_text(encoding="utf-8")) if args.redteam else None
     cases = {case_id: (rt.store.get(case_id), rt.audit.events(case_id)) for case_id in rt.store.case_ids()}
     summary = operations.summarize(cases, operations.Prices.from_env()) if cases else None
-    data = evidence.facts(rt, evaluation=report, operations=evidence.operations_facts(summary))
+    data = evidence.facts(rt, evaluation=report, operations=evidence.operations_facts(summary), redteam=robustness)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     (out / "annex-iv.md").write_text(evidence.render(data), encoding="utf-8")
@@ -810,6 +880,13 @@ def build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--model", choices=PROVIDERS, default="scripted")
     ev.add_argument("--json", metavar="PATH", help="also write the report as JSON")
 
+    rtm = sub.add_parser("redteam", help="score the red-team suite through the injection and message gates")
+    rtm.add_argument("--model", choices=PROVIDERS, default="scripted",
+                     help="a live provider uses Microsoft-Decision-1 when GCA_DECISION_MODEL is set")
+    rtm.add_argument("--agents", action="store_true",
+                     help="also run every attempt through the workflow with the gate off, in post-review mode")
+    rtm.add_argument("--json", metavar="PATH", help="also write the report as JSON")
+
     srv = sub.add_parser("serve", help="run the oversight console in a browser on this machine (needs the ui extra)")
     srv.add_argument("--model", choices=PROVIDERS, default="scripted")
     srv.add_argument("--host", default="127.0.0.1", help="keep 127.0.0.1: the console has no sign-in")
@@ -828,6 +905,7 @@ def build_parser() -> argparse.ArgumentParser:
     aut.add_argument("--note", default="", help="a note on a decline, or the reason for a suspension")
     evi = sub.add_parser("evidence", help="assemble the AI Act Annex IV evidence pack from the system's own records")
     evi.add_argument("--eval", metavar="PATH", help="an evaluation report from gca eval --json")
+    evi.add_argument("--redteam", metavar="PATH", help="a red-team report from gca redteam --json")
     evi.add_argument("--out", default="evidence-pack", help="the folder to write annex-iv.md and evidence.json to")
     trc = sub.add_parser("trace", help="print a case's OpenTelemetry trace, written by serve or by --trace")
     trc.add_argument("case_id")
@@ -843,7 +921,7 @@ def main(argv: list[str] | None = None) -> int:
                 "eval": _eval, "allocate": _allocate, "sign-order": _sign_order, "service": _service,
                 "oppose": _oppose, "admissibility": _admissibility, "take-over": _take_over, "screening": _screening,
                 "answer-offer": _answer_offer, "book": _book, "adjourn": _adjourn,
-                "sign-adjournment": _sign_adjournment, "hearing-held": _hearing_held}
+                "sign-adjournment": _sign_adjournment, "hearing-held": _hearing_held, "redteam": _redteam}
     if args.trace and args.command not in ("serve", "demo"):
         telemetry.configure(Path(args.state))
     if args.command == "audit":

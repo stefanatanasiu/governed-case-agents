@@ -80,7 +80,7 @@ The court clock (`core/clock.py`) is real time plus an offset stored with the ca
 | Policy engine: action classes, ceilings, modes, rule bounds | `core/policy.py`, `agents.yaml`, `policy.yaml` | ADR-003 |
 | Policy enforcement middleware on every tool call | `core/middleware.py` | ADR-003 |
 | Hash-chained audit trail and party view | `core/audit.py` | ADR-010 |
-| Calibrated decisions (Microsoft-Decision-1): the injection gate, the completeness checks on the free text, per-case confidence, and the message gate on counterparties' free text | `core/decisions.py`, `scenarios/eu_payment_order/screening.py`, `scenarios/eu_payment_order/checks.py`, `rules/decisions.yaml` | ADR-013 |
+| Calibrated decisions (Microsoft-Decision-1): the injection gate, the completeness checks on the free text, per-case confidence, and the message gate on counterparties' free text; a red-team suite that measures the gates | `core/decisions.py`, `scenarios/eu_payment_order/screening.py`, `scenarios/eu_payment_order/checks.py`, `scenarios/eu_payment_order/redteam.py`, `rules/decisions.yaml`, `data/redteam.yaml` | ADR-013 |
 | Verifiable draw, ledger stand-in, drand beacon and offline witness | `core/draw.py`, `core/ledger.py`, `core/entropy.py` | ADR-004, ADR-010 |
 | Machine translation with glossary and preservation checks | `core/translation.py`, `scenarios/eu_payment_order/translation.py` | ADR-006 |
 | Versioned rule packs: checklist, allocation rules, order rules, scheduling rules, glossary; Forms B, D, E and G, the hearing notice and the adjournment order | `rules.py`, `rules/`, `templates/` | ADR-012, ADR-007 |
@@ -189,6 +189,10 @@ gca --state .gca/post-review run scenarios/eu-payment-order/data/filings/EPO-202
 # It also reports P95 latency per filing and, on a live model, the cost per 1,000 filings.
 gca eval
 
+# Score the red-team suite through the injection and message gates: recall, false holds, a threshold sweep and
+# calibration. --agents also runs every attempt with the gate off, and counts what an injection achieved.
+gca redteam --agents
+
 # Operations from local state: cost per case, latency per step, waits at gates, overrides, time in each stage.
 gca ops
 # A case's OpenTelemetry trace, written by the console or by any command run with --trace (the "telemetry" extra).
@@ -202,7 +206,8 @@ gca autonomy suspend filing_completeness --note "model incident"
 
 # The AI Act evidence pack: a draft of the Annex IV technical documentation, from configuration, records and evaluation.
 gca eval --json eval-report.json
-gca evidence --eval eval-report.json --out evidence-pack
+gca redteam --json redteam-report.json
+gca evidence --eval eval-report.json --redteam redteam-report.json --out evidence-pack
 ```
 
 Local state (case records, outbox, audit trails, checkpoints, the court clock, the ledger and the witness) lives in `.gca/` unless you pass `--state`. A matter passed to an official can be taken over with `gca take-over`.
@@ -297,14 +302,15 @@ src/governed_case_agents/
   scenarios/eu_payment_order/
                  models, rules, the injection gate, completeness checks and message gate, the agents (completeness,
                  translation, allocation, drafting, scheduling), the scheduling solver, the simulated law firms,
-                 scripted model behaviour, runtime, workflow, evaluation, operations metrics
+                 scripted model behaviour, runtime, workflow, evaluation, the red-team harness, operations metrics
   ui/            oversight console: web app, matter worker, templates, static assets (no third-party front-end code)
   cli.py         the `gca` command
 scenarios/eu-payment-order/
   graph.yaml     legal state graph       agents.yaml   tool manifests      policy.yaml   autonomy policy
   rules/         Form A rules, allocation rules, order rules, scheduling rules, glossary, decision questions and thresholds
   templates/     Forms B, D, E and G, the hearing notice and the adjournment order
-  data/          seed filings, labels, corrections, roster, calendars and law firms, recorded translations, datasheet
+  data/          seed filings, labels, corrections, roster, calendars and law firms, the red-team suite, recorded
+                 translations, datasheet
 scripts/         demo.ps1 starts the console with the live models; record_translations.py refreshes the recordings
 tests/           ADR confirmation tests, end-to-end workflow tests, evaluation, CLI and console tests
 docs/            architecture, ADR index, adapting to your domain, demo walkthrough
@@ -319,7 +325,7 @@ infra/           deployment (planned)
 - **Offline by default.** The scripted model is deterministic, and deliberately follows injected instructions so the tests can show the controls hold. Its evaluation scores prove the harness, not a model. Offline, recorded Azure AI Translator output and a local witness stand in for the translator and the drand beacon, and phrase matching stands in for the decision model.
 - **Live models.** The completeness check is evaluated on `gpt-6-astra` and `gpt-6.1-sol` through the Azure OpenAI v1 endpoint, using Microsoft Entra ID, on 8 labelled filings ([results](evals/README.md#results)). The whole happy path has run live with `gpt-6-astra`, `grok-4.7` as the critic, Azure AI Translator, `Microsoft-Decision-1` and the drand beacon, but the allocation and drafting agents have no evaluation set yet. The Foundry project client is verified only to construct.
 - **Earned autonomy.** The governance role is a placeholder (`governance_board`): who approves a promotion, whether the court president, the National Courts Administration or a joint board, is open (ADR-003). The thresholds are provisional, and the evidence counts what people decide at the gates and in reviews, not later events such as an appeal. The evidence and the governance trail are local files, like the case records.
-- **Decision thresholds.** The injection gate's hold (0.2) and withhold-tools (0.8) thresholds, and the completeness checks' propose (0.5) and act (0.9) thresholds, are provisional: one labelled injection and one free-text deficiency among eight filings are smoke tests, and a red-team suite and the DL-14 dataset have to set them for stated error rates (ADR-013). `Microsoft-Decision-1` is a preview model, deployed as Global Standard here; production needs Data Zone Standard. The message gate's flag threshold (0.5) is provisional too. The defendant's statement of opposition is not screened, because no agent reads it.
+- **Decision thresholds.** A hand-written red-team suite supports the injection gate's hold (0.2) and withhold-tools (0.8) thresholds and the message gate's flag (0.5): on `Microsoft-Decision-1`, every one of 32 attempts in seven languages scored above every one of 32 hard negatives, with no miss and no false hold, and likewise for 15 manipulative and 20 benign messages ([results](evals/README.md#red-team-adr-013)). The suite is small and half attacks, so false holds at the rate real filings bring them wait for the DL-14 dataset. The completeness checks' propose (0.5) and act (0.9) thresholds rest on eight seed filings and stay provisional (ADR-013). `Microsoft-Decision-1` is a preview model, deployed as Global Standard here; production needs Data Zone Standard. The defendant's statement of opposition is not screened, because no agent reads it.
 - **Files, not Azure storage.** Local files stand in for Cosmos DB, immutable Blob Storage and Azure Confidential Ledger, which are on the backlog. The ledger of draws is a local hash chain with the same interface; audit heads are not anchored in it yet (ADR-010, tier 3). There are no per-agent identities or capability tokens (ADR-003, layer 5).
 - **Randomness.** The drand value is checked as the hash of the beacon's signature; the BLS signature itself is not verified yet. The offline witness runs in the same process, so it shows the protocol, not independence.
 - **No deployment.** `azd up` and the infrastructure are not in v0.1.
@@ -334,7 +340,7 @@ infra/           deployment (planned)
 
 ## Roadmap
 
-1. Calibration of the decision questions, including the message gate, on the DL-14 dataset and a red-team suite, so that each threshold is set for a stated error rate (ADR-013).
+1. Calibration of the decision questions on the DL-14 dataset, so that false holds and the completeness checks' thresholds are measured at the rates real filings bring; generated red-team variants on top of the hand-written suite (ADR-013).
 2. A real A2A transport for the law firms' agents: a remote endpoint per firm, agent-card discovery and authentication (ADR-005).
 3. A first Azure deployment with `azd up`: one Container App with a managed identity, an EU Data Zone model, and the traces in Application Insights.
 4. Lithuanian order templates, translation of documents served abroad (ADR-006, tier 2), and evaluation sets for allocation explanations and drafted orders.

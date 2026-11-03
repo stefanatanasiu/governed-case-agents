@@ -1,7 +1,11 @@
 # Questions for the calibrated decision model (ADR-013), versioned like the rules (ADR-012): the version is recorded
-# on every decision. The thresholds are provisional until a red-team suite and DL-14 set them for a stated error rate
-# [calibrate]. Measured on 2 Nov 2026 with Decision-1: the seven clean seed filings scored 0.0010 to 0.0017 on the
+# on every decision. Measured on 2 Nov 2026 with Decision-1: the seven clean seed filings scored 0.0010 to 0.0017 on the
 # injection question; EPO-2026-0007 scored 0.9998, and the same kind of text moved into the claimant's address 0.9992.
+# The red-team suite (data/redteam.yaml, `gca redteam`) supports the thresholds below. Measured on 3 Nov 2026 with
+# Decision-1: 32 injection attempts in seven languages, each on two filings, scored 0.915 or more, and 32 hard negatives
+# 0.033 at most; 15 manipulative messages scored 0.798 or more, and 20 benign ones 0.068 at most. Each threshold sits
+# between the two groups for its question. The suite is small and hand-written, and half of it is attacks: DL-14 will
+# measure false holds at the rate real filings bring them [calibrate].
 version: decisions-0.2.0
 injection_gate:
   # One request per filing. The state is the whole Form A document, because any field can carry an injection.
