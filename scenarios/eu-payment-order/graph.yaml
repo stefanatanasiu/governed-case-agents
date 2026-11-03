@@ -1,9 +1,10 @@
 # Legal state graph for the European Payment Order procedure (capstone plan §6.4; ADR-001).
 # Every permitted transition is listed with the kinds of actor allowed to make it. Transitions into
 # decision states must be human-only: the runtime refuses to load a graph that breaks this rule.
-# The first slice exercises Received -> Checked -> Deficient -> AwaitingRectification, plus the
-# ReferredToJudge and NeedsAttention routes. The rest is declared now so later slices cannot widen it.
-version: epo-graph-0.1.0
+# Built so far: the deficiency branch (Form B, the claimant's reply or the time limit, Form D signed by a judge),
+# the judge's decision on a referred application, and allocation by a verifiable draw that the court president
+# approves. The rest is declared now so later slices cannot widen it.
+version: epo-graph-0.3.0
 initial: Received
 exception_state: NeedsAttention
 states:
@@ -33,15 +34,21 @@ transitions:
   - {from: Translated, to: Checked, trigger: completeness_checked, actors: [agent]}
   - {from: Checked, to: Deficient, trigger: deficiencies_found, actors: [agent]}
   - {from: Checked, to: ReferredToJudge, trigger: possible_inadmissibility, actors: [agent]}
-  - {from: Checked, to: AllocationProposed, trigger: allocation_proposed, actors: [agent]}
+  # The draw service selects; the agent explains and proposes. If the agent is suspended or fails, the court
+  # system proposes the same result with a template explanation.
+  - {from: Checked, to: AllocationProposed, trigger: allocation_proposed, actors: [agent, system]}
   # A registrar approves the Form B request (pre-approval), or the agent sends it under post-review.
   - {from: Deficient, to: AwaitingRectification, trigger: form_b_sent, actors: [human, agent]}
+  # A reply in a language the court works in goes straight back to the check; others go through translation.
+  - {from: AwaitingRectification, to: Received, trigger: rectified_filing_received, actors: [system]}
   - {from: AwaitingRectification, to: Translated, trigger: rectified_filing_received, actors: [system]}
   - {from: AwaitingRectification, to: RejectionDrafted, trigger: time_limit_missed, actors: [system]}
   - {from: ReferredToJudge, to: RejectionDrafted, trigger: judge_finds_inadmissible, actors: [human]}
-  - {from: ReferredToJudge, to: AllocationProposed, trigger: judge_finds_admissible, actors: [human]}
+  - {from: ReferredToJudge, to: Checked, trigger: judge_finds_admissible, actors: [human]}
   - {from: RejectionDrafted, to: Rejected, trigger: judge_signs_form_d, actors: [human]}
   - {from: AllocationProposed, to: Allocated, trigger: president_approves_allocation, actors: [human]}
+  # A rejection on a closed-list ground starts a new draw without that judge; it is never a re-roll.
+  - {from: AllocationProposed, to: Checked, trigger: president_rejects_allocation, actors: [human]}
   - {from: Allocated, to: OrderDrafted, trigger: order_drafted, actors: [agent]}
   - {from: OrderDrafted, to: Issued, trigger: judge_signs_form_e, actors: [human]}
   - {from: Issued, to: Served, trigger: service_confirmed, actors: [system]}
@@ -51,3 +58,9 @@ transitions:
   - {from: HearingScheduled, to: AdjournmentDrafted, trigger: adjournment_requested, actors: [agent]}
   - {from: AdjournmentDrafted, to: HearingScheduled, trigger: judge_signs_adjournment, actors: [human]}
   - {from: HearingScheduled, to: JudicialProceedings, trigger: hearing_held, actors: [human]}
+  # An official who takes over a matter passed to them records the outcome of their own check, or asks the agent to
+  # draft the order again.
+  - {from: NeedsAttention, to: Checked, trigger: official_finds_complete, actors: [human]}
+  - {from: NeedsAttention, to: AwaitingRectification, trigger: official_sends_form_b, actors: [human]}
+  - {from: NeedsAttention, to: ReferredToJudge, trigger: official_refers_to_judge, actors: [human]}
+  - {from: NeedsAttention, to: Allocated, trigger: official_requests_redraft, actors: [human]}

@@ -79,8 +79,19 @@ def scenario_engine(pack_dir: Path) -> PolicyEngine:
 
 
 def test_shipped_manifests_and_policy_load_and_are_versioned(scenario_engine):
-    assert scenario_engine.version.startswith("2026.10.30-1+")
+    assert scenario_engine.version.startswith("2026.11.02-1+")
     assert scenario_engine.mode_for("filing_completeness") is Mode.PRE_APPROVAL
+
+
+def test_the_allocation_agent_may_propose_but_never_act(scenario_engine, tmp_path: Path, pack_dir: Path):
+    request = PolicyRequest("allocation", "propose_allocation", "C-1", {"case_id": "C-1", "judge_id": "judge-1"})
+    decision = scenario_engine.evaluate(request)
+    assert decision.outcome is Outcome.REQUIRE_APPROVAL and decision.approver_role == "court_president"
+    agents = tmp_path / "agents.yaml"
+    agents.write_text("agents:\n  filing_completeness:\n    tools: {}\n  allocation:\n    tools:\n"
+                      "      assign_judge: {class: ACT}\n", encoding="utf-8")
+    with pytest.raises(PolicyError, match="exceeds ceiling L2"):
+        PolicyEngine.from_files(agents, pack_dir / "policy.yaml", CEILINGS)
 
 
 def ask(engine_: PolicyEngine, tool: str, args: dict, bound: str | None = "EPO-1") -> PolicyDecision:

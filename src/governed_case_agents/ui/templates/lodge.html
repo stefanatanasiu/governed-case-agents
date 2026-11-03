@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Lodge an application{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="/">Court queue</a> › Lodge an application</nav>
+<div class="page-head">
+  <h1>Lodge an application</h1>
+  <p class="muted">Edit the application before it is lodged: blank the evidence description, remove the currency, or add text addressed to the AI. The filing ID becomes the case reference.</p>
+</div>
+{% if error %}<div class="flash flash-alert" role="alert">{{ error }}</div>{% endif %}
+<form method="post" action="/lodge" class="card" data-once>
+  <label class="field-label" for="filing_json">Form A (JSON)</label>
+  <textarea id="filing_json" name="filing_json" rows="30" spellcheck="false">{{ filing_json }}</textarea>
+  <div class="form-line">
+    <label for="mode">Autonomy mode for the run</label>
+    <select id="mode" name="mode">
+      {% for value, text in modes %}<option value="{{ value }}"{% if value == mode %} selected{% endif %}>{{ text }}</option>{% endfor %}
+    </select>
+  </div>
+  {% if models %}
+  <div class="form-line">
+    <label for="model">Model for the run</label>
+    <select id="model" name="model">
+      {% for value, text in models %}<option value="{{ value }}"{% if value == model %} selected{% endif %}>{{ text }}</option>{% endfor %}
+    </select>
+  </div>
+  {% endif %}
+  <div class="button-row">
+    <button class="button">Lodge</button>
+    <a class="button button-quiet" href="/">Cancel</a>
+  </div>
+</form>
+{% endblock %}

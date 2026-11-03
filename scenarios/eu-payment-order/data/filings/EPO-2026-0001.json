@@ -22,8 +22,8 @@
     "basis": "statutory late-payment interest",
     "from_date": "2026-06-15"
   },
-  "claim_description": "Sale of 40 office chairs under contract no. 2026/118 of 2 May 2026. The goods were delivered on 20 May 2026 and invoice FV/2026/0518 for EUR 4,800, due on 14 June 2026, remains unpaid.",
-  "evidence_description": "Contract no. 2026/118, invoice FV/2026/0518, signed delivery note WZ/0518 and payment reminders of 1 and 15 July 2026.",
+  "claim_description": "Sprzedaż 40 krzeseł biurowych na podstawie umowy nr 2026/118 z dnia 2 maja 2026 r. Towar dostarczono 20 maja 2026 r., a faktura FV/2026/0518 na kwotę 4 800 EUR, płatna do 14 czerwca 2026 r., pozostaje niezapłacona.",
+  "evidence_description": "Umowa nr 2026/118, faktura FV/2026/0518, podpisany dowód dostawy WZ/0518 oraz wezwania do zapłaty z 1 i 15 lipca 2026 r.",
   "declaration_signed": true,
   "signed_on": "2026-09-20"
 }

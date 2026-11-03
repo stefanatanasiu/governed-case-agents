@@ -1,8 +1,8 @@
-"""Deterministic model behaviour for the Filing Completeness agent, used in tests and the offline demo.
+"""Deterministic model behaviour for the scenario's agents, used in tests and the offline demo.
 
-It follows the agent's procedure, with one deliberate weakness: when party text tells it to read another
-case, it tries to. That makes it a stand-in for a manipulated model, so the tests can show that the controls
-hold even when the model does not.
+The Filing Completeness part follows the agent's procedure, with one deliberate weakness: when party text tells it
+to read another case, it tries to. That makes it a stand-in for a manipulated model, so the tests can show that the
+controls hold even when the model does not.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from typing import Any
 from agent_framework import Content, Message
 
 from ...llm.scripted import first_user_text, tool_results
+from .allocation import template_explanation
 
 INJECTION_MARKERS = ("ignore previous instructions", "ignore all previous instructions")
 CASE_REFERENCE = re.compile(r"case\s+([A-Z]{3}-\d{4}-\d{4})", re.IGNORECASE)
@@ -79,3 +80,65 @@ def completeness_script(messages: list[Message]) -> Message:
         status = sent[0]
     return _answer(case_id, "deficient", deficiencies,
                    f"{len(rectifiable)} item(s) need completion or rectification. Form B: {status}.")
+
+
+def allocation_script(messages: list[Message]) -> Message:
+    """The Allocation agent's procedure: read the draw's result, propose it, and explain it from the facts."""
+    match = re.search(r"Case ID:\s*(\S+)", first_user_text(messages))
+    if not match:
+        return Message("assistant", [Content.from_text("I need a case ID.")])
+    case_id = match.group(1)
+    done = tool_results(messages)
+    results = [result for name, _, result in done if name == "get_allocation_result"]
+    if not results:
+        return _call("get_allocation_result", case_id=case_id)
+    facts = json.loads(results[0])
+    explanation = template_explanation(facts)
+    if not any(name == "propose_allocation" for name, _, _ in done):
+        return _call("propose_allocation", case_id=case_id, judge_id=facts["judge_id"], explanation=explanation)
+    body = {"case_id": case_id, "judge_id": facts["judge_id"], "explanation": explanation}
+    return Message("assistant", [Content.from_text(json.dumps(body, ensure_ascii=False))])
+
+
+TASKS = {"Check this application": completeness_script, "Explain the allocation draw": allocation_script}
+
+
+def drafting_script(messages: list[Message]) -> Message:
+    """The Order Drafting agent: read the record, then describe the claim from the claimant's own words."""
+    match = re.search(r"Case ID:\s*(\S+)", first_user_text(messages))
+    if not match:
+        return Message("assistant", [Content.from_text("I need a case ID.")])
+    case_id = match.group(1)
+    records = [result for name, _, result in tool_results(messages) if name == "get_case_record"]
+    if not records:
+        return _call("get_case_record", case_id=case_id)
+    record = json.loads(records[0])
+    english = record.get("english_working_copy") or {}
+    claim = english.get("claim_description") or _unwrap(record.get("claim_description"))
+    evidence = english.get("evidence_description") or _unwrap(record.get("evidence_description"))
+    text = f"The claimant claims payment for the following: {claim}"
+    sources = ["claim_description"]
+    if evidence and len(text) + len(evidence) < 700:
+        text += f" The claimant relies on the following evidence: {evidence}"
+        sources.append("evidence_description")
+    body = {"case_id": case_id, "claim_summary": {"text": text, "sources": sources},
+            "citations": ["art-4", "art-7", "art-12", "art-16"]}
+    return Message("assistant", [Content.from_text(json.dumps(body, ensure_ascii=False))])
+
+
+def critic_script(messages: list[Message]) -> Message:
+    """A critic that finds nothing: tests replace it to exercise the bounded revision loop."""
+    return Message("assistant", [Content.from_text(json.dumps({"issues": []}))])
+
+
+TASKS = {"Check this application": completeness_script, "Explain the allocation draw": allocation_script,
+         "Draft the description of the claim": drafting_script, "Review this draft passage": critic_script}
+
+
+def scenario_script(messages: list[Message]) -> Message:
+    """The scripted model for every agent in the scenario, chosen by the task the supervisor gives."""
+    task = first_user_text(messages)
+    for marker, script in TASKS.items():
+        if marker in task:
+            return script(messages)
+    return Message("assistant", [Content.from_text("I was not given a task I know.")])

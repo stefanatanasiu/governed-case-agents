@@ -1,0 +1,17 @@
+{
+  "snapshot": "roster-2026-11-01",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "note": "Synthetic. Judges are identified by code only; workloads, leave and declared conflicts are invented for the demonstration.",
+  "judges": [
+    {"judge_id": "judge-1", "division": "civil", "hears": ["european_payment_order", "small_claims"], "open_cases": 48},
+    {"judge_id": "judge-2", "division": "civil", "hears": ["european_payment_order"], "open_cases": 36,
+     "conflicts": ["UAB Šiaurės Prekyba"]},
+    {"judge_id": "judge-3", "division": "civil", "hears": ["european_payment_order", "family"], "open_cases": 41},
+    {"judge_id": "judge-4", "division": "civil", "hears": ["family"], "open_cases": 30},
+    {"judge_id": "judge-5", "division": "civil", "hears": ["european_payment_order"], "open_cases": 52},
+    {"judge_id": "judge-6", "division": "civil", "hears": ["european_payment_order"], "open_cases": 29,
+     "absent": [{"from": "2026-10-26", "to": "2026-11-22"}]},
+    {"judge_id": "judge-7", "division": "criminal", "hears": ["criminal"], "open_cases": 44},
+    {"judge_id": "judge-8", "division": "civil", "hears": ["european_payment_order", "commercial"], "open_cases": 33}
+  ]
+}

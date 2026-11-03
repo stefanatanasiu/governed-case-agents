@@ -1,0 +1,14 @@
+{% macro step_list(steps) %}
+<ol class="steps">
+{% for s in steps %}
+  {% if s.new_day %}<li class="step-day">{{ s.day }}</li>{% endif %}
+  <li class="step step-{{ s.tone }}"><span class="time">{{ s.time|clock }}</span><span class="icon" aria-hidden="true"></span><span>{{ s.text }}</span></li>
+{% else %}
+  <li class="step step-wait"><span class="time"></span><span class="icon" aria-hidden="true"></span><span class="muted">Waiting for the first step…</span></li>
+{% endfor %}
+</ol>
+{% endmacro %}
+
+{% macro verification(check) %}
+{% if check.ok %}<span class="verdict verdict-ok">✓ Verifies: {{ check.events }} events</span>{% else %}<span class="verdict verdict-bad">✗ Fails at event {{ check.index + 1 }}: {{ check.error }}</span>{% endif %}
+{% endmacro %}

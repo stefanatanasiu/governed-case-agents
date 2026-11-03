@@ -93,8 +93,10 @@ def build_tools(rt: Runtime) -> list[Any]:
           description="Send the claimant a request to complete or rectify the application (Form B, Article 9) "
                       "for deficiency codes D01 to D07.")
     def send_form_b_notice(case_id: str, deficiency_codes: list[str]) -> str:
+        # One notice per round: a rectified application that is still deficient can get a new one.
+        round_number = len(rt.store.get(case_id).get("rectifications", []))
         sent = send_form_b(rt, case_id, deficiency_codes, actor=AGENT_ACTOR,
-                           idempotency_key=f"{case_id}:form_b:agent")
+                           idempotency_key=f"{case_id}:form_b:agent:{round_number}")
         return "sent" if sent else "already sent"
 
     return [get_filing, run_checklist_tool, send_form_b_notice]

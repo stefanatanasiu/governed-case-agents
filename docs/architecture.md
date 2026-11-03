@@ -1,8 +1,10 @@
 # Architecture notes (v0.1 walking skeleton)
 
-This page describes how the first slice is built and which Agent Framework behaviours it relies on. The architecture decisions themselves are indexed in [adr/README.md](adr/README.md).
+This page describes how the slices are built and which Agent Framework behaviours they rely on. The architecture decisions themselves are indexed in [adr/README.md](adr/README.md).
 
-## Sequence of the slice
+## Sequence of the completeness check and the deficiency branch
+
+Before the check, a filing in another language passes through the Translation node, which adds a Lithuanian working copy of the free text (ADR-006); a filing in Lithuanian skips it.
 
 ```mermaid
 sequenceDiagram
@@ -14,6 +16,8 @@ sequenceDiagram
   participant Store as Case store and outbox
   participant Gate as Registrar gate
   participant Reg as Registrar
+  participant Wait as Rectification wait
+  participant Judge as Judge gate
   Intake->>Store: create case (Received)
   Intake->>Node: MatterRef
   Node->>Agent: run(case bound via function_invocation_kwargs)
@@ -30,18 +34,66 @@ sequenceDiagram
   Reg->>Gate: GateDecision (resumed from the checkpoint, any process)
   Gate->>MW: re-check the policy bounds of the approved codes
   Gate->>Store: send Form B (idempotency key), AwaitingRectification
+  Gate->>Wait: RectificationRequest (codes, sent at, time limit)
+  Wait-->>Wait: request_info, checkpoint saved, run stops
+  alt the claimant replies
+    Wait->>Store: corrected application, AwaitingRectification to Received
+    Wait->>Node: MatterRef, and the agent checks again
+  else the court clock passes the time limit
+    Wait->>Store: Form D drafted from a template, RejectionDrafted
+    Wait->>Judge: SignatureRequest
+    Judge-->>Judge: request_info, checkpoint saved, run stops
+    Judge->>Store: a judge signs: Rejected, signed Form D sent once
+  end
 ```
 
 Every arrow that changes state or calls a tool writes an audit event: a transition, a policy decision, a tool call, a proposal, a gate request or decision, or a notice sent.
+
+The wait after Form B is a third kind of stop, besides the two human gates: it ends on an event (the claimant's reply) or on a timer (the time limit). Both reach it the same way, as a response to its pending request. A time-limit event that arrives before the court clock reaches the limit only renews the wait, so a premature trigger cannot reject anything.
 
 ## Where state lives
 
 | State | v0.1 (local) | Production design |
 |---|---|---|
-| Case record, proposals, review tasks | `.gca/cases/<case>.json` | Case-management system via MCP, mock LITEKO on Cosmos DB (ADR-002) |
+| Case record, proposals, review tasks, drafts, corrections, model runs | `.gca/cases/<case>.json` | Case-management system via MCP, mock LITEKO on Cosmos DB (ADR-002) |
 | Outbox (side effects) | `.gca/outbox/<case>.jsonl`, idempotent per key | Service Bus and the e-delivery integration |
 | Workflow checkpoints | `.gca/checkpoints/` (Agent Framework `FileCheckpointStorage`) | Cosmos DB, or the durable-task backend (ADR-001) |
 | Audit trail | `.gca/audit/<case>.jsonl`, hash-chained CloudEvents | Immutable Blob Storage with WORM, plus Confidential Ledger anchors (ADR-010) |
+| Court clock | `.gca/clock.json`, an offset from real time | The real clock; timers fire from Service Bus scheduled messages (ADR-001) |
+| Ledger: draw commitments and reveals, abandoned draws, the president's decisions | `.gca/ledger/ledger.jsonl`, hash-chained, with receipts; wall-clock time | Azure Confidential Ledger (ADR-004, ADR-010) |
+| Offline witness for randomness | `.gca/witness/witness.json`: the secret chain seed, never in a bundle | An independent witness run by another authority, or the drand beacon alone (ADR-004) |
+
+## Sequence after the completeness check
+
+```mermaid
+sequenceDiagram
+  participant Node as Allocation node
+  participant L as Ledger
+  participant B as drand beacon
+  participant AA as Allocation agent
+  participant P as Court president
+  participant OD as Order Drafting agent
+  participant V as Verifier and critic
+  participant J as Assigned judge
+  Node->>Node: eligible pool and weights from rules and the roster snapshot
+  Node->>L: commit pool hash and target round (receipt)
+  B-->>Node: the round, published after the commitment
+  Node->>L: reveal seed and outcome (receipt)
+  Node->>AA: explain the result and propose it
+  AA-->>Node: proposal (must name the drawn judge)
+  Node->>P: gate: approve, or reject on a listed ground
+  P->>L: approval (or rejection, then a new draw)
+  P->>OD: Allocated: draft Form E
+  loop at most three drafts
+    OD->>V: description of the claim, sources, citations
+    V-->>OD: issues from the deterministic checks, then the critic
+  end
+  OD->>J: gate: fields with sources, confirmations, edit, sign
+  J-->>J: Issued, then wait for service, then 30 days for an opposition
+  J->>J: no opposition: Form G from the record, signed: Enforceable
+```
+
+The draw service, not an agent, selects the judge. The Allocation agent reads only counts and the outcome through `get_allocation_result`, and its proposal must name the judge the draw selected, or the matter goes to an official. If drand cannot be reached, the draw is recorded in the ledger as abandoned, with the reason, and the offline witness supplies the randomness for the next sequence number, so an auditor can tell a failure from a re-roll.
 
 ## Agent Framework behaviour this design relies on
 
@@ -62,7 +114,7 @@ Also found in the 1.23 packages and relevant to open ADR questions:
 
 ## Live model authentication: what we learned
 
-Connecting the first live models (30 October 2026) surfaced six behaviours worth knowing:
+Connecting the first live models (30 October 2026) surfaced six behaviours worth knowing, and the console (2 November 2026) a seventh:
 
 | Behaviour | Consequence in the code |
 |---|---|
@@ -72,6 +124,17 @@ Connecting the first live models (30 October 2026) surfaced six behaviours worth
 | A new role assignment took about 30 minutes to work reliably on every endpoint host. Until then, identical calls failed intermittently with "401 Principal does not have access to API/Operation" | Model-service failures route the matter to a human (exception route). The audit records only the error type, because service messages can contain identities |
 | The v1 endpoint works through `OpenAIChatClient(base_url=".../openai/v1", credential=...)` | `GCA_AZURE_OPENAI_BASE_URL` |
 | Non-OpenAI models are different again. `grok-4.7` offers chat completions but not the Responses API. The decision API (`/providers/microsoft/v1/systemone`, for `Microsoft-Decision-1`) needs the data action `Microsoft.CognitiveServices/accounts/AIServices/providers/action`, which *Cognitive Services OpenAI User* lacks; *Foundry User* includes it | Chat-completions models need Agent Framework's `OpenAIChatCompletionClient`. Assign *Foundry User* on the resource before calling the decision API, and expect the same propagation delay |
+| With a synchronous credential such as `AzureCliCredential`, the OpenAI client calls the token provider inside its async wrapper. Fetching a token runs `az`, which blocks the calling event loop for several seconds. Each new client fetches its own token | The console runs matters on its own background event loop, so the web server stays responsive. All runs share one client, which caches and refreshes the token: the first tool call came about 2 seconds after intake instead of about 9 |
+
+## The console
+
+`gca serve` runs a FastAPI app (`ui/app.py`) with server-rendered pages and plain forms. One small script, served by the app, polls while an agent works. There is no third-party front-end code, so a strict Content Security Policy applies, and form posts from other sites are refused.
+
+- **No new powers.** Officials act only through the gates the workflow exposes. A decision, a reply or a signature resumes the matter from its checkpoint with `decide()`, `rectify()` or `sign()`, exactly as the CLI does, so the policy re-check, the role checks and the idempotent sends all apply.
+- **Demonstration identities.** *Acting as* (registrar, judge or clerk) is a cookie that stands in for sign-in. The console passes the chosen identity to the workflow, which applies the same role checks it applies to the CLI.
+- **One job per matter.** `ui/worker.py` refuses a second operation on a matter while one is running, and runs at most two agents at a time to stay within model rate limits.
+- **The record is the source of truth.** Pages are read from the case store and the audit trail, not from the worker's memory, so a restart loses nothing but the elapsed-time counters. The steps shown while the agent works are read from the audit trail as it is written.
+- **Truthful versions.** A run can use the scripted model even when the console has a live one, to show the controls against a model that follows injected instructions. Its decision is then recorded with the same model version as its run.
 
 ## Design choices specific to the skeleton
 
@@ -79,3 +142,11 @@ Connecting the first live models (30 October 2026) surfaced six behaviours worth
 - **One side-effect function.** `send_form_b` is shared by the agent's tool (post-review) and the registrar gate (pre-approval), so both paths use the same template, audit event and idempotency rule.
 - **The gate re-checks policy.** An amended set of codes is evaluated against the same rule bounds as the agent's own call. A registrar cannot accidentally approve a rejection ground (X01) as a Form B item.
 - **Plain-language summaries are written by code, not by a model.** The party view never depends on an LLM (ADR-010).
+- **Rejections are drafted by code.** When the time limit passes, the court system fills the Form D template from the case record: the items Form B asked for, its date and the time limit. No model is involved, which keeps clear of ADR-007's open question on whether an agent may pre-draft a rejection. The Order Drafting agent will add a verifier for model-written text.
+- **A rectified application goes back to *Received*.** The plan routes it through *Translated*; without a Translation agent that would record a translation that never happened. The graph has both routes, and the system takes the one that matches the facts.
+- **Each round gets its own notice.** A corrected application that is still deficient gets a new Form B: the idempotency key includes the number of corrections received, so a replay still cannot send the same round twice.
+- **Model runs are recorded.** Each agent run stores its model, duration and token counts in the case record and in the audit event for the check. The console sums them per case and per session.
+- **The critic is another model family.** `GCA_CRITIC_MODEL` names a second deployment on the same resource; grok-4.7 is served only through chat completions, so the critic uses Agent Framework's chat-completions client while the agents use the Responses client. The critic has no tools at all.
+- **Translations are working copies, never inputs to decisions.** The completeness check reads the original; the drafter may read the English copy but must cite the originals, and the verifier checks numbers against the originals. A translation that loses a number, a reference or a name is withheld rather than shown.
+- **The judge persona acts as the assigned judge.** Only the judge allocated to a case can sign its order, so *Acting as: Judge* signs as that judge; before allocation, as the duty judge. The workflow checks the identity, not the console.
+- **Waiting for a party does not block the page.** A decision that starts agent work (an approval followed by drafting, a reply followed by a new check) returns at once, and the case page shows the agents' steps as they happen.

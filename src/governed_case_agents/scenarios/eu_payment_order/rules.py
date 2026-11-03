@@ -75,6 +75,16 @@ def run_checklist(filing: Filing) -> list[Deficiency]:
     return findings
 
 
+def _items(codes: list[str], rules: RulePack) -> str:
+    return "\n".join(f"- {rules.codes[c].notice} ({rules.codes[c].article})" for c in sorted(codes))
+
+
 def render_form_b(template: str, *, case_id: str, court: str, codes: list[str], rules: RulePack) -> str:
-    items = "\n".join(f"- {rules.codes[c].notice} ({rules.codes[c].article})" for c in sorted(codes))
-    return template.format(case_id=case_id, court=court, days=rules.rectification_days, items=items)
+    return template.format(case_id=case_id, court=court, days=rules.rectification_days, items=_items(codes, rules))
+
+
+def render_form_d(template: str, *, case_id: str, court: str, codes: list[str], rules: RulePack,
+                  form_b_date: str) -> str:
+    """The rejection drafted from the case record: no model writes any of it."""
+    return template.format(case_id=case_id, court=court, days=rules.rectification_days, form_b_date=form_b_date,
+                           items=_items(codes, rules))

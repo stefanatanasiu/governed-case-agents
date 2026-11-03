@@ -15,12 +15,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The README quick start; tests that need the model clients skip.
+          # The README quick start; tests that need the model clients or the console skip.
           - profile: minimal
             extras: dev
-          # Adds the model clients, so the factory tests run too.
+          # Adds the model clients and the console, so the factory and console tests run too.
           - profile: full
-            extras: dev,openai,foundry
+            extras: dev,openai,foundry,ui
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

@@ -28,6 +28,9 @@ class CaseStore:
     def exists(self, case_id: str) -> bool:
         return self._case_path(case_id).exists()
 
+    def case_ids(self) -> list[str]:
+        return sorted(path.stem for path in (self.root / "cases").glob("*.json"))
+
     def create(self, case_id: str, document: dict[str, Any], state: str) -> dict[str, Any]:
         record = {"case_id": case_id, "state": state, "document": document, "proposals": [], "review_tasks": [],
                   "pending_gate": None}

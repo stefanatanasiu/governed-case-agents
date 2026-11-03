@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Verify the draw · {{ case_id }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="/">Court queue</a> › <a href="/cases/{{ case_id }}">{{ case_id }}</a> › Verify the allocation draw</nav>
+<div class="page-head">
+  <h1>Verify the allocation draw</h1>
+  <p class="muted">The verifier reads only the proof, the ledger and, for an authorised auditor, the list of eligible judges with their weights. It takes nothing on trust from the court system (ADR-004). Rules: {{ rules_version }}.</p>
+</div>
+
+{% for d in draws|reverse %}
+<section class="card">
+  <div class="card-head">
+    <h2>Draw {{ d.sequence }}: {{ d.judge }}</h2>
+    <span class="badge badge-{{ 'ok' if d.status == 'approved' else ('alert' if d.status == 'rejected' else 'gate') }}">{{ {"approved": "approved by the court president", "rejected": "rejected by the court president", "drawn": "awaiting the court president"}[d.status] }}</span>
+  </div>
+  {% if d.ground %}<p>Rejected on a closed-list ground: {{ d.ground|lower }}. The next draw excluded this judge, for this case only.</p>{% endif %}
+  <div class="grid-two">
+    <div>
+      <h3>What a party can check</h3>
+      <ul class="checks">
+        {% for c in d.party %}<li class="check-{{ 'ok' if c.ok else ('na' if c.ok is none else 'bad') }}"><strong>{{ c.name }}</strong><br><span class="small muted">{{ c.detail }}</span></li>{% endfor %}
+      </ul>
+    </div>
+    <div>
+      <h3>What an authorised auditor can also check</h3>
+      {% set c = d.auditor[-1] %}
+      <ul class="checks">
+        <li class="check-{{ 'ok' if c.ok else 'bad' }}"><strong>{{ c.name }}</strong><br><span class="small muted">{{ c.detail }}</span></li>
+      </ul>
+      <p class="muted small">With the pool, the auditor recomputes the selection: the seed gives a point in the total weight, and the pool, sorted by judge, gives each judge a range as wide as their weight.</p>
+      <p class="small">Randomness: {{ d.bundle.entropy.source }} round {{ d.bundle.entropy.round }}{% if d.bundle.entropy.proof.url %} · <a href="{{ d.bundle.entropy.proof.url }}" rel="noopener" target="_blank">check it at the beacon</a>{% endif %}</p>
+    </div>
+  </div>
+</section>
+{% endfor %}
+
+<section class="card">
+  <h2>Ledger entries for this case</h2>
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th class="num">Entry</th><th>Time</th><th>Kind</th><th class="num">Draw</th><th>Digest</th></tr></thead>
+    <tbody>
+    {% for e in ledger %}
+      <tr><td class="num">{{ e.seq }}</td><td class="num">{{ e.time|clock }}</td><td><code>{{ e.kind }}</code></td><td class="num">{{ e.sequence or "" }}</td><td><code title="{{ e.digest }}">{{ e.digest[:16] }}</code></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">The ledger keeps real time, not the court clock, because it proves the order of real events. It is a local stand-in for Azure Confidential Ledger (decision 6 in the capstone plan).</p>
+</section>
+
+<section class="card">
+  <h2>Re-roll check</h2>
+  {% if flags %}
+  <ul class="checks">{% for f in flags %}<li class="check-bad"><strong>Draw {{ f.sequence }}</strong>: {{ f.issue }}</li>{% endfor %}</ul>
+  <p class="muted small">A draw abandoned because its randomness could not be fetched is listed too, with its reason, so an auditor can see that it was not a re-roll.</p>
+  {% else %}
+  <p class="verdict verdict-ok">✓ Every commitment for this case has exactly one outcome: no orphan, duplicate or stray entries.</p>
+  {% endif %}
+</section>
+<p class="links"><a href="/cases/{{ case_id }}/allocation/proof.json">The proof for the parties (JSON)</a> · <a href="/cases/{{ case_id }}#draw">Back to the case</a></p>
+{% endblock %}

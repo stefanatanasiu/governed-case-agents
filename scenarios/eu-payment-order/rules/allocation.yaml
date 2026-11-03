@@ -1,0 +1,14 @@
+# Allocation rules (ADR-004, step 2): who may hear a case, and with what weight. Code applies them to a roster
+# snapshot, and the rules are published, so anyone can check a pool. [verify] against the court's allocation rules.
+version: allocation-rules-0.1.0
+procedure: european_payment_order
+division: civil
+# weight = workload_target - open cases, at least 1: a judge with fewer open cases is more likely to be drawn.
+workload_target: 60
+# The court president may reject a proposed allocation only on one of these grounds (closed list). A rejection
+# is written to the ledger and starts a new draw that excludes that judge.
+rejection_grounds:
+  conflict_of_interest: Conflict of interest
+  recusal: Recusal
+  legal_incompatibility: Legal incompatibility
+  unavailability: Unavailability missing from the roster

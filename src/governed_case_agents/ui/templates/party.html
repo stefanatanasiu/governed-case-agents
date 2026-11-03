@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Case log {{ case_id }} · Court portal (simulated)</title>
+<link rel="stylesheet" href="/static/console.css">
+<script src="/static/console.js" defer></script>
+</head>
+<body class="portal">
+<header class="portal-bar">
+  <span><strong>Court portal</strong> · simulated · case log for the parties</span>
+  <a href="/cases/{{ case_id }}">Back to the oversight console</a>
+</header>
+<main class="portal-page">
+  {% if message %}<div class="flash flash-{{ message[0] }}" role="status">{{ message[1] }}</div>{% endif %}
+  <h1>Case {{ case_id }}</h1>
+  <p class="sub">{{ claimant }} v. {{ defendant }}</p>
+  {% if check.ok %}
+  <p class="verdict verdict-ok">✓ This log is intact: all {{ check.events }} entries in the court's record match their hashes.</p>
+  {% else %}
+  <p class="verdict verdict-bad">✗ This log failed verification. Contact the court.</p>
+  {% endif %}
+  <ol class="portal-log">
+    {% for e in entries %}
+    {% set day = e.time|date %}
+    {% if loop.first or day != (loop.previtem.time|date) %}<li class="log-day">{{ day }}</li>{% endif %}
+    <li>
+      <div class="when">{{ e.time|clock }}</div>
+      <div>
+        <strong>{{ e.who }}</strong><br>{{ e.what }}
+        <div class="receipt">Receipt <code title="{{ e.receipt }}">{{ e.receipt[:16] }}</code>{% if e.who.startswith("AI agent") and e.versions.model %} · model {{ e.versions.model }}, prompt {{ e.versions.prompt_version }}{% endif %}</div>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% if checking %}
+  <p class="note">The court is checking your reply.</p>
+  {% endif %}
+  {% if draw %}
+  <p class="note">A judge was assigned to your case by a verifiable random draw. <a href="/cases/{{ case_id }}/allocation">Check the draw</a> or download <a href="/cases/{{ case_id }}/allocation/proof.json">its proof</a>.</p>
+  {% endif %}
+  {% if reply %}
+  <section class="portal-reply" id="reply">
+    <h2>Reply to the court's request</h2>
+    <p>The court asked you to complete or rectify your application by <strong>{{ reply.deadline|date }}</strong>. Correct the items below and send them.</p>
+    {% if reply.demo %}<p class="note">For the demonstration, corrections from the scenario pack are filled in. Change them as you like.</p>{% endif %}
+    {% if reply.errors %}<div class="flash flash-alert" role="alert">The reply could not be accepted: {{ reply.errors|join("; ") }}</div>{% endif %}
+    <form method="post" action="/cases/{{ case_id }}/reply" data-once>
+      {% for f in reply.fields %}
+      <div class="reply-field">
+        {% if f.kind == "checkbox" %}
+        <label class="check"><input type="checkbox" name="{{ f.path }}"{% if f.value %} checked{% endif %}> {{ f.label }} <span class="muted small">{{ f.code }}</span></label>
+        {% else %}
+        <label class="field-label" for="f-{{ loop.index }}">{{ f.label }} <span class="muted small">{{ f.code }}</span></label>
+        {% if f.kind == "textarea" %}
+        <textarea id="f-{{ loop.index }}" name="{{ f.path }}" rows="4">{{ f.value if f.value is not none else "" }}</textarea>
+        {% else %}
+        <input id="f-{{ loop.index }}" name="{{ f.path }}" type="{{ f.kind }}" value="{{ f.value if f.value is not none else '' }}">
+        {% endif %}
+        {% endif %}
+      </div>
+      {% endfor %}
+      <button class="button">Send the completed application</button>
+    </form>
+  </section>
+  {% endif %}
+  {% if opposition %}
+  <section class="portal-reply" id="opposition">
+    <h2>Oppose the order for payment (Form F)</h2>
+    <p>As the defendant, you may oppose the order until <strong>{{ opposition.deadline|date }}</strong>. You do not have to give reasons (Article 16(3)). If you oppose it, the proceedings continue under the ordinary rules of civil procedure.</p>
+    <p class="note">For the demonstration, you act as the defendant here. In production, a defendant lodges Form F through the e-filing portal or on paper.</p>
+    <form method="post" action="/cases/{{ case_id }}/opposition" data-once>
+      <div class="reply-field">
+        <label class="field-label" for="statement">Statement of opposition (optional)</label>
+        <textarea id="statement" name="statement" rows="3">I contest the claim.</textarea>
+      </div>
+      <button class="button">Lodge the statement of opposition</button>
+    </form>
+  </section>
+  {% endif %}
+  {% for n in notices %}
+  <h2>{{ n.title }}</h2>
+  <pre class="notice">{{ n.text }}</pre>
+  {% endfor %}
+  <p class="muted small">The log shows what was done on the case and by which role, with the versions of the rules and models used. It leaves out internal security and policy records, and the names of individual officials (ADR-010). Each receipt is the hash of the court's log entry, so you can check it later.</p>
+</main>
+</body>
+</html>

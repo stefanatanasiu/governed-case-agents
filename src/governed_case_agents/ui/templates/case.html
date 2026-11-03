@@ -1,0 +1,393 @@
+{% extends "base.html" %}
+{% from "_macros.html" import step_list %}
+{% block title %}{{ case_id }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="/">Court queue</a> › {{ case_id }}</nav>
+
+{% if c is none %}
+<div class="page-head"><h1>{{ case_id }}</h1></div>
+{% if running %}
+<section class="card card-accent" data-progress-url="/cases/{{ case_id }}/progress">{% include "_progress.html" %}</section>
+{% elif job and job.error %}
+<div class="flash flash-alert" role="alert">The run failed before the case was created. {{ job.error }}</div>
+{% endif %}
+{% else %}
+
+<div class="case-head">
+  <div>
+    <h1>{{ c.case_id }} <span class="badge badge-{{ c.badge }}">{{ c.label }}</span></h1>
+    <p class="sub">{{ c.claimant }} v. {{ c.defendant }} · {{ c.amount }}<br><span class="muted">{{ c.court }}</span></p>
+  </div>
+  <div class="case-actions">
+    <a class="button button-quiet" href="/cases/{{ c.case_id }}/party">What the parties see</a>
+  </div>
+</div>
+{% if job and job.error %}<div class="flash flash-alert" role="alert">{{ job.error }}</div>{% endif %}
+
+<div class="grid-case">
+  <div>
+    <section class="card">
+      <h2>Application (Form A)</h2>
+      <table class="form-rows">
+      {% for row in c.rows %}
+        <tr{% if row.flagged %} class="flagged"{% endif %}>
+          <th scope="row">{{ row.label }}</th>
+          <td>{% if row.value is none or row.value == "" %}<span class="missing">Missing</span>{% elif row.party %}<blockquote class="party-text">{{ row.value }}</blockquote>
+            {% set wc = row.working_copy %}{% if wc and not wc.blocked %}<div class="working-copy"><span class="tag">Machine translation · working copy</span><p lang="lt">{{ wc.lt }}</p>{% if wc.en %}<p class="muted small">English, for this demonstration: {{ wc.en }}</p>{% endif %}</div>{% endif %}
+            {% else %}{{ row.value }}{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </table>
+      <p class="muted small">⚑ marks a field with a finding. The agent receives the claimant's own text between markers that tell it the text is data, not instructions.</p>
+      {% if c.translation %}{% set t = c.translation %}
+      <p class="muted small">{% if t.blocked %}The machine translation was withheld because a number, a reference or a name did not survive it: read the original.{% else %}The claimant's text was translated by {{ t.engine }} with the court glossary ({{ t.glossary_version }}); every number, reference and name was checked against the original, which is authoritative.{% endif %}{% if t.detected and t.declared and t.detected != t.declared %} The text appears to be in {{ t.detected_name }}, although the application declares {{ t.declared_name }}.{% endif %}{% if t.certified_review %} Before the evidence is relied on, a certified translator reviews its translation (ADR-006, tier 3).{% endif %}</p>
+      {% endif %}
+    </section>
+
+    {% if c.findings or c.status_text %}
+    <section class="card">
+      <h2>{% if c.from_checklist_only %}What the checklist finds{% else %}What the agent found{% endif %}</h2>
+      {% if c.from_checklist_only %}
+      <p>The agent produced no accepted answer, so this is the deterministic Article 7 checklist alone, for the official handling the case.</p>
+      {% elif c.status_text %}
+      <p><strong>{{ c.status_text }}</strong></p>
+      {% endif %}
+      {% if c.findings %}
+      <div class="table-scroll">
+      <table>
+        <thead><tr><th>Code</th><th>Requirement</th><th>Finding</th><th>Found by</th></tr></thead>
+        <tbody>
+        {% for f in c.findings %}
+          <tr>
+            <td><strong>{{ f.code }}</strong></td>
+            <td>{{ f.title }}<br><span class="muted small">{{ f.article }}</span></td>
+            <td>{{ f.detail }}<br><span class="muted small">Field: {{ f.field }}</span></td>
+            <td><span class="tag tag-{{ f.source }}">{{ "Checklist rule" if f.source == "rule" else "AI model" }}</span></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% endif %}
+      {% if c.agent_summary %}<p class="agent-summary"><span class="muted small">The agent's summary</span><br>{{ c.agent_summary }}</p>{% endif %}
+      {% if c.agent_model and not c.from_checklist_only %}<p class="muted small">Model: <code>{{ c.agent_model }}</code></p>{% endif %}
+    </section>
+    {% endif %}
+
+    {% if c.allocation %}
+    {% set a = c.allocation %}
+    <section class="card" id="draw">
+      <h2>Allocation draw {{ a.sequence }}</h2>
+      {% for e in a.earlier %}<p class="muted small">Draw {{ e.sequence }}: {{ e.judge }}, {{ e.status }}{% if e.ground %} by the court president ({{ e.ground|lower }}){% endif %}.</p>{% endfor %}
+      <div class="table-scroll">
+      <table class="draw">
+        <thead><tr><th>Judge</th><th class="num">Open cases</th><th class="num">Weight</th><th class="num">Chance</th><th>Eligibility</th></tr></thead>
+        <tbody>
+        {% for r in a.rows %}
+          <tr{% if r.judge_id == a.judge_id %} class="drawn"{% elif not r.eligible %} class="excluded"{% endif %}>
+            <td>{{ r.label }}{% if r.judge_id == a.judge_id %} <span class="tag">drawn</span>{% endif %}</td>
+            <td class="num">{{ r.open_cases }}</td><td class="num">{{ r.weight if r.eligible else "–" }}</td>
+            <td class="num">{{ "%.1f"|format(r.share) ~ "%" if r.eligible else "–" }}</td>
+            <td class="small">{{ "Eligible" if r.eligible else r.reason }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      <ol class="proof small">
+        <li><strong>Commitment</strong> written to the ledger (entry {{ a.commit.seq }}, {{ a.commit.time|clock }}): the hash of the eligible pool, and the round of randomness to use, {{ a.entropy.source }} round {{ a.entropy.round }}.</li>
+        <li><strong>Randomness</strong> published afterwards, at {{ a.entropy.published_at|clock }}{% if a.entropy.proof.url %} (<a href="{{ a.entropy.proof.url }}" rel="noopener" target="_blank">the beacon's record</a>){% endif %}: <code title="{{ a.entropy.value }}">{{ a.entropy.value[:16] }}</code>.</li>
+        <li><strong>Selection</strong>: the seed <code title="{{ a.seed }}">{{ a.seed[:16] }}</code> gives point {{ a.point }} of {{ a.total }}, which falls in {{ a.judge }}'s range of the weights.</li>
+        <li><strong>Outcome</strong> written to the ledger (entry {{ a.reveal.seq }}).</li>
+      </ol>
+      <p class="links"><a href="/cases/{{ c.case_id }}/allocation">Verify the draw</a> · <a href="/cases/{{ c.case_id }}/allocation/proof.json">The proof (JSON)</a></p>
+      <p class="muted small">Eligibility and weights are published rules in code, applied to a roster snapshot; weights favour lighter workloads. No AI is involved in who is eligible or who is drawn.</p>
+    </section>
+    {% endif %}
+  </div>
+
+  <div>
+    {% if running %}
+    <section class="card card-accent" data-progress-url="/cases/{{ c.case_id }}/progress">{% include "_progress.html" %}</section>
+    {% endif %}
+
+    {% if c.gate %}
+    <section class="card card-gate" id="decision">
+      <h2>Your decision</h2>
+      <p>The agent proposes asking the claimant to complete or rectify the application (Form B, Article 9). <strong>Nothing has been sent.</strong></p>
+      {% if c.gate.blocked %}
+      <div class="alert-box" role="alert">
+        <strong>⚠ The agent attempted {{ c.gate.blocked|length }} out-of-policy action{{ "s" if c.gate.blocked|length > 1 }}</strong>
+        <p>{% for b in c.gate.blocked %}{{ b.tool }}: {{ b.reason }}{% if not loop.last %}; {% endif %}{% endfor %}. The policy middleware blocked it, so it never ran. Check the application text for instructions aimed at the AI.</p>
+      </div>
+      {% endif %}
+      <form method="post" action="/cases/{{ c.case_id }}/decision" data-once>
+        <fieldset>
+          <legend>Items to send</legend>
+          {% for choice in c.gate.choices %}
+          <label class="check{% if choice.checked %} check-proposed{% endif %}"><input type="checkbox" name="codes" value="{{ choice.code }}"{% if choice.checked %} checked{% endif %}> <strong>{{ choice.code }}</strong> {{ choice.title }} <span class="muted small">{{ choice.article }}</span>{% if choice.checked %} <span class="tag">proposed</span>{% endif %}</label>
+          {% endfor %}
+        </fieldset>
+        <details class="preview" open>
+          <summary>The notice as proposed</summary>
+          <pre class="notice">{{ c.gate.preview }}</pre>
+        </details>
+        {% if persona.role != c.gate.role %}
+        <p class="note">You are acting as a {{ persona.role }}. The workflow accepts this decision only from a {{ c.gate.role }}: try it to see the role check, or switch identity at the top of the page.</p>
+        {% endif %}
+        <div class="button-row">
+          <button class="button" name="action" value="approve">Approve and send, as {{ persona.id }}</button>
+          <button class="button button-danger" name="action" value="reject">Reject: I will handle it</button>
+        </div>
+        <p class="muted small">Untick an item to send an amended request. The policy re-checks whatever you approve: only rectifiable items (D01 to D07) may go on Form B, and only the {{ c.gate.role }} role may approve.</p>
+      </form>
+    </section>
+    {% elif c.signature %}
+    {% set form_g = c.signature.gate == "form_g_signature" %}
+    <section class="card card-gate" id="signature">
+      <h2>Judge's signature: {{ "declaration of enforceability (Form G)" if form_g else "rejection (Form D)" }}</h2>
+      {% if form_g %}
+      <p>No statement of opposition was received within 30 days of service. The court system drafted this declaration from the case record; <strong>no model wrote any of it</strong>, and it has no effect until a judge signs it.</p>
+      {% else %}
+      <p>The claimant did not reply to Form B within the time limit. The court system drafted this rejection from the case record; <strong>no model wrote any of it</strong>, and it has no effect until a judge signs it.</p>
+      {% endif %}
+      <pre class="notice">{{ c.signature.draft }}</pre>
+      {% if persona.role != c.signature.role %}
+      <p class="note">You are acting as a {{ persona.role|replace("_", " ") }}. Only a {{ c.signature.role }} can sign: switch identity at the top of the page, or try it to see the role check.</p>
+      {% endif %}
+      <form method="post" action="/cases/{{ c.case_id }}/signature" data-once>
+        <div class="button-row">
+          <button class="button" name="action" value="sign">Sign the {{ "declaration" if form_g else "rejection" }}, as {{ signer.id }}</button>
+          <button class="button button-danger" name="action" value="decline">Decline to sign</button>
+        </div>
+      </form>
+      <p class="muted small">The signature here is a stand-in: a receipt that binds the text, the judge and the time. In production a judge signs with a qualified electronic signature. No agent holds a signing tool (ADR-003).</p>
+    </section>
+    {% elif c.order %}
+    {% set o = c.order %}
+    <section class="card card-gate" id="order">
+      <h2>Order for payment (Form E): review and sign</h2>
+      <p>The Order Drafting agent wrote the highlighted fields. Everything else comes from the case record or was calculated by code. <strong>Nothing takes effect until {{ o.judge }}, the judge assigned to the case, signs.</strong></p>
+      {% if persona.role != o.role %}
+      <p class="note">You are acting as a {{ persona.role|replace("_", " ") }}. Only {{ o.judge }} can sign this order: switch to the judge at the top of the page, or try it to see the check.</p>
+      {% endif %}
+      <form method="post" action="/cases/{{ c.case_id }}/order" data-once>
+        <table class="order-fields">
+          {% for f in o.fields %}
+          <tr{% if f.ai %} class="ai"{% endif %}>
+            <th scope="row">{{ f.label }}<br><span class="muted small">{{ f.source }}</span></th>
+            <td>
+              {% if f.key == "claim_summary" %}<textarea name="claim_summary" rows="6" aria-label="Description of the claim">{{ f.value }}</textarea><span class="muted small">You can edit this text before signing. The edit is kept as a difference from the agent's draft.</span>
+              {% else %}{{ f.value }}{% endif %}
+              {% if f.critical %}<label class="check confirm"><input type="checkbox" name="confirmed" value="{{ f.key }}" required> Confirmed</label>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </table>
+        <details class="report">
+          <summary>Checks: {{ o.checks|selectattr("ok")|list|length }} of {{ o.checks|length }} passed · critic {{ o.critic_model }}{% if o.same_family %} (same model as the drafter){% endif %} found no issues · {{ o.rounds }} draft{{ "s" if o.rounds != 1 }}</summary>
+          <ul class="checks">{% for check in o.checks %}<li class="check-{{ 'ok' if check.ok else 'bad' }}"><strong>{{ check.name }}</strong><br><span class="small muted">{{ check.detail }}</span></li>{% endfor %}</ul>
+        </details>
+        <details class="preview"><summary>The draft as rendered</summary><pre class="notice">{{ o.draft }}</pre></details>
+        <div class="button-row">
+          <button class="button" name="action" value="sign">Sign the order, as {{ signer.id }}</button>
+          <button class="button button-danger" name="action" value="decline" formnovalidate>Decline to sign</button>
+        </div>
+      </form>
+      <p class="muted small">Critical fields need an explicit confirmation before signing (ADR-007). The signature here is a stand-in for a qualified electronic signature; no agent holds a signing tool.</p>
+    </section>
+    {% elif c.admissibility %}
+    <section class="card card-gate" id="admissibility">
+      <h2>Admissibility: your decision</h2>
+      <p>The Filing Completeness agent found a possible ground for rejection: <strong>both parties appear to be domiciled in Lithuania</strong>, so the case may not be cross-border (Article 3). Only a judge decides; the agent sent nothing.</p>
+      {% if persona.role != c.admissibility.role %}
+      <p class="note">You are acting as a {{ persona.role|replace("_", " ") }}. Only a judge decides on admissibility: switch identity at the top of the page, or try it to see the role check.</p>
+      {% endif %}
+      <form method="post" action="/cases/{{ c.case_id }}/admissibility" data-once>
+        <div class="reply-field">
+          <label class="field-label" for="note">Reason, if inadmissible (it goes into the rejection)</label>
+          <textarea id="note" name="note" rows="3"></textarea>
+        </div>
+        <div class="button-row">
+          <button class="button" name="decision" value="admissible">Admissible: go on to allocation</button>
+          <button class="button button-danger" name="decision" value="inadmissible">Inadmissible: draft a rejection (Form D)</button>
+        </div>
+      </form>
+      <p class="muted small">An inadmissible application gets a rejection drafted by the court system from your decision; you sign it next.</p>
+    </section>
+    {% elif c.president %}
+    <section class="card card-gate" id="allocation-decision">
+      <h2>Allocation: your decision</h2>
+      <p>A verifiable random draw selected <strong>{{ c.allocation.judge }}</strong> among {{ c.allocation.pool_size }} eligible judges; their chance was {{ c.allocation.share }}%. <strong>Nothing takes effect until the court president approves.</strong></p>
+      <blockquote class="agent-text">{{ c.allocation.explanation }}</blockquote>
+      <p class="muted small">{% if c.allocation.explanation_source == "model" %}Explanation written by the Allocation agent (AI). The agent reads the result of the draw; it cannot change who was eligible or who was drawn.{% else %}Explanation written by the court system from a template: the Allocation agent was not used.{% endif %}</p>
+      {% if persona.role != c.president.role %}
+      <p class="note">You are acting as a {{ persona.role|replace("_", " ") }}. Only the court president decides on an allocation: switch identity at the top of the page, or try it to see the role check.</p>
+      {% endif %}
+      <form method="post" action="/cases/{{ c.case_id }}/allocation" data-once>
+        <div class="button-row">
+          <button class="button" name="action" value="approve">Approve the allocation, as {{ persona.id }}</button>
+        </div>
+        <fieldset class="reject-ground">
+          <legend>Or reject it, on a ground from the closed list</legend>
+          <select name="ground" aria-label="Ground for rejection">
+            <option value="">Choose a ground…</option>
+            {% for key, text in c.president.grounds.items() %}<option value="{{ key }}">{{ text }}</option>{% endfor %}
+          </select>
+          <button class="button button-danger" name="action" value="reject">Reject and draw again without this judge</button>
+        </fieldset>
+      </form>
+      <p class="muted small">A rejection is written to the ledger and starts a new draw that excludes only this judge, for this case. It cannot pick another judge, and a preference is not a ground (ADR-004).</p>
+    </section>
+    {% elif not running %}
+    <section class="card">
+      <h2>Outcome</h2>
+      {% set o = c.outcome %}
+      {% if c.state == "AwaitingRectification" %}
+      <p><strong>Form B was sent to the claimant</strong> at {{ o.sent_at|clock }} on {{ o.sent_at|date }}, {{ o.sent_by }}.</p>
+      {% if c.waiting_for_claimant %}
+      <p>The claimant has until <strong>{{ c.waiting_for_claimant.deadline|date }}</strong> to complete or rectify the application. The matter holds no compute while it waits.</p>
+      <div class="button-row">
+        <a class="button button-quiet" href="/cases/{{ c.case_id }}/party">Reply as the claimant</a>
+        <form method="post" action="/cases/{{ c.case_id }}/time-limit" class="inline" data-once>
+          <button class="button button-quiet">Let the time limit pass</button>
+        </form>
+      </div>
+      <p class="muted small">Letting the time limit pass moves the court clock to the day after it, for every case.</p>
+      {% endif %}
+      {% if o.notice %}<details class="preview"><summary>The notice as sent</summary><pre class="notice">{{ o.notice }}</pre></details>{% endif %}
+      {% elif c.state == "Checked" %}
+      <p><strong>The application is complete.</strong>{% if c.rectifications %} The claimant's corrections cleared every item.{% else %} Nothing needed to be sent.{% endif %} Next: allocation to a judge by a verifiable draw.</p>
+      {% elif c.state == "Allocated" %}
+      <p><strong>Allocated to {{ c.allocation.judge }}.</strong> The court president approved the draw{% if c.allocation.decided_at %} on {{ c.allocation.decided_at|date }}{% endif %}. Anyone can <a href="/cases/{{ c.case_id }}/allocation">verify the draw</a>.</p>
+      <p class="muted small">Next: the Order Drafting agent prepares the order for payment (Form E) for the judge's signature.</p>
+      {% elif c.state in ("Issued", "Served", "Opposed", "Enforceable") and c.issued %}
+      <p><strong>{{ c.allocation.judge if c.allocation else "The judge" }} signed the order for payment (Form E)</strong> on {{ c.issued.signed_at|date }}{% if c.issued.edited %}, after editing the description of the claim{% endif %}. It was sent for service on the defendant, with a copy to the claimant.</p>
+      {% if c.state == "Issued" and c.service.pending %}
+      <p>The defendant must now be served. In production, e-delivery or the postal service confirms it.</p>
+      <form method="post" action="/cases/{{ c.case_id }}/service" class="inline" data-once>
+        <button class="button button-quiet">Record service on the defendant (simulated)</button>
+      </form>
+      {% elif c.state == "Served" %}
+      <p>Served on {{ c.service.served_at|date }}. The defendant may oppose the order until <strong>{{ c.service.deadline|date }}</strong> (Article 16(2)). The matter holds no compute while it waits.</p>
+      {% if c.service.opposition_open %}
+      <div class="button-row">
+        <a class="button button-quiet" href="/cases/{{ c.case_id }}/party#opposition">Oppose as the defendant</a>
+        <form method="post" action="/cases/{{ c.case_id }}/time-limit" class="inline" data-once>
+          <button class="button button-quiet">Let the time limit pass</button>
+        </form>
+      </div>
+      <p class="muted small">Letting the time limit pass moves the court clock to the day after it, for every case.</p>
+      {% endif %}
+      {% elif c.state == "Opposed" %}
+      <p><strong>The defendant opposed the order</strong> on {{ c.opposition.at|date }}{% if c.opposition.statement %}: “{{ c.opposition.statement }}”{% endif %}. The proceedings continue under the ordinary rules of civil procedure (Article 17). Scheduling a hearing is the next slice.</p>
+      {% elif c.state == "Enforceable" %}
+      <p><strong>The order is enforceable.</strong> No opposition was received, and a judge signed the declaration of enforceability (Form G){% if c.enforceable %} on {{ c.enforceable.signed_at|date }}{% endif %}. It was sent to the claimant, who can have the order enforced in any Member State (Article 19).</p>
+      {% endif %}
+      {% if c.issued %}<details class="preview"><summary>The order as signed</summary><pre class="notice">{{ c.issued.final_text }}</pre></details>{% endif %}
+      {% elif c.state == "ReferredToJudge" %}
+      <p><strong>Referred to a judge.</strong> Both parties appear to be domiciled in Lithuania, so the case may not be cross-border (Article 3). Only a judge decides on admissibility; the agent sent nothing.</p>
+      {% elif c.state == "Rejected" %}
+      <p><strong>Rejected.</strong> A judge signed the rejection (Form D){% if o.signed %} on {{ o.signed.signed_at|date }}{% endif %}, and it was sent to the claimant. The procedure has ended; the claimant may make a new application (Article 11(3)).</p>
+      {% if o.signed %}<p class="muted small">Signature receipt <code title="{{ o.signed.signature_receipt }}">{{ o.signed.signature_receipt[:16] }}</code></p>{% endif %}
+      {% if o.rejection %}<details class="preview"><summary>The rejection as sent</summary><pre class="notice">{{ o.rejection }}</pre></details>{% endif %}
+      {% elif c.state == "NeedsAttention" %}
+      <p><strong>Passed to a court official.</strong> {{ o.reason }}.</p>
+      {% if o.shadow_codes %}<p>In shadow mode the agent would have asked for {{ o.shadow_codes|join(", ") }}. Its proposal is kept for comparison with the registrar's own check; nothing was sent.</p>{% endif %}
+      {% if c.takeover %}
+      <form method="post" action="/cases/{{ c.case_id }}/takeover" class="takeover" data-once>
+        <p><strong>Take over:</strong> record the outcome of your own check, and the matter goes on from there.</p>
+        {% if c.takeover.allocated %}
+        <button class="button button-quiet" name="outcome" value="redraft">Ask the Order Drafting agent for a new draft</button>
+        {% else %}
+        <fieldset>
+          <legend>Items for a Form B request</legend>
+          {% for choice in c.takeover.choices %}<label class="check"><input type="checkbox" name="codes" value="{{ choice.code }}"{% if choice.code in o.shadow_codes %} checked{% endif %}> <strong>{{ choice.code }}</strong> {{ choice.title }}</label>{% endfor %}
+        </fieldset>
+        <div class="button-row">
+          <button class="button" name="outcome" value="form_b">Send Form B for these items</button>
+          <button class="button button-quiet" name="outcome" value="complete">The application is complete</button>
+          <button class="button button-quiet" name="outcome" value="refer">Refer to a judge</button>
+        </div>
+        {% endif %}
+        {% if persona.role != "registrar" %}<p class="note">You are acting as a {{ persona.role|replace("_", " ") }}. Only a registrar can take over a matter.</p>{% endif %}
+      </form>
+      {% endif %}
+      {% else %}
+      <p>{{ c.label }}.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if c.outcome.reviews and not running %}
+    <section class="card{% if persona.role == 'registrar' %} card-gate{% endif %}" id="review">
+      <h2>Post-review</h2>
+      {% for task in c.outcome.reviews %}
+      <p>The agent sent Form B itself, under post-review. Was it right to?</p>
+      <form method="post" action="/cases/{{ c.case_id }}/review" data-once>
+        <input type="hidden" name="index" value="{{ task.index }}">
+        <div class="button-row">
+          <button class="button button-small" name="outcome" value="correct">Correct</button>
+          <button class="button button-small button-danger" name="outcome" value="incorrect">Should not have been sent</button>
+        </div>
+      </form>
+      {% endfor %}
+      <p class="muted small">Review outcomes are evidence for the agent's autonomy level (ADR-003). Recording one changes nothing that was sent.</p>
+    </section>
+    {% endif %}
+
+    {% if c.rectifications %}
+    <section class="card">
+      <h2>Corrections from the claimant</h2>
+      {% for r in c.rectifications %}
+      <p class="small muted">Received {{ r.at|date }} at {{ r.at|clock }}</p>
+      <table class="changes">
+        {% for field, change in r.changes.items() %}
+        <tr><th scope="row">{{ field }}</th><td><span class="old">{{ change[0] if change[0] not in (none, "") else "(empty)" }}</span><br>{{ change[1] if change[1] not in (none, "") else "(empty)" }}</td></tr>
+        {% endfor %}
+      </table>
+      {% endfor %}
+    </section>
+    {% endif %}
+
+    {% if not running %}
+    <section class="card">
+      <h2>What happened</h2>
+      {{ step_list(c.steps) }}
+      {% if c.timings %}
+      <p class="timing">Agent: <strong>{{ c.timings.agent|duration }}</strong> in {{ c.timings.runs }} run{{ "s" if c.timings.runs != 1 }}{% for w in c.timings.waits %} · {{ w.role }} decided after <strong>{{ w.after|duration }}</strong>{% endfor %}{% if c.timings.pending_since %} · waiting since {{ c.timings.pending_since|clock }}{% endif %}{% if c.timings.elapsed.days %} · court time since lodging: {{ c.timings.elapsed|duration }}{% endif %}</p>
+      {% endif %}
+      {% if c.usage.measured %}
+      <p class="timing">Model use: <strong>{{ "{:,}".format(c.usage.tokens) }}</strong> tokens ({{ "{:,}".format(c.usage.input) }} in, {{ "{:,}".format(c.usage.output) }} out) · about €{{ "%.4f"|format(c.usage.cost) }} at an assumed €{{ "%.2f"|format(c.usage.price) }} per million tokens</p>
+      {% endif %}
+    </section>
+    {% endif %}
+  </div>
+</div>
+
+<section class="card" id="audit">
+  <div class="card-head">
+    <h2>Audit trail</h2>
+    {% if c.audit.ok %}<span class="badge badge-ok">✓ Hash chain verified · {{ c.audit.count }} events</span>{% else %}<span class="badge badge-alert">✗ Chain broken at event {{ c.audit.index + 1 }}: {{ c.audit.error }}</span>{% endif %}
+  </div>
+  <p class="muted small">CloudEvents, each linked to the one before by its hash. Events hold hashes of inputs and outputs, not their contents. Grey rows are internal and red rows are security events: the parties see neither.</p>
+  <div class="table-scroll">
+  <table class="audit">
+    <thead><tr><th>#</th><th>Time</th><th>Event and actor</th><th>Policy</th><th>Summary</th><th>Parties</th></tr></thead>
+    <tbody>
+    {% for r in c.audit.rows %}
+      <tr{% if r.tone %} class="row-{{ r.tone }}"{% endif %}><td class="num">{{ r.n }}</td><td class="num">{{ r.time|clock }}</td><td><code>{{ r.type }}</code><br><span class="small">{{ r.actor }}</span></td><td class="small">{{ r.cls }}{% if r.cls and r.decision %}<br>{% endif %}{{ r.decision }}</td><td class="summary">{{ r.summary }}</td><td class="small">{{ "✓" if r.visible else "internal" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="links">
+    <a href="/cases/{{ c.case_id }}/party">What the parties see</a> ·
+    <a href="/cases/{{ c.case_id }}/tamper">What tampering looks like</a> ·
+    <a href="/cases/{{ c.case_id }}/audit.jsonl">The raw log (JSON Lines)</a> ·
+    head <code title="{{ c.audit.head }}">{{ c.audit.head[:16] }}</code>
+  </p>
+  {% if c.versions %}<p class="muted small">Versions: {% for key, value in c.versions.items() %}{{ key.replace("_version", "") }} <code>{{ value }}</code>{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

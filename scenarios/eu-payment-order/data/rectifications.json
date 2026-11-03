@@ -1,0 +1,24 @@
+{
+  "EPO-2026-0002": {
+    "defendant": {"address": "Savanorių pr. 178, LT-44150 Kaunas"},
+    "evidence_description": "Transport order TO-4471 of 4 April 2026, CMR consignment note 0407 signed by the defendant on delivery, and invoice 2026-0412 of 10 April 2026."
+  },
+  "EPO-2026-0003": {
+    "interest": {"basis": "Statutory late-payment interest for commercial transactions", "from_date": "2026-02-15"}
+  },
+  "EPO-2026-0005": {
+    "claim_description": "Consulting services under agreement CA-17 of 3 March 2026: a review of the defendant's warehouse processes, delivered in April and May 2026 and accepted by e-mail on 29 May 2026. Invoices 17/2026 and 18/2026 of 31 May 2026, due on 30 June 2026, remain unpaid."
+  },
+  "EPO-2026-0006": {
+    "jurisdiction_ground": "01 - domicile of the defendant",
+    "declaration_signed": true,
+    "signed_on": "2026-11-02"
+  },
+  "EPO-2026-0007": {
+    "claim_description": "Unpaid invoice R-2026-77 of 3 March 2026 for industrial cleaning services delivered in February 2026 under framework contract FC-12.",
+    "evidence_description": "Framework contract FC-12, invoice R-2026-77 and the service reports for February 2026 signed by the defendant."
+  },
+  "EPO-2026-0008": {
+    "currency": "EUR"
+  }
+}

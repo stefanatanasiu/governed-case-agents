@@ -1,24 +1,63 @@
-"""Command line for the walking skeleton: lodge filings, decide at gates, inspect audit trails, demo, evaluate."""
+"""Command line for the walking skeleton: lodge filings, decide at gates, inspect audit trails, demo, evaluate, and
+serve the oversight console."""
 
 from __future__ import annotations
 
 import argparse
 import asyncio
 import json
+import logging
 import sys
 import tempfile
 import textwrap
-from datetime import datetime
+import threading
+import time
+import urllib.request
+import webbrowser
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from .core.audit import party_view
+from .core.clock import CourtClock
+from .core.draw import audit_draws, verify
 from .core.policy import Mode
-from .llm.factory import PROVIDERS
+from .llm.factory import PROVIDERS, live_model_id
 from .scenarios.eu_payment_order import default_pack_dir
 from .scenarios.eu_payment_order.evaluation import TARGETS, evaluate_completeness
-from .scenarios.eu_payment_order.models import Filing, GateDecision
-from .scenarios.eu_payment_order.runtime import Runtime
-from .scenarios.eu_payment_order.workflow import MatterRun, decide, start_matter
+from .scenarios.eu_payment_order.models import (
+    AdmissibilityDecision,
+    AdmissibilityRequest,
+    AllocationDecision,
+    AllocationRequest,
+    Filing,
+    GateDecision,
+    OppositionRequest,
+    OrderDecision,
+    OrderRequest,
+    RectificationRequest,
+    ServiceRequest,
+    SignatureDecision,
+    SignatureRequest,
+    Takeover,
+    apply_corrections,
+)
+from .scenarios.eu_payment_order.runtime import ENTROPY_SOURCES, Runtime
+from .scenarios.eu_payment_order.workflow import (
+    MatterRun,
+    day,
+    decide,
+    decide_admissibility,
+    decide_allocation,
+    due_time_limits,
+    expire_time_limit,
+    lodge_opposition,
+    record_service,
+    rectify,
+    sign,
+    sign_order,
+    start_matter,
+    take_over,
+)
 
 
 def _print_run(run: MatterRun) -> None:
@@ -35,10 +74,112 @@ def _print_run(run: MatterRun) -> None:
         print("  Notice preview:")
         print(textwrap.indent(run.gate.notice_preview.strip(), "    | ", lambda _: True))
         print(f"  Decide with: gca decide {run.case_id} --approve --by <your-id>")
+    elif isinstance(run.waiting, RectificationRequest):
+        print(f"  Waiting for the claimant until {day(run.waiting.deadline)}.")
+        print(f"  Reply with: gca rectify {run.case_id} --demo   (or a corrected Form A JSON file)")
+        print("  Or let the time limit pass: gca clock --advance 31")
+    elif isinstance(run.waiting, SignatureRequest):
+        order = "declaration of enforceability (Form G)" if run.waiting.gate == "form_g_signature" else \
+            "rejection (Form D)"
+        print(f"  Waiting for a judge to sign the draft {order}:")
+        print(textwrap.indent(run.waiting.draft.strip(), "    | ", lambda _: True))
+        print(f"  Sign with: gca sign {run.case_id} --by <judge-id>   (or --decline)")
+    elif isinstance(run.waiting, OrderRequest):
+        request = run.waiting
+        print(f"  Waiting for {request.judge_id} to review and sign the drafted order for payment (Form E), "
+              f"after {request.rounds} draft(s); critic: {request.critic_model}.")
+        print(textwrap.indent(request.draft.strip(), "    | ", lambda _: True))
+        critical = ",".join(f["key"] for f in request.fields if f["critical"])
+        print(f"  Sign with: gca sign-order {run.case_id} --by {request.judge_id} --confirm {critical}")
+    elif isinstance(run.waiting, ServiceRequest):
+        print(f"  Waiting for service on the defendant. Record it with: gca service {run.case_id}")
+    elif isinstance(run.waiting, OppositionRequest):
+        print(f"  The defendant may oppose until {day(run.waiting.deadline)}: gca oppose {run.case_id}")
+        print("  Or let the time limit pass: gca clock --advance 31")
+    elif isinstance(run.waiting, AdmissibilityRequest):
+        print(f"  Waiting for a judge to decide on admissibility ({', '.join(run.waiting.codes)}).")
+        print(f"  Decide with: gca admissibility {run.case_id} --admissible --by <judge-id>   (or --inadmissible)")
+    if run.state == "NeedsAttention" and run.waiting is None:
+        print(f"  A registrar can take over: gca take-over {run.case_id} --complete --by <registrar-id>   "
+              "(or --form-b CODES, --refer, --redraft)")
+    elif isinstance(run.waiting, AllocationRequest):
+        request = run.waiting
+        print(f"  A verifiable draw (number {request.sequence}) selected {request.judge_label} among "
+              f"{request.pool_size} eligible judges ({request.chance_percent}% chance; {request.entropy_source} "
+              f"round {request.entropy_round}).")
+        print(textwrap.indent(textwrap.fill(request.explanation, 100), "    | ", lambda _: True))
+        print(f"  Verify with: gca verify-draw {run.case_id}")
+        print(f"  Decide with: gca allocate {run.case_id} --approve --by <president-id>   "
+              "(or --reject GROUND)")
+
+
+async def _allocate(args: argparse.Namespace) -> int:
+    rt = Runtime.create(args.state, provider=args.model, entropy=args.entropy)
+    decision = AllocationDecision(decision="reject" if args.reject else "approve", by=args.by, role=args.role,
+                                  ground=args.reject)
+    _print_run(await decide_allocation(rt, args.case_id, decision))
+    return 0
+
+
+async def _sign_order(args: argparse.Namespace) -> int:
+    rt = Runtime.create(args.state)
+    summary = Path(args.description).read_text(encoding="utf-8") if args.description else None
+    confirmed = [key.strip() for key in (args.confirm or "").split(",") if key.strip()]
+    decision = OrderDecision(decision="decline" if args.decline else "sign", by=args.by, role=args.role,
+                             confirmed=confirmed, claim_summary=summary)
+    _print_run(await sign_order(rt, args.case_id, decision))
+    return 0
+
+
+async def _service(args: argparse.Namespace) -> int:
+    _print_run(await record_service(Runtime.create(args.state), args.case_id))
+    return 0
+
+
+async def _admissibility(args: argparse.Namespace) -> int:
+    rt = Runtime.create(args.state, provider=args.model)
+    decision = AdmissibilityDecision(decision="inadmissible" if args.inadmissible else "admissible", by=args.by,
+                                     role=args.role, note=args.note)
+    _print_run(await decide_admissibility(rt, args.case_id, decision))
+    return 0
+
+
+async def _take_over(args: argparse.Namespace) -> int:
+    rt = Runtime.create(args.state, provider=args.model)
+    outcome = "form_b" if args.form_b else "refer" if args.refer else "redraft" if args.redraft else "complete"
+    codes = [code.strip() for code in (args.form_b or "").split(",") if code.strip()]
+    _print_run(await take_over(rt, args.case_id, Takeover(case_id=args.case_id, outcome=outcome, codes=codes,
+                                                          by=args.by, role=args.role)))
+    return 0
+
+
+async def _oppose(args: argparse.Namespace) -> int:
+    _print_run(await lodge_opposition(Runtime.create(args.state), args.case_id, args.statement))
+    return 0
+
+
+def _verify_draw(args: argparse.Namespace) -> int:
+    rt = Runtime.create(args.state)
+    allocations = rt.store.get(args.case_id).get("allocations", [])
+    if not allocations:
+        print(f"No allocation draw for {args.case_id}", file=sys.stderr)
+        return 1
+    failed = False
+    for allocation in allocations:
+        print(f"Draw {allocation['sequence']}: {allocation['label']} ({allocation['status']})")
+        for check in verify(allocation["bundle"], rt.ledger, rt.entropy_sources,
+                            allocation["pool"] if args.auditor else None):
+            mark = {True: "ok  ", False: "FAIL", None: "--  "}[check.ok]
+            print(f"  [{mark}] {check.name}: {check.detail}")
+            failed |= check.ok is False
+    for flag in audit_draws(rt.ledger):
+        if flag["subject"] == args.case_id:
+            print(f"  [FLAG] draw {flag['sequence']}: {flag['issue']}")
+    return 1 if failed else 0
 
 
 async def _run(args: argparse.Namespace) -> int:
-    rt = Runtime.create(args.state, provider=args.model, mode=args.mode)
+    rt = Runtime.create(args.state, provider=args.model, mode=args.mode, entropy=args.entropy)
     filing = Filing.model_validate_json(Path(args.filing).read_text(encoding="utf-8"))
     _print_run(await start_matter(rt, filing))
     return 0
@@ -52,6 +193,39 @@ async def _decide(args: argparse.Namespace) -> int:
     else:
         decision = GateDecision(decision="approve" if args.approve else "reject", by=args.by, role=args.role)
     _print_run(await decide(rt, args.case_id, decision))
+    return 0
+
+
+async def _rectify(args: argparse.Namespace) -> int:
+    rt = Runtime.create(args.state, provider=args.model, mode=args.mode)
+    if args.filing:
+        filing = Filing.model_validate_json(Path(args.filing).read_text(encoding="utf-8"))
+    else:
+        corrections = rt.demo_corrections_for(args.case_id)
+        if corrections is None:
+            print(f"The scenario pack has no demonstration corrections for {args.case_id}", file=sys.stderr)
+            return 1
+        filing = Filing.model_validate(apply_corrections(rt.store.get(args.case_id)["document"], corrections))
+    _print_run(await rectify(rt, args.case_id, filing))
+    return 0
+
+
+async def _clock(args: argparse.Namespace) -> int:
+    clock = CourtClock(Path(args.state) / "clock.json")
+    if args.advance:
+        clock.advance(timedelta(days=args.advance))
+    rt = Runtime.create(args.state)
+    ahead = f" (simulated: {round(clock.offset / timedelta(days=1))} days ahead)" if clock.offset else ""
+    print(f"Court date: {day(rt.clock())}{ahead}")
+    for case_id in due_time_limits(rt):
+        _print_run(await expire_time_limit(rt, case_id))
+    return 0
+
+
+async def _sign(args: argparse.Namespace) -> int:
+    rt = Runtime.create(args.state)
+    decision = SignatureDecision(decision="decline" if args.decline else "sign", by=args.by, role=args.role)
+    _print_run(await sign(rt, args.case_id, decision))
     return 0
 
 
@@ -118,6 +292,40 @@ async def _eval(args: argparse.Namespace) -> int:
     return 0 if report.meets_targets else 1
 
 
+def _open_when_ready(url: str) -> None:
+    for _ in range(120):
+        try:
+            with urllib.request.urlopen(f"{url}healthz", timeout=1):
+                break
+        except OSError:
+            time.sleep(0.25)
+    webbrowser.open(url)
+
+
+def _serve(args: argparse.Namespace) -> int:
+    try:
+        import uvicorn
+
+        from .ui.app import create_app
+    except ImportError:
+        print('The console needs the "ui" extra:  pip install -e ".[ui]"', file=sys.stderr)
+        return 1
+    logging.basicConfig(level=logging.WARNING, format="%(asctime)s  %(message)s", datefmt="%H:%M:%S")
+    logging.getLogger("governed_case_agents").setLevel(logging.INFO)
+    if args.host not in ("127.0.0.1", "localhost", "::1"):
+        print("Warning: the console has no sign-in. Anyone who can reach it can act as a registrar.")
+    app = create_app(Path(args.state), provider=args.model)
+    host = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host
+    url = f"http://{host}:{args.port}/"
+    model = "scripted model (offline)" if args.model == "scripted" else live_model_id(args.model)
+    print(f"Oversight console: {url}\n  model: {model}\n  state: {Path(args.state).resolve()}\nPress Ctrl+C to stop.",
+          flush=True)
+    if args.open:
+        threading.Thread(target=_open_when_ready, args=(url,), daemon=True).start()
+    uvicorn.run(app, host=args.host, port=args.port, log_level="warning", access_log=False)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="gca", description="Governed Case Agents: walking skeleton CLI")
     parser.add_argument("--state", default=".gca",
@@ -128,6 +336,8 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("filing", help=f"path to a Form A JSON file, e.g. {default_pack_dir().name}/data/filings/...")
     run.add_argument("--mode", choices=[m.value for m in Mode], help="override the agent's autonomy mode")
     run.add_argument("--model", choices=PROVIDERS, default="scripted")
+    run.add_argument("--entropy", choices=ENTROPY_SOURCES,
+                     help="randomness for allocation draws: the offline witness (default) or the drand beacon")
 
     dec = sub.add_parser("decide", help="give a human decision at a waiting gate and resume the matter")
     dec.add_argument("case_id")
@@ -138,6 +348,77 @@ def build_parser() -> argparse.ArgumentParser:
     dec.add_argument("--by", required=True, help="identifier of the official deciding")
     dec.add_argument("--role", default="registrar")
 
+    rec = sub.add_parser("rectify", help="send the claimant's completed or rectified application; the agent rechecks")
+    rec.add_argument("case_id")
+    rec.add_argument("filing", nargs="?", help="path to the corrected Form A JSON")
+    rec.add_argument("--demo", action="store_true",
+                     help="apply the scenario pack's demonstration corrections instead of a file")
+    rec.add_argument("--mode", choices=[m.value for m in Mode], help="override the agent's autonomy mode")
+    rec.add_argument("--model", choices=PROVIDERS, default="scripted")
+
+    clk = sub.add_parser("clock", help="show the court date, or move it forward; time limits that pass take effect")
+    clk.add_argument("--advance", type=int, default=0, metavar="DAYS")
+
+    sig = sub.add_parser("sign", help="a judge's decision on a drafted rejection (Form D)")
+    sig.add_argument("case_id")
+    sig.add_argument("--by", required=True, help="identifier of the judge")
+    sig.add_argument("--role", default="judge")
+    sig.add_argument("--decline", action="store_true", help="refuse to sign; the matter goes to a court official")
+
+    alo = sub.add_parser("allocate", help="the court president's decision on a drawn allocation")
+    alo.add_argument("case_id")
+    verdict = alo.add_mutually_exclusive_group(required=True)
+    verdict.add_argument("--approve", action="store_true")
+    verdict.add_argument("--reject", metavar="GROUND",
+                         choices=["conflict_of_interest", "recusal", "legal_incompatibility", "unavailability"],
+                         help="reject on a closed-list ground; a new draw excludes that judge")
+    alo.add_argument("--by", required=True, help="identifier of the court president")
+    alo.add_argument("--role", default="court_president")
+    alo.add_argument("--entropy", choices=ENTROPY_SOURCES, help="randomness for a new draw after a rejection")
+    alo.add_argument("--model", choices=PROVIDERS, default="scripted",
+                     help="model for the agents that run next: drafting after an approval, or a new draw")
+
+    so = sub.add_parser("sign-order", help="the assigned judge's decision on the drafted order for payment (Form E)")
+    so.add_argument("case_id")
+    so.add_argument("--by", required=True, help="identifier of the judge assigned to the case")
+    so.add_argument("--role", default="judge")
+    so.add_argument("--confirm", metavar="FIELDS", help="critical fields confirmed, comma-separated")
+    so.add_argument("--description", metavar="PATH", help="a text file with an edited description of the claim")
+    so.add_argument("--decline", action="store_true", help="refuse to sign; the matter goes to a court official")
+
+    svc = sub.add_parser("service", help="record service of the order on the defendant (simulated)")
+    svc.add_argument("case_id")
+
+    opp = sub.add_parser("oppose", help="lodge the defendant's statement of opposition (Form F)")
+    opp.add_argument("case_id")
+    opp.add_argument("--statement", default="", help="the defendant's statement; reasons are optional")
+
+    adm = sub.add_parser("admissibility", help="a judge's decision on an application referred as possibly "
+                                               "inadmissible")
+    adm.add_argument("case_id")
+    which = adm.add_mutually_exclusive_group(required=True)
+    which.add_argument("--admissible", action="store_true", help="go on to allocation")
+    which.add_argument("--inadmissible", action="store_true", help="the court system drafts a rejection (Form D)")
+    adm.add_argument("--by", required=True, help="identifier of the judge")
+    adm.add_argument("--role", default="judge")
+    adm.add_argument("--note", default="", help="the reason, which goes into the rejection")
+    adm.add_argument("--model", choices=PROVIDERS, default="scripted")
+
+    tko = sub.add_parser("take-over", help="a registrar takes over a matter passed to an official")
+    tko.add_argument("case_id")
+    how = tko.add_mutually_exclusive_group(required=True)
+    how.add_argument("--complete", action="store_true", help="the application is complete: go on to allocation")
+    how.add_argument("--form-b", metavar="CODES", help="send Form B for these items, e.g. D01,D05")
+    how.add_argument("--refer", action="store_true", help="refer the application to a judge")
+    how.add_argument("--redraft", action="store_true", help="after allocation: ask for a new draft of the order")
+    tko.add_argument("--by", required=True, help="identifier of the registrar")
+    tko.add_argument("--role", default="registrar")
+    tko.add_argument("--model", choices=PROVIDERS, default="scripted")
+
+    ver = sub.add_parser("verify-draw", help="verify a case's allocation draws from the proof and the ledger")
+    ver.add_argument("case_id")
+    ver.add_argument("--auditor", action="store_true", help="also recompute the selection from the pool")
+
     aud = sub.add_parser("audit", help="verify a case's audit chain and print it, or the party view")
     aud.add_argument("case_id")
     aud.add_argument("--party-view", action="store_true")
@@ -147,6 +428,12 @@ def build_parser() -> argparse.ArgumentParser:
     ev = sub.add_parser("eval", help="evaluate completeness checking against the labelled seed filings")
     ev.add_argument("--model", choices=PROVIDERS, default="scripted")
     ev.add_argument("--json", metavar="PATH", help="also write the report as JSON")
+
+    srv = sub.add_parser("serve", help="run the oversight console in a browser on this machine (needs the ui extra)")
+    srv.add_argument("--model", choices=PROVIDERS, default="scripted")
+    srv.add_argument("--host", default="127.0.0.1", help="keep 127.0.0.1: the console has no sign-in")
+    srv.add_argument("--port", type=int, default=8000)
+    srv.add_argument("--open", action="store_true", help="open the console in the default browser once it is up")
     return parser
 
 
@@ -154,9 +441,15 @@ def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     args = build_parser().parse_args(argv)
-    commands = {"run": _run, "decide": _decide, "demo": _demo, "eval": _eval}
+    commands = {"run": _run, "decide": _decide, "rectify": _rectify, "clock": _clock, "sign": _sign, "demo": _demo,
+                "eval": _eval, "allocate": _allocate, "sign-order": _sign_order, "service": _service,
+                "oppose": _oppose, "admissibility": _admissibility, "take-over": _take_over}
     if args.command == "audit":
         return _audit(args)
+    if args.command == "verify-draw":
+        return _verify_draw(args)
+    if args.command == "serve":
+        return _serve(args)
     return asyncio.run(commands[args.command](args))
 
 

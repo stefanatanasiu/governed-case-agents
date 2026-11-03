@@ -17,13 +17,17 @@ dependencies = [
 [project.optional-dependencies]
 foundry = ["agent-framework-foundry>=1.0", "azure-identity>=1.17"]
 openai = ["agent-framework-openai>=1.0"]
-dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.6"]
+ui = ["fastapi>=0.115", "uvicorn>=0.30", "jinja2>=3.1", "python-multipart>=0.0.9"]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.6", "httpx>=0.27"]
 
 [project.scripts]
 gca = "governed_case_agents.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+governed_case_agents = ["ui/templates/*.html", "ui/static/*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
@@ -12,15 +14,28 @@ import yaml
 from agent_framework import FileCheckpointStorage
 
 from ...core.audit import AuditLog
+from ...core.clock import CourtClock
+from ...core.entropy import DrandBeacon, EntropySource, HashChainWitness
 from ...core.graph import StateGraph
+from ...core.ledger import Ledger
 from ...core.policy import Mode, PolicyEngine
 from ...core.store import CaseStore
-from ...llm.factory import live_model_id, make_live_client
+from ...core.translation import RecordedTranslator, Translator
+from ...llm.factory import live_model_id, make_critic_client, make_live_client, make_translator
 from ...llm.scripted import ScriptedChatClient
-from . import CEILINGS, default_pack_dir
+from . import CEILINGS, default_pack_dir, drafting
+from . import allocation as allocation_agent
 from .agent import AGENT_ID, PROMPT_VERSION
+from .allocation import AllocationRules
+from .drafting import OrderRules
 from .rules import RulePack
-from .scripted_model import completeness_script
+from .scripted_model import scenario_script
+from .translation import Glossary
+
+PROMPT_VERSIONS = {AGENT_ID: PROMPT_VERSION, allocation_agent.AGENT_ID: allocation_agent.PROMPT_VERSION,
+                   drafting.AGENT_ID: drafting.PROMPT_VERSION, drafting.CRITIC_ID: drafting.CRITIC_PROMPT_VERSION,
+                   "translation": "machine-translation-0.1.0"}
+ENTROPY_SOURCES = ("witness", "drand")
 
 
 @dataclass
@@ -32,10 +47,21 @@ class Runtime:
     engine: PolicyEngine
     graph: StateGraph
     rules: RulePack
-    form_b_template: str
+    templates: dict[str, str]
     client: Any
     model_id: str
     checkpoints: FileCheckpointStorage
+    clock: Callable[[], datetime]
+    ledger: Ledger
+    witness: HashChainWitness
+    entropy: EntropySource
+    roster: dict[str, Any]
+    allocation_rules: AllocationRules
+    order_rules: OrderRules
+    critic_client: Any
+    critic_model_id: str
+    translator: Translator
+    glossary: Glossary
     deny_threshold: int = 3
 
     @classmethod
@@ -47,19 +73,42 @@ class Runtime:
         provider: str = "scripted",
         mode: Mode | str | None = None,
         clock: Callable[[], datetime] | None = None,
+        client: Any = None,
+        entropy: str | None = None,
+        critic: tuple[Any, str] | None = None,
+        translator: Translator | None = None,
     ) -> Runtime:
+        """Build a runtime. Pass `client` to share one model client, and its cached token, across runtimes.
+
+        Without `clock`, time comes from the court clock stored with the case records (core/clock.py).
+        `entropy` is the draw's source of randomness: "witness" (offline, the default) or "drand" (the public
+        beacon, with the witness as its logged fallback). GCA_ENTROPY_SOURCE sets it too.
+        `critic` is a (client, model ID) pair for the critics; by default GCA_CRITIC_MODEL, else the main model.
+        `translator` is the machine-translation engine: Azure AI Translator with a live provider, else the
+        recorded translations in the scenario pack.
+        """
         pack = Path(pack_dir or default_pack_dir())
         manifest = yaml.safe_load((pack / "scenario.yaml").read_text(encoding="utf-8"))
         engine = PolicyEngine.from_files(pack / manifest["agents"], pack / manifest["policy"], CEILINGS)
         if mode is not None:
             engine = engine.with_mode(AGENT_ID, Mode(mode))
-        if provider == "scripted":
-            client: Any = ScriptedChatClient(completeness_script)
-            model_id = client.model_id
-        else:
-            client = make_live_client(provider)
-            model_id = live_model_id(provider)
+        if client is None:
+            client = ScriptedChatClient(scenario_script) if provider == "scripted" else make_live_client(provider)
+        model_id = getattr(client, "model_id", provider) if provider == "scripted" else live_model_id(provider)
         state = Path(state_dir)
+        clock = clock or CourtClock(state / "clock.json").now
+        ledger = Ledger(state / "ledger" / "ledger.jsonl")
+        witness = HashChainWitness(state / "witness", ledger)
+        source = entropy or os.environ.get("GCA_ENTROPY_SOURCE") or "witness"
+        if source not in ENTROPY_SOURCES:
+            raise ValueError(f"Unknown entropy source '{source}'. Choose one of {ENTROPY_SOURCES}")
+        data = manifest.get("data") or {}
+        if critic is None and provider != "scripted":
+            critic = make_critic_client(provider)
+        critic_client, critic_model_id = critic or (client, model_id)
+        if translator is None and provider != "scripted":
+            translator = make_translator(provider)
+        translator = translator or RecordedTranslator(pack / data["translations"])
         return cls(
             pack_dir=pack,
             state_dir=state,
@@ -68,28 +117,62 @@ class Runtime:
             engine=engine,
             graph=StateGraph.from_yaml(pack / manifest["graph"]),
             rules=RulePack.from_yaml(pack / manifest["rules"]),
-            form_b_template=(pack / manifest["templates"]["form_b_notice"]).read_text(encoding="utf-8"),
+            templates={name: (pack / path).read_text(encoding="utf-8")
+                       for name, path in manifest["templates"].items()},
             client=client,
             model_id=model_id,
             checkpoints=FileCheckpointStorage(state / "checkpoints"),
+            clock=clock,
+            ledger=ledger,
+            witness=witness,
+            entropy=DrandBeacon() if source == "drand" else witness,
+            roster=json.loads((pack / data["roster"]).read_text(encoding="utf-8")),
+            allocation_rules=AllocationRules.from_yaml(pack / manifest["allocation_rules"]),
+            order_rules=OrderRules.from_yaml(pack / manifest["order_rules"]),
+            critic_client=critic_client,
+            critic_model_id=critic_model_id,
+            translator=translator,
+            glossary=Glossary.from_yaml(pack / manifest["glossary"]),
         )
 
-    def versions(self) -> dict[str, str]:
+    @property
+    def entropy_sources(self) -> dict[str, EntropySource]:
+        """Every source a verifier may meet in this runtime's ledger, by name."""
+        return {self.witness.name: self.witness, DrandBeacon.name: DrandBeacon()}
+
+    @property
+    def form_b_template(self) -> str:
+        return self.templates["form_b_notice"]
+
+    def demo_corrections_for(self, case_id: str) -> dict[str, Any] | None:
+        """Corrections a claimant could send for a seed filing (scenario pack demonstration data), if any.
+
+        A filing lodged again under a suffixed reference, such as EPO-2026-0002-2, gets its seed's corrections.
+        """
+        manifest = yaml.safe_load((self.pack_dir / "scenario.yaml").read_text(encoding="utf-8"))
+        path = (manifest.get("data") or {}).get("rectifications")
+        if not path:
+            return None
+        corrections = json.loads((self.pack_dir / path).read_text(encoding="utf-8"))
+        return corrections.get(case_id) or corrections.get(case_id.rsplit("-", 1)[0])
+
+    def versions(self, agent_id: str = AGENT_ID) -> dict[str, str]:
         return {
             "graph_version": self.graph.version,
             "policy_version": self.engine.version,
             "rules_version": self.rules.version,
-            "prompt_version": PROMPT_VERSION,
+            "prompt_version": PROMPT_VERSIONS[agent_id],
             "model": self.model_id,
         }
 
     def transition(self, case_id: str, target: str, *, actor: Mapping[str, str], summary: str,
-                   approver: Mapping[str, str] | None = None, outputs: Any = None) -> str:
+                   approver: Mapping[str, str] | None = None, outputs: Any = None,
+                   details: Mapping[str, Any] | None = None) -> str:
         """Move a case to `target` if the graph permits it for this actor, and audit the move."""
         source = self.store.get(case_id)["state"]
         step = self.graph.check(source, target, actor["kind"])
         self.store.update(case_id, state=target)
         self.audit.append(case_id, "transition", actor=actor, summary=summary, from_state=source, to_state=target,
                           trigger=step.trigger, outputs=outputs, approver=approver, versions=self.versions(),
-                          party_visible=True)
+                          party_visible=True, details=details)
         return source

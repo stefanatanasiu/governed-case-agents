@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Court queue{% endblock %} · Governed Case Agents</title>
+<link rel="stylesheet" href="/static/console.css">
+<script src="/static/console.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">
+    <span class="brand-mark" aria-hidden="true">⚖</span>
+    <span><strong>Oversight console</strong><small>{{ scenario_name }}</small></span>
+  </a>
+  <div class="topbar-meta">
+    <span class="pill" title="The court clock can be moved forward to let time limits pass">Court date {{ court_date|date }}{% if court_days_ahead %} · simulated +{{ court_days_ahead }} days{% endif %}</span>
+    <span class="pill">Synthetic data only</span>
+    <span class="pill model model-{{ model.state }}" data-model-pill title="{{ model.title }}">{{ model.label }}</span>
+    <form method="post" action="/persona" class="persona" data-persona>
+      <input type="hidden" name="back" value="{{ here }}">
+      <label for="persona-select">Acting as</label>
+      <select id="persona-select" name="persona">
+        {% for key, p in personas.items() %}<option value="{{ key }}"{% if p.id == persona.id %} selected{% endif %}>{{ p.label }} ({{ p.id }})</option>{% endfor %}
+      </select>
+      <button class="button button-small button-quiet" data-persona-switch>Switch</button>
+    </form>
+  </div>
+</header>
+<main class="page">
+{% if message %}<div class="flash flash-{{ message[0] }}" role="status">{{ message[1] }}</div>{% endif %}
+{% block content %}{% endblock %}
+</main>
+<footer class="footer">
+  <p>Governed Case Agents {{ app_version }} · European Payment Order scenario: the agents and gates built so far · model {{ model_id }}<br>
+  {{ versions.graph_version }} · {{ versions.rules_version }} · policy {{ versions.policy_version }} · prompt {{ versions.prompt_version }}</p>
+  <p>This console stands in for the court's case-management system, where officials would see agent proposals (ADR-011). "Acting as" stands in for sign-in. Local state: {{ state_dir }}</p>
+</footer>
+</body>
+</html>

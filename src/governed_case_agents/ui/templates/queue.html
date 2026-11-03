@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block content %}
+{% set lodge_section %}
+<section class="card" id="lodge">
+  <h2>Lodge an application (Form A)</h2>
+  <p class="muted">Seed filings from the scenario pack, all synthetic. In production, applications arrive through e-CODEX or the e-filing portal.</p>
+  <form method="post" action="/lodge" data-once>
+    <div class="form-line">
+      <label for="mode">Autonomy mode for the run</label>
+      <select id="mode" name="mode">
+        {% for value, text in modes %}<option value="{{ value }}">{{ text }}</option>{% endfor %}
+      </select>
+    </div>
+    {% if models %}
+    <div class="form-line">
+      <label for="model">Model for the run</label>
+      <select id="model" name="model">
+        {% for value, text in models %}<option value="{{ value }}">{{ text }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <div class="table-scroll">
+    <table class="seeds">
+      <thead><tr><th>Filing</th><th>Claimant</th><th>Defendant</th><th>Amount</th><th>Language</th><th></th></tr></thead>
+      <tbody>
+      {% for s in seeds %}
+        <tr>
+          <td><strong>{{ s.id }}</strong>{% if s.lodged %}<br><span class="muted small">lodged</span>{% endif %}</td>
+          <td>{{ s.claimant }}</td><td>{{ s.defendant }}</td><td class="num">{{ s.amount }}</td><td>{{ s.language }}</td>
+          <td class="actions">
+            <button class="button button-small" name="seed" value="{{ s.id }}">Lodge</button>
+            <a class="button button-small button-quiet" href="/lodge?seed={{ s.id }}">Edit first</a>
+            <details class="label"><summary>Label</summary><span class="small">{{ s.expected }}</span></details>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <div class="button-row">
+      <button class="button button-quiet" formaction="/lodge/all">Lodge every seed filing not yet lodged</button>
+      <span class="muted small">Lodging a filing again gives it a new case reference, for example EPO-2026-0001-2.</span>
+    </div>
+  </form>
+</section>
+{% endset %}
+<div class="page-head">
+  <h1>Court queue</h1>
+  <p class="muted">Applications for a European Payment Order at the district court. The Filing Completeness agent checks each one and proposes what to send; a registrar decides, and only a judge can reject an application.</p>
+</div>
+{% if not cases and not starting %}{{ lodge_section }}{% endif %}
+
+<div class="queue-grid">
+  <section class="card{% if persona.role == 'registrar' %} card-accent{% endif %}">
+    <h2>For a registrar: Form B decisions <span class="count">{{ waiting|length }}</span></h2>
+    {% if waiting %}
+    <ul class="queue-list">
+      {% for c in waiting %}
+      <li><a class="queue-item" href="/cases/{{ c.case_id }}">
+        <span class="queue-main"><strong>{{ c.case_id }}</strong> {{ c.claimant }} v. {{ c.defendant }}</span>
+        <span class="queue-sub">Proposed Form B items: {{ c.proposed|join(", ") }} · {{ c.amount }}{% if c.blocked %} · <span class="flag">⚠ {{ c.blocked }} blocked action{{ "s" if c.blocked > 1 }}</span>{% endif %}</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">Nothing is waiting. Lodge an application below.</p>
+    {% endif %}
+    <h3>Post-review <span class="count">{{ reviews|length }}</span></h3>
+    {% if reviews %}
+    <ul class="queue-list">
+      {% for c in reviews %}
+      <li><a class="queue-item" href="/cases/{{ c.case_id }}">
+        <span class="queue-main"><strong>{{ c.case_id }}</strong> {{ c.claimant }}</span>
+        <span class="queue-sub">The agent sent Form B itself; review it afterwards.</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">None. Post-review tasks appear when a run uses post-review mode.</p>
+    {% endif %}
+  </section>
+
+  <section class="card{% if persona.role == 'court_president' %} card-accent{% endif %}">
+    <h2>For the court president: allocations <span class="count">{{ president|length }}</span></h2>
+    {% if president %}
+    <ul class="queue-list">
+      {% for c in president %}
+      <li><a class="queue-item" href="/cases/{{ c.case_id }}">
+        <span class="queue-main"><strong>{{ c.case_id }}</strong> {{ c.claimant }}</span>
+        <span class="queue-sub">The draw selected {{ c.proposed_judge }}. Approve, or reject on a listed ground.</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">None. A complete application is allocated by a verifiable draw, and the result comes here.</p>
+    {% endif %}
+  </section>
+</div>
+
+<div class="queue-grid">
+  <section class="card{% if persona.role == 'judge' %} card-accent{% endif %}">
+    <h2>For a judge: signatures <span class="count">{{ judge|length }}</span></h2>
+    {% if judge %}
+    <ul class="queue-list">
+      {% for c in judge %}
+      <li><a class="queue-item" href="/cases/{{ c.case_id }}">
+        <span class="queue-main"><strong>{{ c.case_id }}</strong> {{ c.claimant }}</span>
+        <span class="queue-sub">{{ c.judge_task }}</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">None. Orders come here for signature: a drafted order for payment, a rejection after a missed time limit, or a declaration of enforceability.</p>
+    {% endif %}
+    <h3>Passed to a court official <span class="count">{{ attention|length }}</span></h3>
+    {% if attention %}
+    <ul class="queue-list">
+      {% for c in attention %}
+      <li><a class="queue-item" href="/cases/{{ c.case_id }}">
+        <span class="queue-main"><strong>{{ c.case_id }}</strong> {{ c.claimant }}</span>
+        <span class="queue-sub">{{ c.reason }}</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">None.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Waiting for a party or for service <span class="count">{{ claimant|length + parties|length }}</span></h2>
+    {% if claimant or parties %}
+    <ul class="queue-list">
+      {% for c in claimant %}
+      <li><a class="queue-item" href="/cases/{{ c.case_id }}">
+        <span class="queue-main"><strong>{{ c.case_id }}</strong> {{ c.claimant }}</span>
+        <span class="queue-sub">Form B sent. The claimant's time limit: {{ c.claimant_due|date }}</span>
+      </a></li>
+      {% endfor %}
+      {% for c in parties %}
+      <li><a class="queue-item" href="/cases/{{ c.case_id }}">
+        <span class="queue-main"><strong>{{ c.case_id }}</strong> {{ c.claimant }} v. {{ c.defendant }}</span>
+        <span class="queue-sub">{% if c.defendant_due %}Order served. The defendant may oppose until {{ c.defendant_due|date }}{% else %}Order signed. Waiting for service on the defendant{% endif %}</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">None. A matter waits here after Form B goes out, or once an order for payment is issued.</p>
+    {% endif %}
+    <form method="post" action="/clock/advance" class="form-line" data-once>
+      <label for="days">Move the court clock forward by</label>
+      <input id="days" name="days" type="number" min="1" max="366" value="{{ rectification_days + 1 }}" class="input-days">
+      <span>days</span>
+      <button class="button button-small button-quiet">Move the clock</button>
+    </form>
+    <p class="muted small">Time limits that pass take effect at once: the court system drafts a rejection (Form D) for a judge. The clock only moves forward; <code>-Reset</code> starts a new session.</p>
+  </section>
+</div>
+
+<div class="queue-grid">
+  <section class="card">
+    <h2>Model use in this session</h2>
+    {% if usage.runs %}
+    <p><strong>{{ usage.runs }}</strong> agent run{{ "s" if usage.runs != 1 }} on {{ checked }} application{{ "s" if checked != 1 }} · {{ usage.seconds|round(1) }} s of agent time</p>
+    {% if usage.measured %}
+    <p><strong>{{ "{:,}".format(usage.tokens) }}</strong> tokens ({{ "{:,}".format(usage.input) }} in, {{ "{:,}".format(usage.output) }} out) · about <strong>€{{ "%.4f"|format(usage.cost) }}</strong>, or €{{ "%.4f"|format(usage.cost / priced) }} per application{% if priced != checked %} on the live model{% endif %}</p>
+    <p class="muted small">Tokens are measured; the price is assumed: €{{ "%.2f"|format(usage.price) }} per million tokens (set <code>GCA_PRICE_EUR_PER_MILLION_TOKENS</code>).{% if priced != checked %} Runs on the scripted stand-in use no tokens, so the cost per application leaves them out.{% endif %}</p>
+    {% else %}
+    <p class="muted small">The scripted model uses no tokens. Runs on a live model report tokens and an estimated cost.</p>
+    {% endif %}
+    {% else %}
+    <p class="empty">No agent runs yet.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <h2>All cases <span class="count">{{ cases|length + starting|length }}</span></h2>
+  {% if cases or starting %}
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th>Case</th><th>Claimant</th><th>Defendant</th><th>Amount</th><th>Received</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for case_id in starting %}
+      <tr><td><a href="/cases/{{ case_id }}"><strong>{{ case_id }}</strong></a></td><td colspan="4" class="muted">Lodged, waiting for a free agent</td><td><span class="badge badge-busy">Queued</span></td></tr>
+    {% endfor %}
+    {% for c in cases %}
+      <tr>
+        <td><a href="/cases/{{ c.case_id }}"><strong>{{ c.case_id }}</strong></a></td>
+        <td>{{ c.claimant }}</td><td>{{ c.defendant }}</td><td class="num">{{ c.amount }}</td>
+        <td>{{ c.received|clock }}</td>
+        <td><span class="badge badge-{{ c.badge }}">{{ c.label }}</span>{% if c.blocked %} <span class="flag" title="Out-of-policy actions blocked">⚠ {{ c.blocked }}</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty">No cases yet.</p>
+  {% endif %}
+</section>
+{% if cases or starting %}{{ lodge_section }}{% endif %}
+{% endblock %}

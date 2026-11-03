@@ -1,7 +1,7 @@
 # Runtime autonomy policy (ADR-003, layer 4). This is governed data: every change, including a promotion,
 # demotion or suspension, is approved by a named governance role and recorded in the audit trail.
 # Modes: shadow | pre_approval | post_review | suspended. They apply to PROPOSE and ACT actions only.
-version: 2026.10.30-1
+version: 2026.11.02-1
 default_mode: pre_approval
 agents:
   filing_completeness:
@@ -11,3 +11,16 @@ agents:
       send_form_b_notice:
         # Rectifiable under Art. 9. X-codes are possible grounds for rejection and go to a judge.
         deficiency_codes: [D01, D02, D03, D04, D05, D06, D07]
+  allocation:
+    # Every allocation goes to the court president, who approves it or rejects it on a closed-list ground.
+    mode: pre_approval
+    approver_role: court_president
+  order_drafting:
+    # Every draft goes to the judge assigned to the case; drafting autonomy never goes above L2 (ADR-007).
+    mode: pre_approval
+    approver_role: judge
+  translation:
+    # Working copies have no external effect, so every mode but suspended allows them. Translations served on a
+    # party (tier 2) or relied on as evidence (tier 3) need a human translator first (ADR-006).
+    mode: pre_approval
+    approver_role: certified_translator

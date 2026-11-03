@@ -17,13 +17,16 @@ A small, labelled set of synthetic European Payment Order applications (Form A, 
 
 `labels.json` gives the expected status and codes for each filing. `rule_codes` are the codes the deterministic checklist must find. The remaining codes need a model's judgement.
 
+`rectifications.json` holds, for each deficient filing, the corrections a claimant could send back after Form B. The console uses them to pre-fill the claimant's reply in demonstrations. Each correction is written to clear the labelled deficiencies; EPO-2026-0005's new cause of action is meant to satisfy a model's judgement, not just a rule. EPO-2026-0004 has none, because its ground (X01) can't be rectified.
+
 ## Collection and labelling
 All filings were hand-authored for this accelerator. Every company, address and document reference is fictitious, and none relates to a real person or case. The author labelled each filing against the Article 7 requirements as set out in `rules/form-a-checklist.yaml`. Labels have not yet been reviewed by a legal expert [verify].
 
 ## Known limitations
 - Eight filings are enough for a walking skeleton, not for evaluation. The full DL-14 set targets about 200 filings in Lithuanian, Polish, German and English, with a second labeller.
-- Free text is in English with a `language` field recording the language of origin, because the Translation slice has not been built yet.
-- Form A is reduced to the fields the first slice checks.
+- EPO-2026-0001's free text is in Polish (changed on 2 Nov 2026, after the first live baselines), so the Translation agent has a real source to translate. The other filings' free text is in English, whatever their `language` field says; the Translation agent records the language it detects alongside the declared one.
+- `translations.json` holds Azure AI Translator output recorded for these texts and the corrections (`scripts/record_translations.py`). Offline runs and tests replay it instead of calling the service.
+- Form A is reduced to the fields the slices built so far check.
 
 ## Intended use
 Tests, demos and the evaluation harness of this repository. Not for training models.

@@ -8,7 +8,7 @@ An accelerator for **human-oversight-by-design agents** in EU high-risk public-s
 
 The first scenario pack implements the **European Payment Order** procedure (Regulation (EC) No 1896/2006) at a Lithuanian district court.
 
-> **Status: walking skeleton, v0.1.** One vertical slice runs end to end, offline, on the real Agent Framework runtime. Read [Known limitations](#known-limitations) before relying on anything here.
+> **Status: walking skeleton, v0.1.** Four of the scenario's five agents (filing completeness, translation, allocation and order drafting) run end to end on the real Agent Framework runtime, offline or with live Azure models, from the command line or in a local browser console. Scheduling and the opposition hearing are next. Read [Known limitations](#known-limitations) before relying on anything here.
 
 ## Purpose
 
@@ -20,50 +20,63 @@ Courts and other public bodies want agents to take routine procedural work off t
 Published guidance says *that* human oversight is required. This accelerator shows *how* to make it enforceable:
 
 1. **Autonomy levels as enforceable policy.** Each agent has a ceiling (L1 draft, L2 recommend, L3 act within rules). Each tool has an action class (READ to DECIDE). A runtime mode decides what happens to side effects: *shadow*, *pre-approval*, *post-review* or *suspended*. No agent can hold a DECIDE tool.
-2. **Earned autonomy.** Modes are governed data. An agent moves from shadow to pre-approval to post-review on measured evidence, and steps back when performance drifts. In v0.1, modes are set by policy. Automatic promotion from metrics is on the roadmap.
+2. **Earned autonomy.** Modes are governed data. An agent moves from shadow to pre-approval to post-review on measured evidence, and steps back when performance drifts. In v0.1, modes are set by policy. Promotion proposals from metrics, which take effect only with a governance approval, and automatic demotion on drift are on the roadmap.
 3. **Process as data.** The legal procedure is a versioned state graph. Transitions into decision states are human-only, and the runtime refuses to load a graph that breaks this rule.
 4. **Verifiable transparency.** Each case has a CloudEvents audit stream, hash-chained to detect tampering. It stores hashes, not contents. A party view is derived from it with internal security events removed.
 5. **Scenario packs.** The graph, manifests, policy, rules, templates and data are configuration. The core stays generic.
 
-## What the first slice does
+## What the slices do
+
+A European Payment Order application runs from lodging to an enforceable order, or to a rejection, with an agent preparing each step and a person deciding at each gate.
 
 ```mermaid
 flowchart LR
-  F[Form A filing] --> I[Intake]
-  I --> C[Filing Completeness<br/>agent node]
-  C -- complete --> K([Checked:<br/>awaiting allocation])
-  C -- possibly not cross-border --> J([Referred to a judge])
-  C -- deficient --> G{{Registrar gate<br/>human decision}}
-  G -- approve or amend --> S[Form B sent once] --> R([Awaiting rectification])
-  G -- reject --> N([Needs attention])
-  C -. anything unexpected .-> N
+  F[Form A filing] --> T[Translation agent<br/>Lithuanian working copy]
+  T --> C[Filing Completeness<br/>agent]
+  C -- deficient --> G{{Registrar gate}} --> W{{Wait for the claimant<br/>or the time limit}}
+  W -- corrected --> T
+  W -- time limit passed --> D[Form D from the record] --> JD{{Judge signs}} --> X([Rejected])
+  C -- possibly not cross-border --> A{{Judge: admissible?}}
+  A -- no --> D
+  A -- yes --> R
+  C -- complete --> R[Verifiable draw<br/>+ Allocation agent] --> P{{Court president}}
+  P -- reject on a listed ground --> R
+  P -- approve --> O[Order Drafting agent<br/>verifier + critic] --> JE{{Assigned judge<br/>confirms, edits, signs}}
+  JE --> S{{Service, then 30 days<br/>for an opposition}}
+  S -- opposition --> OP([Opposed])
+  S -- no opposition --> G2[Form G from the record] --> JG{{Judge signs}} --> E([Enforceable])
+  C -. anything unexpected .-> N([Needs attention:<br/>a registrar takes over])
 ```
 
-1. The **Filing Completeness agent** reads the application, runs the deterministic Article 7 checklist and judges the free text.
-2. It then tries to send the claimant a Form B request to complete or rectify the application. That is an **ACT**.
-3. In pre-approval mode, the **policy middleware** turns the call into a proposal. The tool never runs.
-4. The workflow raises a **registrar gate**, saves a checkpoint and stops. While it waits, it holds no compute.
-5. When the decision arrives, any process **resumes from the checkpoint**:
-   - approve or amend: the notice is sent exactly once (idempotency key);
-   - reject: the matter goes to a human.
+1. **Translation agent** (ADR-006). Free text in another language gets a Lithuanian working copy from Azure AI Translator, with the court glossary enforced. Every number, reference and name must survive, or the copy is withheld. The original stays authoritative, and the evidence gets a certified translator's review.
+2. **Filing Completeness agent** (ADR-003). It runs the deterministic Article 7 checklist, judges the free text, and proposes a Form B request, which the policy middleware holds for a registrar. After Form B the matter waits for the claimant's corrections or for the time limit on the court clock; a missed time limit leads to a Form D drafted by code, which only a judge can sign. A possible ground for rejection goes to a judge, who decides on admissibility.
+3. **Allocation** (ADR-004). Eligibility and weights are rules in code over a roster snapshot. The draw service commits the pool to a ledger before the randomness exists, takes the next round of the public drand beacon, selects deterministically and records the outcome. The **Allocation agent** only explains the result and proposes it; if it names any other judge, the matter goes to an official. The court president approves, or rejects on a closed-list ground, which starts a new draw without that judge. Anyone can verify the draw.
+4. **Order Drafting agent** (ADR-007). Code fills the parties, the amounts and the interest (calculated by code). The agent writes only the description of the claim, naming its Form A sources and citing provisions from a fixed catalogue. A deterministic verifier and a **critic from another model family** check the draft, with at most two revisions. Only the judge assigned to the case can sign, after confirming each critical field; an edit is kept as a difference from the agent's draft.
+5. **Service and opposition.** After service (simulated), the defendant has 30 days to oppose (Form F). If no opposition arrives, the court system drafts the declaration of enforceability (Form G) and a judge signs it.
 
-Two safety nets apply throughout:
-- **Deterministic floor.** The workflow node checks the agent's answer against the checklist. A model cannot drop a rule finding, wave a deficient filing through, or answer about another case. Any of those sends the matter to *needs attention*.
-- **Injection containment.** A filing whose text tells the agent to read another case gets the read **denied**. The attempt is logged as a security event and flagged to the registrar at the gate. It never appears in the party view.
+Every wait, at a gate or for a party, stops the workflow at a checkpoint and holds no compute; any process resumes it when the decision or event arrives, and side effects are sent exactly once. Anything the graph does not expect goes to *needs attention*, where a registrar takes over and records the outcome of their own check. Two safety nets apply throughout:
+- **Deterministic floor.** Each agent node checks the agent's answer against code: the checklist, the draw's outcome, the draft verifier. A model cannot drop a rule finding, change who was drawn or invent a citation.
+- **Injection containment.** A filing whose text tells an agent to read another case gets the read **denied**. The attempt is logged as a security event and flagged at the gate. It never appears in the party view.
+
+The court clock (`core/clock.py`) is real time plus an offset stored with the case records. Demonstrations and tests move it forward to let a 30-day time limit pass in seconds.
 
 ## Architecture
 
 | Component | Where | Decision |
 |---|---|---|
-| Supervisor workflow: intake, agent node, human gate, checkpoints | `scenarios/eu_payment_order/workflow.py` | [ADR-001](docs/adr/README.md) |
+| Supervisor workflow: intake, translation, agent nodes, gates, waits, checkpoints | `scenarios/eu_payment_order/workflow.py` | [ADR-001](docs/adr/README.md) |
 | Legal state graph (data) and transition checks | `core/graph.py`, `scenarios/eu-payment-order/graph.yaml` | ADR-001 |
+| Court clock for statutory time limits | `core/clock.py` | ADR-001 |
 | Policy engine: action classes, ceilings, modes, rule bounds | `core/policy.py`, `agents.yaml`, `policy.yaml` | ADR-003 |
 | Policy enforcement middleware on every tool call | `core/middleware.py` | ADR-003 |
 | Hash-chained audit trail and party view | `core/audit.py` | ADR-010 |
-| Versioned rule pack, checklist and Form B template | `scenarios/eu_payment_order/rules.py`, `rules/`, `templates/` | ADR-012 |
-| Filing Completeness agent | `scenarios/eu_payment_order/agent.py` | ADR-003, ADR-008 |
+| Verifiable draw, ledger stand-in, drand beacon and offline witness | `core/draw.py`, `core/ledger.py`, `core/entropy.py` | ADR-004, ADR-010 |
+| Machine translation with glossary and preservation checks | `core/translation.py`, `scenarios/eu_payment_order/translation.py` | ADR-006 |
+| Versioned rule packs: checklist, allocation rules, order rules, glossary; Forms B, D, E and G templates | `rules.py`, `rules/`, `templates/` | ADR-012, ADR-007 |
+| Agents: Filing Completeness, Allocation, Order Drafting (with its critic) | `agent.py`, `allocation.py`, `drafting.py` in `scenarios/eu_payment_order/` | ADR-003, ADR-004, ADR-007, ADR-008 |
 | Local case store and outbox (mock system of record) | `core/store.py` | ADR-002 (stand-in) |
-| Model clients: scripted, Foundry, Azure OpenAI | `llm/` | ADR-008 |
+| Model clients: scripted, Foundry, Azure OpenAI, and a critic on another family | `llm/` | ADR-008 |
+| Oversight console: queues by role, case view, every gate, the parties' portal, the draw's verifier, the court clock, audit trail, model use | `ui/` | ADR-011 (stand-in for the case-management UI) |
 
 How the seven enforcement layers of ADR-003 appear in v0.1:
 
@@ -111,6 +124,28 @@ gca run scenarios/eu-payment-order/data/filings/EPO-2026-0002.json
 # Decide as a registrar. This resumes from the checkpoint, so you can run it from a new shell.
 gca decide EPO-2026-0002 --approve --by registrar-7       # or --reject, or --amend D01
 
+# The claimant replies with corrections (the scenario pack's demonstration data), and the agent checks again.
+gca rectify EPO-2026-0002 --demo                           # or: gca rectify EPO-2026-0002 corrected.json
+
+# Another matter where the claimant never replies: move the court clock past the time limit, then sign as a judge.
+gca run scenarios/eu-payment-order/data/filings/EPO-2026-0006.json
+gca decide EPO-2026-0006 --approve --by registrar-7
+gca clock --advance 31                                     # the time limit passes; Form D is drafted
+gca sign EPO-2026-0006 --by judge-3                        # or --decline; a non-judge role is refused
+
+# The happy path: translation, the check, a verifiable draw for the court president, the drafted order, service.
+gca run scenarios/eu-payment-order/data/filings/EPO-2026-0001.json --entropy drand   # or the offline witness
+gca verify-draw EPO-2026-0001 --auditor                    # every check, from the proof and the ledger
+gca allocate EPO-2026-0001 --approve --by president-1      # or --reject conflict_of_interest: a new draw
+gca sign-order EPO-2026-0001 --by <assigned judge> --confirm claimant,defendant,principal,interest,opposition
+gca service EPO-2026-0001                                  # simulated service; the 30-day opposition period starts
+gca clock --advance 31                                     # no opposition: Form G is drafted
+gca sign EPO-2026-0001 --by <assigned judge>               # Enforceable. Or, before that: gca oppose EPO-2026-0001
+
+# A referred application (both parties in Lithuania): a judge decides on admissibility.
+gca run scenarios/eu-payment-order/data/filings/EPO-2026-0004.json
+gca admissibility EPO-2026-0004 --inadmissible --by judge-3   # Form D follows; or --admissible: allocation
+
 # Verify the hash chain, and read the full trail or the party view.
 gca audit EPO-2026-0002
 gca audit EPO-2026-0002 --party-view
@@ -125,7 +160,44 @@ gca --state .gca/post-review run scenarios/eu-payment-order/data/filings/EPO-202
 gca eval
 ```
 
-Local state (case records, outbox, audit trails, checkpoints) lives in `.gca/` unless you pass `--state`.
+Local state (case records, outbox, audit trails, checkpoints, the court clock, the ledger and the witness) lives in `.gca/` unless you pass `--state`. A matter passed to an official can be taken over with `gca take-over`.
+
+## Run the console in a browser
+
+The oversight console shows the procedure as officials and parties would see it, at `http://127.0.0.1:8000/` on your own machine:
+- **Queues by role.** Form B decisions and post-review tasks for a registrar, allocations for the court president, signatures and admissibility for a judge, matters waiting for a party or for service, and matters passed to an official. Seed filings can be lodged with one click, or edited first, for example to remove the evidence or add text aimed at the AI.
+- **Case view.** The application with flagged fields and, for another language, the Lithuanian working copy beside the original. The agents' findings, each marked as found by a rule or by a model, and their steps as they work, read from the audit trail.
+- **Registrar gate.** The proposed Form B with a preview. You can untick items, approve or reject. Blocked actions are flagged.
+- **The claimant's reply and the court clock.** The claimant sends corrections from the parties' portal, or one button lets the time limit pass and a judge signs the rejection (Form D).
+- **The court president's gate and the draw's verifier.** Every judge with their weight and chance, or the reason they were not eligible; the commitment, the beacon round and the outcome; approve, or reject on a listed ground. A page verifies the draw as a party and as an auditor.
+- **The judge's order.** The drafted Form E with each field's source, the AI-written text highlighted and editable, the verifier's and critic's reports, and a confirmation for each critical field. Then service, the defendant's opposition from the portal, or Form G.
+- **Taking over.** A matter passed to an official offers the registrar the outcomes of their own check: Form B, complete, refer to a judge, or a new draft.
+- **Acting as.** A switch at the top stands in for sign-in: registrar, court president, judge or clerk. The judge acts as the judge assigned to the case. Acting under the wrong role shows the role checks refusing.
+- **Audit trail, party view and model use.** The verified hash chain, the plain-language view the parties see, a demonstration of what tampering does to the chain, and the tokens and estimated cost of every agent run.
+
+[docs/demo-walkthrough.md](docs/demo-walkthrough.md) is the script to follow: the storyboard's core from lodging to an enforceable order, more paths for questions, and what to do if something goes wrong.
+
+On Windows, one script starts it with the live model from `live.local.ps1` (see [Use a live model](#use-a-live-model)):
+
+```powershell
+.\scripts\demo.ps1                          # live model, browser opens; Ctrl+C stops it
+.\scripts\demo.ps1 -Deployment gpt-6.1-sol  # another deployment
+.\scripts\demo.ps1 -Reset                   # empty queue; the previous session folder is renamed, not deleted
+.\scripts\demo.ps1 -Offline                 # scripted model, no Azure: the fallback
+```
+
+The script installs the `ui`, `openai` and `foundry` extras if they are missing. It then checks that the Azure CLI can get a token for the model, and picks a free port. Sessions persist in `.gca/console`, so a restart carries on where you left off. Runs started from the CLI with `--state .gca/console` appear in the console too.
+
+On any platform, run the console directly:
+
+```bash
+pip install -e ".[ui,openai,foundry]"
+gca --state .gca/console serve --model azure_openai --open   # or --model scripted
+```
+
+Nothing is deployed to Azure: the console runs locally and only the model calls go to Azure. It binds to `127.0.0.1` and has no sign-in; the *Acting as* switch stands in for it. The estimated cost uses an assumed price of €3 per million tokens; set `GCA_PRICE_EUR_PER_MILLION_TOKENS` to change it.
+
+With a live model, each run can still use the scripted model instead, from the *Model for the run* list. gpt-6-astra ignores the instruction injected into EPO-2026-0007, so the middleware has nothing to block. The scripted model follows it, which shows the block.
 
 ## Use a live model
 
@@ -139,6 +211,9 @@ The agent, tools, middleware and workflow are identical with a live model. Only 
 | `GCA_AZURE_TENANT_ID` | Optional alternative: a token for this tenant from the CLI's *current* account |
 | `GCA_AZURE_OPENAI_ENDPOINT`, `GCA_AZURE_OPENAI_API_VERSION` | A classic resource endpoint instead of the v1 base URL |
 | `GCA_FOUNDRY_PROJECT_ENDPOINT`, `GCA_FOUNDRY_MODEL` | The Foundry project client (`--model foundry`) |
+| `GCA_CRITIC_MODEL` | Optional. A deployment from another model family on the same resource, such as `grok-4.7`, for the critic that reviews drafted orders (ADR-007). It is called through chat completions. Without it, the critic uses the main model |
+| `GCA_ENTROPY_SOURCE` | `drand` for the public beacon (the console's default with a live model), or `witness` for the offline witness |
+| `GCA_TRANSLATOR_URL` | Optional. Azure AI Translator's endpoint. By default it is derived from the model's resource: `https://<resource>/translator/text/v3.0/translate`. Offline runs replay recorded translations |
 
 ```powershell
 pip install -e ".[openai,foundry]"
@@ -150,10 +225,10 @@ gca run scenarios/eu-payment-order/data/filings/EPO-2026-0005.json --model azure
 gca eval --model azure_openai --json eval-live.json
 ```
 
-Settings like these can live in a git-ignored `*.local.ps1` file that you dot-source.
+Settings like these can live in a git-ignored `*.local.ps1` file that you dot-source. `scripts/demo.ps1` loads `live.local.ps1` from the repository root.
 
 Before the first call:
-- **Grant a data-plane role.** Give the caller a role such as *Cognitive Services OpenAI User* on the resource. *Owner* and *Contributor* do not include the data actions needed to call a model. On the first deployment, a new assignment took about 30 minutes to work reliably on every endpoint host. Until then, calls failed intermittently with 401.
+- **Grant a data-plane role.** Give the caller a role such as *Cognitive Services OpenAI User* on the resource, or *Cognitive Services User*, which also covers Azure AI Translator. *Owner* and *Contributor* do not include the data actions needed to call a model. On the first deployment, a new assignment took about 30 minutes to work reliably on every endpoint host. Until then, calls failed intermittently with 401.
 - **Keep data in the EU.** Use an EU Data Zone or regional deployment for anything beyond synthetic data (ADR-009). A *Global Standard* deployment may process prompts in any region.
 
 The first live results are in [evals/README.md](evals/README.md).
@@ -162,44 +237,53 @@ The first live results are in [evals/README.md](evals/README.md).
 
 ```text
 src/governed_case_agents/
-  core/          policy engine, middleware, state graph, audit trail, case store  (scenario-independent)
-  llm/           scripted model client and live client factory
+  core/          policy, middleware, state graph, audit trail, case store, court clock, ledger, draw and randomness,
+                 machine translation  (scenario-independent)
+  llm/           scripted model client and live client factory, including the critic and the translator
   scenarios/eu_payment_order/
-                 models, rules and checklist, agent, scripted model behaviour, runtime, workflow, evaluation
+                 models, rules, the agents (completeness, translation, allocation, drafting), scripted model
+                 behaviour, runtime, workflow, evaluation
+  ui/            oversight console: web app, matter worker, templates, static assets (no third-party front-end code)
   cli.py         the `gca` command
 scenarios/eu-payment-order/
   graph.yaml     legal state graph       agents.yaml   tool manifests      policy.yaml   autonomy policy
-  rules/         Form A rule pack        templates/    Form B notice       data/         seed filings, labels, datasheet
-tests/           ADR confirmation tests, end-to-end workflow tests, evaluation and CLI tests
-docs/            architecture, ADR index, adapting to your domain
+  rules/         Form A rules, allocation rules, order rules, glossary
+  templates/     Forms B, D, E and G
+  data/          seed filings, labels, corrections, roster, recorded translations, datasheet
+scripts/         demo.ps1 starts the console with the live models; record_translations.py refreshes the recordings
+tests/           ADR confirmation tests, end-to-end workflow tests, evaluation, CLI and console tests
+docs/            architecture, ADR index, adapting to your domain, demo walkthrough
 evals/           how evaluation works and how to run it against a live model
 infra/           deployment (planned)
 ```
 
 ## Known limitations
 
-- **One slice.** Filing completeness and the registrar gate only. Translation, allocation with a verifiable draw, scheduling and order drafting are designed (ADRs) but not built.
-- **Offline by default.** The scripted model is deterministic, and deliberately follows injected instructions so the tests can show the controls hold. Its evaluation scores prove the harness, not a model.
-- **One live model so far.** The slice is verified end to end with `gpt-6-astra` through the Azure OpenAI v1 endpoint, using Microsoft Entra ID, on 8 labelled filings. The Foundry project client is verified only to construct.
-- **Local stand-ins.** Files stand in for Cosmos DB, immutable Blob Storage and Azure Confidential Ledger. There is no ledger anchoring yet (ADR-010, tier 3), and no per-agent identities or capability tokens (ADR-003, layer 5).
+- **Four agents of five.** Filing completeness, translation, allocation and order drafting run end to end, with every gate: registrar, court president, judge (admissibility, Forms D, E and G) and the parties' replies. Scheduling a hearing after an opposition is designed (ADR-005) but not built: an opposed matter stops at *Opposed*.
+- **Offline by default.** The scripted model is deterministic, and deliberately follows injected instructions so the tests can show the controls hold. Its evaluation scores prove the harness, not a model. Offline, recorded Azure AI Translator output and a local witness stand in for the translator and the drand beacon.
+- **Live models.** The completeness check is evaluated on `gpt-6-astra` and `gpt-6.1-sol` through the Azure OpenAI v1 endpoint, using Microsoft Entra ID, on 8 labelled filings ([results](evals/README.md#results)). The whole happy path has run live with `gpt-6-astra`, `grok-4.7` as the critic, Azure AI Translator and the drand beacon, but the allocation and drafting agents have no evaluation set yet. The Foundry project client is verified only to construct.
+- **Files, not Azure storage.** Local files stand in for Cosmos DB, immutable Blob Storage and Azure Confidential Ledger, which are on the backlog. The ledger of draws is a local hash chain with the same interface; audit heads are not anchored in it yet (ADR-010, tier 3). There are no per-agent identities or capability tokens (ADR-003, layer 5).
+- **Randomness.** The drand value is checked as the hash of the beacon's signature; the BLS signature itself is not verified yet. The offline witness runs in the same process, so it shows the protocol, not independence.
 - **No deployment.** `azd up` and the infrastructure are not in v0.1.
+- **A local console only.** The console stands in for the case-management UI. *Acting as* stands in for sign-in, and the UI is in English. A run stopped while an agent is working stays where it stopped; resuming in the middle of a node is still untested (ADR-001).
+- **Simulated time, service and signature.** The court clock is an offset that only moves forward; `-Reset` starts a new session. Service on the defendant is a button. The judge's signature is a receipt binding the text, the judge and the time, not a qualified electronic signature.
+- **Orders in English.** Forms B, D, E and G are rendered in English from templates, with the Article wording marked `[verify]`; the court's Lithuanian templates come later. The Order Drafting agent writes only the description of the claim, in English. Forms D and G are filled by code.
 - **Checkpoint format.** Agent Framework's `FileCheckpointStorage` pickles state behind an allowlist of registered types. Production storage follows ADR-001.
 - **Graph compilation.** The state graph is data, and every transition is checked against it. The workflow is still assembled in code rather than compiled from the graph.
-- **Seed data only.** Eight hand-authored filings. Labels are not yet reviewed by a legal expert, free text is in English, and Form A is reduced to the fields this slice checks. Form B is rendered in English.
-- **Lithuanian procedure.** Points such as the rectification time limit are marked `[verify]` and need review by a legal expert.
+- **Seed data only.** Eight hand-authored filings and demonstration corrections for six of them, and a synthetic roster of eight judges. Labels are not yet reviewed by a legal expert. EPO-2026-0001 is in Polish; the other filings' free text is in English, and Form A is reduced to the fields the slices check.
+- **Lithuanian procedure.** Points such as the time limits, the statutory interest rate, the glossary, the allocation rules and the wording of the orders are marked `[verify]` and need review by a legal expert.
 - **No licence yet.** A licence will be added through Microsoft's open-source release process. Until then, treat the code as internal.
 
 ## Roadmap
 
-1. Telemetry: OpenTelemetry traces per case, with token cost per case and gate wait times.
-2. A first Azure deployment with `azd up`: one Container App with a managed identity, an EU Data Zone model and Application Insights.
-3. Allocation with a commit–reveal verifiable draw and ledger anchoring (ADR-004, ADR-010).
-4. Order drafting with a verifier and judge-only signing (ADR-007), then translation (ADR-006).
-5. An oversight console for registrars, court presidents and judges, with a web party view (ADR-011).
-6. Earned autonomy driven by metrics (promotion proposals with evidence, automatic demotion on drift), and an AI Act evidence pack generated from runtime data.
-7. Scheduling with a constraint solver and A2A negotiation, covering the opposition branch (ADR-005).
-8. The full Azure topology: one Container App and managed identity per agent with capability tokens, Service Bus, Cosmos DB checkpoints and Confidential Ledger (ADR-002, ADR-003, ADR-009).
-9. Throughout: a synthetic dataset of about 200 multilingual filings, a model bake-off per task and a red-team suite (ADR-008).
+1. Telemetry: OpenTelemetry traces per case. Tokens and time per agent run are already recorded and shown in the console.
+2. The injection gate on every filing before an agent reads it, and the calibrated D04 check (ADR-013, WP-23).
+3. Scheduling with a constraint solver and A2A negotiation, covering the opposition branch and adjournments (ADR-005).
+4. A first Azure deployment with `azd up`: one Container App with a managed identity, an EU Data Zone model and Application Insights.
+5. Earned autonomy driven by metrics (promotion proposals with evidence, automatic demotion on drift), and an AI Act evidence pack generated from runtime data.
+6. Lithuanian order templates, translation of documents served abroad (ADR-006, tier 2), and evaluation sets for allocation explanations and drafted orders.
+7. The full Azure topology: one Container App and managed identity per agent with capability tokens, Service Bus, and Azure storage in place of local files: Cosmos DB for case records and checkpoints, immutable Blob Storage for the audit trail, and Confidential Ledger for draws and audit heads (ADR-002, ADR-003, ADR-009, ADR-010).
+8. Throughout: a synthetic dataset of about 200 multilingual filings, a model bake-off per task and a red-team suite (ADR-008).
 
 ## References
 

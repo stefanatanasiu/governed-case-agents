@@ -142,7 +142,8 @@ def party_view(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if not data.get("party_visible") or event.get("type", "").startswith(INTERNAL_TYPE_PREFIXES):
             continue
         actor = data.get("actor", {})
-        who = {"agent": f"AI agent ({actor.get('id')})", "human": (actor.get("role") or "court official").title(),
+        who = {"agent": f"AI agent ({actor.get('id')})",
+               "human": (actor.get("role") or "court official").replace("_", " ").capitalize(),
                "system": "Court system"}.get(actor.get("kind"), "Court system")
         view.append({
             "time": event.get("time"),

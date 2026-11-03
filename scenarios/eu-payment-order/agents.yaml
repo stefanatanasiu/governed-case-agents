@@ -2,10 +2,23 @@
 # Ceilings are constants in scenario code (layer 2). Loading fails if a tool exceeds its agent's ceiling or
 # declares DECIDE, so CI catches an over-privileged manifest before it ships.
 # Agents join this file as their slice is built.
-version: 0.1.0
+version: 0.2.0
 agents:
   filing_completeness:
     tools:
       get_filing: {class: READ}
       run_checklist: {class: READ}
       send_form_b_notice: {class: ACT}
+  allocation:
+    # Ceiling L2: it may propose, never act. It reads the draw's result; it has no tool that reaches the pool.
+    tools:
+      get_allocation_result: {class: READ}
+      propose_allocation: {class: PROPOSE}
+  order_drafting:
+    # Ceiling L2. It reads the case record and answers with a draft; it has no tool to send or sign anything.
+    tools:
+      get_case_record: {class: READ}
+  translation:
+    # Ceiling L3, but its one tool transforms text into a working copy: no external effect, and nothing is sent.
+    tools:
+      translate_text: {class: TRANSFORM}

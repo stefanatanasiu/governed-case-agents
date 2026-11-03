@@ -1,0 +1,1200 @@
+"""The oversight console for the first slice. It stands in for the court's case-management UI (ADR-011).
+
+Pages: the queue, a case with the agent's findings and its steps as they happen, the registrar gate, the claimant's
+reply and the court clock, the judge's signature, the audit trail, the parties' view, and a demonstration of tamper
+detection on an in-memory copy. Officials act only through the gates the workflow exposes, so the console adds no
+power the CLI lacks. Pages are rendered on the server and use plain forms. One small script, served by this app,
+polls while an agent works. There is no third-party front-end code, so a strict Content Security Policy applies.
+
+Demonstration identities stand in for sign-in: the person using the console picks who they act as.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import logging
+import os
+import re
+import threading
+import time
+from collections.abc import Callable
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+from typing import Annotated, Any, TypeVar
+from urllib.parse import urlsplit
+
+import yaml
+from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from pydantic import ValidationError
+
+from .. import __version__
+from ..core.audit import INTERNAL_TYPE_PREFIXES, party_view, sha256_of, verify_chain
+from ..core.clock import CourtClock
+from ..core.draw import audit_draws, verify
+from ..core.policy import Mode
+from ..scenarios.eu_payment_order.agent import AGENT_ID
+from ..scenarios.eu_payment_order.allocation import judge_label
+from ..scenarios.eu_payment_order.models import (
+    AdmissibilityDecision,
+    AllocationDecision,
+    Filing,
+    GateDecision,
+    OrderDecision,
+    SignatureDecision,
+    Takeover,
+    apply_corrections,
+)
+from ..scenarios.eu_payment_order.rules import render_form_b, run_checklist
+from ..scenarios.eu_payment_order.runtime import Runtime
+from ..scenarios.eu_payment_order.workflow import (
+    ADMISSIBILITY,
+    ALLOCATION_GATE,
+    FORM_B_GATE,
+    FORM_D_GATE,
+    FORM_E_GATE,
+    FORM_G_GATE,
+    OPPOSITION,
+    RECTIFICATION,
+    SERVICE,
+    decide,
+    decide_admissibility,
+    decide_allocation,
+    due_time_limits,
+    expire_time_limit,
+    lodge_opposition,
+    record_review,
+    record_service,
+    rectify,
+    sign,
+    sign_order,
+    start_matter,
+    take_over,
+)
+from .worker import Job, MatterWorker
+
+log = logging.getLogger(__name__)
+T = TypeVar("T")
+
+HERE = Path(__file__).parent
+CASE_ID = re.compile(r"[A-Z0-9][A-Z0-9-]{2,39}")
+DECISION_TIMEOUT_SECONDS = 60
+PERSONA_COOKIE = "gca_persona"
+# Demonstration identities, in place of sign-in. The clerk shows that only the approver role is accepted.
+PERSONAS = {
+    "registrar": {"id": "registrar-7", "role": "registrar", "label": "Registrar"},
+    "president": {"id": "president-1", "role": "court_president", "label": "Court president"},
+    "judge": {"id": "judge-3", "role": "judge", "label": "Judge"},
+    "clerk": {"id": "clerk-2", "role": "clerk", "label": "Clerk"},
+}
+
+SECURITY_HEADERS = {
+    "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
+                               "form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "same-origin",
+    "Cache-Control": "no-store",
+}
+MESSAGES = {
+    "decided": ("ok", "Decision recorded. The matter resumed from its checkpoint."),
+    "signed": ("ok", "Decision recorded. The matter resumed from its checkpoint."),
+    "reviewed": ("ok", "Review recorded. It counts as evidence for the agent's autonomy level."),
+    "replied": ("ok", "The claimant's reply was received. The agent is checking the application again."),
+    "clock": ("ok", "The court clock moved forward. Time limits that passed have taken effect."),
+    "busy": ("warn", "This case is already being processed. Wait for it to finish."),
+    "not-waiting": ("warn", "This case is no longer waiting for that."),
+    "choose": ("warn", "Tick at least one item to send, or reject the proposal."),
+    "wrong-role": ("warn", "Only a registrar can close a post-review task. Switch to the registrar."),
+    "ground": ("warn", "A rejection needs a ground from the list. Without one, the allocation stands."),
+    "allocated": ("ok", "Decision recorded. The matter resumed from its checkpoint, and the agents are working on "
+                        "the next step."),
+    "unconfirmed": ("warn", "Confirm every critical field before signing, or decline to sign."),
+    "served": ("ok", "Service recorded. The defendant's time limit for an opposition is running."),
+    "opposed": ("ok", "The statement of opposition was lodged."),
+    "taken-over": ("ok", "Recorded. The matter goes on from the outcome of your check."),
+    "registrar-only": ("warn", "Only a registrar can take over a matter. Switch to the registrar at the top."),
+    "failed": ("alert", "The operation failed. The error is shown below."),
+    "lodged-all": ("ok", "The seed filings were lodged. The agent checks two at a time."),
+}
+MODE_TEXT = {
+    Mode.SHADOW: "Shadow: the agent proposes, nothing is sent",
+    Mode.PRE_APPROVAL: "Pre-approval: a registrar approves before anything is sent",
+    Mode.POST_REVIEW: "Post-review: the agent sends, a registrar reviews afterwards",
+    Mode.SUSPENDED: "Suspended: the agent is not used",
+}
+STATES = {
+    "Received": ("Received", "muted"),
+    "Translated": ("Translated", "info"),
+    "Checked": ("Complete", "ok"),
+    "Deficient": ("Deficient", "warn"),
+    "AwaitingRectification": ("Awaiting rectification", "info"),
+    "ReferredToJudge": ("Referred to a judge", "judge"),
+    "RejectionDrafted": ("Rejection drafted", "judge"),
+    "Rejected": ("Rejected", "final"),
+    "AllocationProposed": ("Allocation proposed", "gate"),
+    "Allocated": ("Allocated to a judge", "ok"),
+    "OrderDrafted": ("Order drafted", "judge"),
+    "Issued": ("Order issued", "info"),
+    "Served": ("Served: opposition period", "info"),
+    "Opposed": ("Opposed", "warn"),
+    "Enforceable": ("Enforceable", "final"),
+    "NeedsAttention": ("Needs attention", "alert"),
+}
+WAITING = {
+    FORM_B_GATE: ("Waiting for a registrar", "gate"),
+    RECTIFICATION: ("Waiting for the claimant", "info"),
+    FORM_D_GATE: ("Waiting for a judge", "judge"),
+    ALLOCATION_GATE: ("Waiting for the court president", "gate"),
+    FORM_E_GATE: ("Waiting for the judge", "judge"),
+    SERVICE: ("Waiting for service", "info"),
+    OPPOSITION: ("Opposition period", "info"),
+    FORM_G_GATE: ("Waiting for a judge", "judge"),
+    ADMISSIBILITY: ("Waiting for a judge", "judge"),
+}
+WORKING = {"run": "Agent working", "decision": "Applying the decision", "timer": "Applying the time limit",
+           "review": "Recording the review", "drafting": "Agent drafting"}
+PROGRESS = {
+    "run": ("The agents are working",
+            "The Filing Completeness agent reads the application, runs the Article 7 checklist and proposes what to "
+            "send. A complete application goes on to the allocation draw, which the Allocation agent explains. The "
+            "policy middleware checks every tool call first."),
+    "drafting": ("The Order Drafting agent is working",
+                 "It writes only the description of the claim; the court system fills every other field and "
+                 "calculates the interest. A deterministic verifier and a critic from another model family check the "
+                 "draft, with at most two revisions."),
+}
+JUDGE_TASKS = {
+    FORM_D_GATE: "A drafted rejection (Form D) waits for a judge's signature.",
+    FORM_E_GATE: "The order for payment (Form E) waits for review and signature by {judge}.",
+    FORM_G_GATE: "The declaration of enforceability (Form G) waits for a judge's signature.",
+    ADMISSIBILITY: "A referred application waits for a judge's decision on admissibility.",
+}
+NOTICE_TITLES = {"form_b_notice": "The request you received", "form_d_rejection": "The rejection you received",
+                 "form_e_order": "The order for payment", "form_g_enforceability": "The declaration of enforceability"}
+STATUS_TEXT = {
+    "complete": "Complete: every requirement checked is met.",
+    "deficient": "Deficient: the application needs completion or rectification.",
+    "refer_to_judge": "Possibly inadmissible: referred to a judge.",
+}
+TOOL_TEXT = {
+    "get_filing": "Read the application",
+    "run_checklist": "Ran the Article 7 checklist",
+    "send_form_b_notice": "Sent the Form B request to the claimant",
+    "get_allocation_result": "Read the result of the allocation draw",
+    "propose_allocation": "Proposed the drawn judge to the court president",
+    "get_case_record": "Read the case record for drafting",
+    "translate_text": "Translated the claimant's free text into Lithuanian: a machine translation, as a working copy",
+}
+LANGUAGES = {"de": "German", "en": "English", "lt": "Lithuanian", "lv": "Latvian", "pl": "Polish"}
+# The Form A fields a claimant can correct for each Form B item, with how the reply form asks for them.
+REPLY_FIELDS = {
+    "D01": [("claimant.name", "Claimant: name", "text"), ("claimant.address", "Claimant: address", "text"),
+            ("claimant.country", "Claimant: country code", "text"), ("defendant.name", "Defendant: name", "text"),
+            ("defendant.address", "Defendant: address", "text"),
+            ("defendant.country", "Defendant: country code", "text")],
+    "D02": [("principal_amount", "Principal amount", "text"), ("currency", "Currency", "text")],
+    "D03": [("interest.rate_percent", "Interest rate (%)", "text"), ("interest.basis", "Legal basis of the interest",
+                                                                      "text"),
+            ("interest.from_date", "Interest runs from", "date")],
+    "D04": [("claim_description", "Cause of action: the circumstances of the claim", "textarea")],
+    "D05": [("evidence_description", "Evidence supporting the claim", "textarea")],
+    "D06": [("jurisdiction_ground", "Ground of jurisdiction", "text")],
+    "D07": [("declaration_signed", "I declare that the information provided is true", "checkbox"),
+            ("signed_on", "Date of signature", "date")],
+}
+PRICE_PER_MILLION = float(os.environ.get("GCA_PRICE_EUR_PER_MILLION_TOKENS", "3"))
+
+
+def _read(read: Callable[[], T]) -> T:
+    """Read local state, retrying briefly while another thread rewrites a file. Files stand in for a database."""
+    for _ in range(10):
+        try:
+            return read()
+        except json.JSONDecodeError:
+            time.sleep(0.03)
+    return read()
+
+
+def _clock(value: str | datetime | None) -> str:
+    if not value:
+        return ""
+    moment = datetime.fromisoformat(value) if isinstance(value, str) else value
+    return moment.astimezone().strftime("%H:%M:%S")
+
+
+def _date(value: str | datetime | None) -> str:
+    """A court date, for deadlines and step times: 2 Dec 2026."""
+    if not value:
+        return ""
+    moment = (datetime.fromisoformat(value) if isinstance(value, str) else value).astimezone()
+    return f"{moment.day} {moment:%b %Y}"
+
+
+def _duration(value: timedelta | None) -> str:
+    if value is None:
+        return ""
+    seconds = value.total_seconds()
+    if seconds < 60:
+        return f"{seconds:.1f} s"
+    if seconds < 3600:
+        return f"{int(seconds // 60)} min {int(seconds % 60):02d} s"
+    if seconds < 86400:
+        return f"{int(seconds // 3600)} h {int(seconds % 3600 // 60):02d} min"
+    return f"{int(seconds // 86400)} days {int(seconds % 86400 // 3600)} h"
+
+
+def _party(document: dict[str, Any], role: str) -> str:
+    party = document.get(role) or {}
+    name = party.get("name") or f"{role.title()} name missing"
+    return f"{name} ({party['country']})" if party.get("country") else name
+
+
+def _amount(document: dict[str, Any]) -> str:
+    value, currency = document.get("principal_amount"), document.get("currency")
+    if value in (None, ""):
+        return "No amount"
+    try:
+        text = f"{Decimal(str(value)):,.2f}"
+    except InvalidOperation:
+        text = str(value)
+    return f"{currency} {text}" if currency else f"{text} (no currency)"
+
+
+def _codes(record: dict[str, Any], proposal_id: str | None) -> list[str]:
+    for proposal in record.get("proposals", []):
+        if proposal["proposal_id"] == proposal_id:
+            return sorted(proposal["arguments"].get("deficiency_codes") or [])
+    return []
+
+
+def _state_badge(record: dict[str, Any], job: Job | None) -> tuple[str, str]:
+    if job is not None and job.running:
+        return WORKING.get(job.kind, "Working"), "busy"
+    pending = record.get("pending_gate") or {}
+    if pending.get("gate") in WAITING:
+        return WAITING[pending["gate"]]
+    return STATES.get(record["state"], (record["state"], "muted"))
+
+
+def _attention_reason(events: list[dict[str, Any]]) -> str | None:
+    for event in reversed(events):
+        data = event["data"]
+        if event["type"] == "gca.transition" and data.get("to_state") == "NeedsAttention":
+            reason = data["summary"].removeprefix("Passed to a court official: ").rstrip(".")
+            return reason[:1].upper() + reason[1:]
+    return None
+
+
+def _steps(events: list[dict[str, Any]], record: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """The audit trail in plain language, without the policy decisions that precede each tool call."""
+    steps = []
+    for event in events:
+        kind, data = event["type"].removeprefix("gca."), event["data"]
+        details = data.get("details") or {}
+        tool = details.get("tool", "")
+        if kind == "tool.call":
+            text, tone = TOOL_TEXT.get(tool, f"Called {tool}"), "done"
+        elif kind == "proposal.recorded" and tool == "propose_allocation":
+            text, tone = "Proposed the drawn judge to the court president, with an explanation", "held"
+        elif kind == "proposal.recorded":
+            codes = ", ".join(_codes(record or {}, details.get("proposal_id")))
+            held = ("held for a registrar's approval" if data.get("decision") == "require_approval"
+                    else "recorded for comparison only, not sent")
+            text, tone = f"Proposed a Form B request ({codes}): {held}", "held"
+        elif kind == "security.denied":
+            text, tone = f"Blocked an out-of-policy call to {tool}: {details.get('reason')}", "blocked"
+        elif kind == "review.recorded":
+            text, tone = data["summary"], "human"
+        elif kind == "allocation.drawn":
+            text, tone = data["summary"], "sent"
+        elif kind == "draft.reviewed":
+            issues = details.get("issues") or []
+            text = data["summary"] + (f" {issues[0]}" if issues else "")
+            tone = "held" if issues else "done"
+        elif kind in ("draft.created", "draft.edited"):
+            text, tone = data["summary"], "human" if kind == "draft.edited" else "done"
+        elif kind in ("agent.unavailable", "translation.withheld"):
+            text, tone = data["summary"], "alert"
+        elif kind in ("transition", "gate.requested", "gate.decided", "notice.sent"):
+            text = data["summary"]
+            tone = {"gate.requested": "held", "gate.decided": "human", "notice.sent": "sent"}.get(kind, "done")
+            if data.get("to_state") == "NeedsAttention":
+                tone = "alert"
+            elif data.get("to_state") in ("Rejected", "Received") and data.get("from_state"):
+                tone = "human" if data["to_state"] == "Rejected" else "sent"
+        else:
+            continue
+        steps.append({"time": event["time"], "text": text, "tone": tone, "day": _date(event["time"])})
+    if len({step["day"] for step in steps}) > 1:
+        for index, step in enumerate(steps):
+            step["new_day"] = index == 0 or step["day"] != steps[index - 1]["day"]
+    return steps
+
+
+def _timings(events: list[dict[str, Any]], record: dict[str, Any]) -> dict[str, Any] | None:
+    """The agent's working time, how long each human gate waited, and court time since lodging."""
+    if not events:
+        return None
+    runs = record.get("model_runs", [])
+    waits, opened = [], {}
+    for event in events:
+        details = event["data"].get("details") or {}
+        if event["type"] == "gca.gate.requested":
+            opened[details.get("gate")] = datetime.fromisoformat(event["time"])
+        elif event["type"] == "gca.gate.decided" and details.get("gate") in opened:
+            started = opened.pop(details["gate"])
+            waits.append({"role": (event["data"]["actor"].get("role") or "official").replace("_", " "),
+                          "after": datetime.fromisoformat(event["time"]) - started})
+    return {"agent": timedelta(seconds=sum(run["seconds"] for run in runs)), "runs": len(runs), "waits": waits,
+            "elapsed": datetime.fromisoformat(events[-1]["time"]) - datetime.fromisoformat(events[0]["time"]),
+            "pending_since": next(iter(opened.values()), None)}
+
+
+def _usage(runs: list[dict[str, Any]]) -> dict[str, Any]:
+    """Tokens from live model runs, priced at an assumed rate. The scripted model uses none."""
+    measured = [run for run in runs if run.get("total_tokens") is not None]
+    tokens = sum(run["total_tokens"] for run in measured)
+    return {"runs": len(runs), "measured": len(measured), "tokens": tokens,
+            "input": sum(run.get("input_tokens") or 0 for run in measured),
+            "output": sum(run.get("output_tokens") or 0 for run in measured),
+            "seconds": sum(run["seconds"] for run in runs),
+            "cost": tokens / 1_000_000 * PRICE_PER_MILLION, "price": PRICE_PER_MILLION}
+
+
+def _audit_rows(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    rows = []
+    for number, event in enumerate(events, start=1):
+        data, kind = event["data"], event["type"]
+        actor = data["actor"]
+        who = f"{actor['kind']}: {actor['id']}" + (f" ({actor['role']})" if actor["kind"] == "human" else "")
+        internal = kind.startswith(INTERNAL_TYPE_PREFIXES)
+        rows.append({
+            "n": number, "time": event["time"], "type": kind.removeprefix("gca."), "actor": who,
+            "cls": data.get("action_class") or "", "decision": data.get("decision") or "", "summary": data["summary"],
+            "visible": bool(data.get("party_visible")) and not internal,
+            "tone": "security" if kind.startswith("gca.security.") else "internal" if internal else "",
+        })
+    return rows
+
+
+def _form_rows(document: dict[str, Any], findings: list[dict[str, Any]],
+               translation: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    flagged = {part.strip() for finding in findings for part in str(finding.get("field") or "").split(",")}
+    interest = document.get("interest") or {}
+    if interest.get("demanded"):
+        parts = [f"{interest['rate_percent']} %" if interest.get("rate_percent") else None, interest.get("basis"),
+                 f"from {interest['from_date']}" if interest.get("from_date") else None]
+        interest_text = ", ".join(p for p in parts if p) or "Claimed, with no rate, basis or start date"
+    else:
+        interest_text = "Not claimed"
+    if not document.get("declaration_signed"):
+        declaration = "Not signed"
+    else:
+        declaration = f"Signed on {document['signed_on']}" if document.get("signed_on") else "Signed, not dated"
+    amount = None if document.get("principal_amount") in (None, "") else _amount(document)
+    language = document.get("language") or ""
+    rows: list[tuple[set[str], str, Any, bool]] = [
+        (set(), "Court", document.get("court"), False),
+        (set(), "Language of the application", f"{LANGUAGES.get(language, language)} ({language})", False),
+    ]
+    for role in ("claimant", "defendant"):
+        party = document.get(role) or {}
+        rows += [({f"{role}.name"}, f"{role.title()}: name", party.get("name"), False),
+                 ({f"{role}.address"}, f"{role.title()}: address", party.get("address"), False),
+                 ({f"{role}.country"}, f"{role.title()}: country", party.get("country"), False)]
+    rows += [
+        ({"jurisdiction_ground"}, "Ground of jurisdiction", document.get("jurisdiction_ground"), False),
+        ({"principal_amount", "currency"}, "Principal amount", amount, False),
+        ({"interest"}, "Interest", interest_text, False),
+        ({"claim_description"}, "Cause of action, as written by the claimant", document.get("claim_description"),
+         True),
+        ({"evidence_description"}, "Evidence, as written by the claimant", document.get("evidence_description"),
+         True),
+        ({"declaration"}, "Declaration", declaration, False),
+    ]
+
+    def is_flagged(keys: set[str]) -> bool:
+        return any(key == field or key.startswith(f"{field}.") for key in keys for field in flagged if field)
+
+    copies = (translation or {}).get("fields", {})
+    return [{"label": label, "value": value, "party": party, "flagged": is_flagged(keys),
+             "working_copy": copies.get(next(iter(keys), "")) if party else None}
+            for keys, label, value, party in rows]
+
+
+def _job_view(job: Job | None) -> dict[str, Any] | None:
+    if job is None:
+        return None
+    return {"kind": job.kind, "running": job.running, "error": job.error, "started_ms": int(job.started * 1000),
+            "elapsed": int((job.finished or time.time()) - job.started)}
+
+
+def _same_origin(request: Request) -> bool:
+    """Refuse form posts from other sites. Requests without Origin or Referer come from local tools, not pages."""
+    source = request.headers.get("origin") or request.headers.get("referer")
+    if not source:
+        return True
+    return urlsplit(source).netloc == request.headers.get("host")
+
+
+def _parse_mode(value: str) -> str | None:
+    if not value:
+        return None
+    try:
+        return Mode(value).value
+    except ValueError as exc:
+        raise HTTPException(400, "Unknown autonomy mode") from exc
+
+
+def _parse_model(value: str) -> bool:
+    """True when the run should use the scripted stand-in rather than the console's model."""
+    if value not in ("", "scripted"):
+        raise HTTPException(400, "Unknown model choice")
+    return value == "scripted"
+
+
+def _agent_model(events: list[dict[str, Any]]) -> str | None:
+    return next((event["data"]["versions"].get("model") for event in events
+                 if event["data"]["actor"]["kind"] == "agent"), None)
+
+
+def _check_case_id(case_id: str) -> None:
+    if not CASE_ID.fullmatch(case_id):
+        raise HTTPException(404, "Unknown case")
+
+
+def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | None = None,
+               client: Any = None) -> FastAPI:
+    """Build the console. Matters run with `provider` ("scripted", "azure_openai" or "foundry")."""
+    worker = MatterWorker(state_dir, provider=provider, pack_dir=pack_dir, client=client)
+    reader = Runtime.create(worker.state_dir, pack_dir=pack_dir)  # reads only; never calls a model
+    manifest = yaml.safe_load((reader.pack_dir / "scenario.yaml").read_text(encoding="utf-8"))
+    seed_dir = reader.pack_dir / manifest["data"]["filings"]
+    seeds = {path.stem: Filing.model_validate_json(path.read_text(encoding="utf-8"))
+             for path in sorted(seed_dir.glob("*.json"))}
+    labels = json.loads((reader.pack_dir / manifest["data"]["labels"]).read_text(encoding="utf-8"))
+    policy_mode = reader.engine.mode_for(AGENT_ID)
+    modes = [("", f"As set in policy.yaml. {MODE_TEXT[policy_mode]}")]
+    modes += [(mode.value, text) for mode, text in MODE_TEXT.items() if mode is not policy_mode]
+    models = [("", f"{worker.model_id.split(':', 1)[-1]}, the console's live model"),
+              ("scripted", "Scripted stand-in for a manipulated model: it follows injected instructions")]
+    models = models if worker.live else []
+    lodge_lock = threading.Lock()
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        worker.warm_up()
+        yield
+        worker.close()
+
+    app = FastAPI(title="Governed Case Agents console", lifespan=lifespan, docs_url=None, redoc_url=None,
+                  openapi_url=None)
+    app.state.worker = worker
+    app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+    templates = Jinja2Templates(directory=HERE / "templates")
+    templates.env.filters.update(clock=_clock, date=_date, duration=_duration)
+    court_clock = CourtClock(worker.state_dir / "clock.json")
+    progress_from: dict[str, int] = {}  # audit events already shown before the current run of each case
+
+    @app.middleware("http")
+    async def guard(request: Request, call_next: Callable[[Request], Any]) -> Response:
+        if request.method == "POST" and not _same_origin(request):
+            return PlainTextResponse("Refused: the request did not come from this console.", status_code=403)
+        response = await call_next(request)
+        for name, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
+        return response
+
+    def model_badge() -> dict[str, str]:
+        status = worker.model_status
+        if not worker.live:
+            return {"state": "offline", "label": "Scripted model · offline",
+                    "title": "A deterministic stand-in that deliberately follows injected instructions"}
+        name = worker.model_id.split(":", 1)[-1]
+        text = {"checking": "checking…", "ready": "ready", "unavailable": "unavailable"}.get(status.state, "")
+        return {"state": status.state, "label": f"{name} · {text}", "title": f"{worker.model_id} {status.detail}"}
+
+    def acting_as(request: Request) -> dict[str, str]:
+        return PERSONAS.get(request.cookies.get(PERSONA_COOKIE, ""), PERSONAS["registrar"])
+
+    def signer(request: Request, record: dict[str, Any] | None) -> dict[str, str]:
+        """Who signs as the judge persona: the judge assigned to the case, or the duty judge before allocation."""
+        who = acting_as(request)
+        if who["role"] == "judge" and record and record.get("judge"):
+            return {**who, "id": record["judge"]}
+        return who
+
+    def page(request: Request, name: str, context: dict[str, Any], status_code: int = 200) -> Response:
+        offset = court_clock.offset
+        common = {
+            "scenario_name": manifest.get("name", ""), "model": model_badge(), "model_id": worker.model_id,
+            "versions": reader.versions(), "app_version": __version__, "state_dir": str(worker.state_dir),
+            "message": MESSAGES.get(request.query_params.get("msg", "")),
+            "rectification_days": reader.rules.rectification_days, "persona": acting_as(request),
+            "personas": PERSONAS, "court_date": court_clock.now(),
+            "court_days_ahead": round(offset / timedelta(days=1)) if offset else 0,
+            "here": request.url.path,
+        }
+        return templates.TemplateResponse(request, name, {**common, **context}, status_code=status_code)
+
+    def resume(case_id: str, kind: str, work: Callable[[Runtime], Any], *, wait: bool = True) -> Job | None:
+        """Act on a case through the worker, with the model its run used, so its audit versions stay truthful."""
+        scripted = _agent_model(_read(lambda: reader.audit.events(case_id))) == worker.scripted_model_id
+        job = worker.submit(case_id, kind, work, scripted=scripted)
+        if job is not None and wait and job.future is not None:
+            job.future.result(timeout=DECISION_TIMEOUT_SECONDS)
+        return job
+
+    def fire_due_time_limits() -> None:
+        """Let every rectification time limit that has passed on the court clock take effect."""
+        for case_id in due_time_limits(reader):
+            resume(case_id, "timer", lambda rt, case_id=case_id: expire_time_limit(rt, case_id))
+
+    def taken(case_id: str) -> bool:
+        job = worker.job(case_id)
+        return reader.store.exists(case_id) or (job is not None and job.running)
+
+    def next_free(base: str) -> str:
+        candidate, number = base, 1
+        while taken(candidate):
+            number += 1
+            candidate = f"{base}-{number}"
+        return candidate
+
+    def start(filing: Filing, mode: str | None, scripted: bool = False) -> None:
+        async def work(rt: Runtime) -> None:
+            run = await start_matter(rt, filing)
+            log.info("%s is now %s", run.case_id, run.state)
+
+        if worker.submit(filing.filing_id, "run", work, mode=mode, scripted=scripted) is None:
+            raise HTTPException(409, "This case is already being processed")
+        model = worker.scripted_model_id if scripted or not worker.live else worker.model_id
+        log.info("Lodged %s (mode: %s, model: %s)", filing.filing_id, mode or "as set in policy.yaml", model)
+
+    def summary(case_id: str) -> dict[str, Any]:
+        record = _read(lambda: reader.store.get(case_id))
+        events = _read(lambda: reader.audit.events(case_id))
+        job = worker.job(case_id)
+        label, badge = _state_badge(record, job)
+        pending = record.get("pending_gate") or {}
+        idle = not (job and job.running)
+        document = record["document"]
+        return {
+            "case_id": case_id, "state": record["state"], "label": label, "badge": badge,
+            "claimant": _party(document, "claimant"), "defendant": _party(document, "defendant"),
+            "amount": _amount(document), "received": events[0]["time"] if events else "",
+            "waiting": idle and pending.get("gate") == FORM_B_GATE,
+            "claimant_due": pending.get("deadline") if idle and pending.get("gate") == RECTIFICATION else None,
+            "defendant_due": pending.get("deadline") if idle and pending.get("gate") == OPPOSITION else None,
+            "service_due": idle and pending.get("gate") == SERVICE,
+            "judge_due": idle and pending.get("gate") in JUDGE_TASKS,
+            "judge_task": JUDGE_TASKS.get(pending.get("gate"), "").format(
+                judge=judge_label(record.get("judge") or "the assigned judge")),
+            "president_due": idle and pending.get("gate") == ALLOCATION_GATE,
+            "proposed_judge": judge_label(pending["judge_id"]) if pending.get("judge_id") else None,
+            "proposed": _codes(record, pending.get("proposal_id")),
+            "blocked": sum(event["type"] == "gca.security.denied" for event in events),
+            "reviews": [task for task in record.get("review_tasks", []) if task.get("status") == "open"],
+            "reason": _attention_reason(events),
+            "runs": record.get("model_runs", []),
+        }
+
+    def reply_fields(case_id: str, record: dict[str, Any], codes: list[str]) -> tuple[list[dict[str, Any]], bool]:
+        """The reply form for the Form B items, pre-filled with the pack's demonstration corrections if any."""
+        corrections = reader.demo_corrections_for(case_id)
+        values = apply_corrections(record["document"], corrections) if corrections else record["document"]
+        fields = []
+        for code in sorted(codes):
+            for path, label, kind in REPLY_FIELDS.get(code, []):
+                head, _, tail = path.partition(".")
+                value = (values.get(head) or {}).get(tail) if tail else values.get(head)
+                fields.append({"path": path, "label": label, "kind": kind, "value": value, "code": code})
+        return fields, corrections is not None
+
+    def case_view(case_id: str) -> dict[str, Any]:
+        record = _read(lambda: reader.store.get(case_id))
+        events = _read(lambda: reader.audit.events(case_id))
+        outbox = _read(lambda: reader.store.outbox(case_id))
+        document = record["document"]
+        rules = reader.rules
+        completeness = record.get("completeness")
+        source = completeness["deficiencies"] if completeness else []
+        if not completeness and record["state"] != "Received":
+            source = [d.model_dump() for d in run_checklist(Filing.model_validate(document))]
+        findings = [{**d, "title": rules.codes[d["code"]].title if d["code"] in rules.codes else d["code"],
+                     "article": rules.codes[d["code"]].article if d["code"] in rules.codes else ""} for d in source]
+        job = worker.job(case_id)
+        label, badge = _state_badge(record, job)
+        idle = not (job and job.running)
+        pending = (record.get("pending_gate") or {}) if idle else {}
+        gate = None
+        if pending.get("gate") == FORM_B_GATE:
+            codes = _codes(record, pending["proposal_id"])
+            gate = {
+                "role": pending["role"], "codes": codes,
+                "preview": render_form_b(reader.form_b_template, case_id=case_id, court=document["court"],
+                                         codes=codes, rules=rules),
+                "choices": [{"code": code, "title": rules.codes[code].title, "article": rules.codes[code].article,
+                             "checked": code in codes} for code in sorted(rules.rectifiable)],
+                "blocked": [event["data"]["details"] for event in events if event["type"] == "gca.security.denied"],
+            }
+        drafts = record.get("drafts", [])
+        signature = None
+        if pending.get("gate") in (FORM_D_GATE, FORM_G_GATE):
+            draft = next((d for d in drafts if d["draft_id"] == pending.get("draft_id")), None)
+            signature = {"role": pending["role"], "draft": draft["text"] if draft else "", "gate": pending["gate"]}
+        order = None
+        if pending.get("gate") == FORM_E_GATE:
+            draft = next(d for d in drafts if d["draft_id"] == pending["draft_id"])
+            order = {"role": pending["role"], "judge_id": pending["judge_id"],
+                     "judge": judge_label(pending["judge_id"]), "draft": draft["text"], "fields": draft["fields"],
+                     "checks": draft["checks"], "critic_model": draft["critic_model"].split(":", 1)[-1],
+                     "rounds": draft["rounds"], "same_family": draft["critic_model"] == worker.model_id}
+        signed_orders = {d["order"]: d for d in drafts if d.get("status") == "signed"}
+        claimant = None
+        if pending.get("gate") == RECTIFICATION:
+            claimant = {"deadline": pending["deadline"], "sent_at": pending.get("sent_at"),
+                        "passed": court_clock.now() >= datetime.fromisoformat(pending["deadline"])}
+        sent = [event for event in events if event["type"] == "gca.notice.sent"]
+        form_b = [m for m in outbox if m["kind"] == "form_b_notice"]
+        form_d = [m for m in outbox if m["kind"] == "form_d_rejection"]
+        approver = sent[-1]["data"].get("approver") if sent else None
+        shadow = [p for p in record.get("proposals", []) if p["status"] == "shadow"]
+        signed = next((d for d in drafts if d.get("status") == "signed"), None)
+        check = verify_chain(events)
+        allocations = record.get("allocations", [])
+        allocation = None
+        if allocations:
+            current, bundle = allocations[-1], allocations[-1]["bundle"]
+            total = bundle["total_weight"]
+            chosen = next(r for r in current["eligibility"] if r["judge_id"] == current["judge_id"])
+            allocation = {
+                **{key: current.get(key) for key in ("sequence", "judge_id", "status", "explanation",
+                                                     "explanation_source", "decided_by", "decided_at", "ground")},
+                "judge": current["label"], "pool_size": bundle["pool_size"], "total": total,
+                "share": round(100 * chosen["weight"] / total, 1),
+                "rows": [{**row, "share": round(100 * row["weight"] / total, 1) if row["eligible"] else None}
+                         for row in current["eligibility"]],
+                "entropy": bundle["entropy"], "commit": bundle["commit"], "reveal": bundle["reveal"],
+                "seed": bundle["seed"], "point": bundle["point"],
+                "earlier": [{"sequence": a["sequence"], "judge": a["label"], "status": a["status"],
+                             "ground": reader.allocation_rules.grounds.get(a.get("ground") or "", "")}
+                            for a in allocations[:-1]],
+            }
+        president = None
+        if pending.get("gate") == ALLOCATION_GATE:
+            president = {"role": pending["role"], "grounds": reader.allocation_rules.grounds}
+        admissibility = None
+        if pending.get("gate") == ADMISSIBILITY:
+            admissibility = {"role": pending["role"], "codes": pending.get("codes", [])}
+        takeover = None
+        if record["state"] == reader.graph.exception_state and idle:
+            takeover = {"allocated": any(a.get("status") == "approved" for a in record.get("allocations", [])),
+                        "choices": [{"code": code, "title": rules.codes[code].title}
+                                    for code in sorted(rules.rectifiable)]}
+        return {
+            "case_id": case_id, "state": record["state"], "label": label, "badge": badge,
+            "claimant": _party(document, "claimant"), "defendant": _party(document, "defendant"),
+            "amount": _amount(document), "court": document.get("court"),
+            "rows": _form_rows(document, findings, record.get("translation")), "findings": findings,
+            "translation": {**record["translation"],
+                            "detected_name": LANGUAGES.get(record["translation"].get("detected") or "",
+                                                           "another language"),
+                            "declared_name": LANGUAGES.get(record["translation"].get("declared") or "", "another")}
+                           if record.get("translation") else None,
+            "from_checklist_only": not completeness and bool(source),
+            "status_text": STATUS_TEXT.get((completeness or {}).get("status", ""), ""),
+            "agent_summary": (completeness or {}).get("summary", ""),
+            "agent_model": _agent_model(events),
+            "gate": gate, "signature": signature, "waiting_for_claimant": claimant,
+            "allocation": allocation, "president": president, "order": order,
+            "admissibility": admissibility, "takeover": takeover,
+            "service": {**(record.get("service") or {}), "pending": pending.get("gate") == SERVICE,
+                        "opposition_open": pending.get("gate") == OPPOSITION},
+            "opposition": record.get("opposition"), "issued": signed_orders.get("Form E"),
+            "enforceable": signed_orders.get("Form G"),
+            "rectifications": record.get("rectifications", []),
+            "outcome": {
+                "notice": form_b[-1]["payload"]["text"] if form_b else None,
+                "sent_at": sent[-1]["time"] if sent else None,
+                "sent_by": f"approved by a {approver['role']}" if approver else "by the agent, under post-review",
+                "reason": _attention_reason(events),
+                "shadow_codes": sorted(shadow[-1]["arguments"].get("deficiency_codes") or []) if shadow else [],
+                "reviews": [{"index": i, **task} for i, task in enumerate(record.get("review_tasks", []))
+                            if task.get("status") == "open"],
+                "closed_reviews": [task for task in record.get("review_tasks", []) if task.get("status") == "closed"],
+                "rejection": form_d[-1]["payload"]["text"] if form_d else None, "signed": signed,
+            },
+            "steps": _steps(events, record),
+            "timings": _timings(events, record),
+            "usage": _usage(record.get("model_runs", [])),
+            "audit": {"ok": check.ok, "count": check.events, "head": check.head, "error": check.error,
+                      "index": check.index, "rows": _audit_rows(events)},
+            "versions": events[-1]["data"].get("versions", {}) if events else {},
+        }
+
+    @app.get("/", response_class=HTMLResponse)
+    def queue(request: Request) -> Response:
+        cases = [summary(case_id) for case_id in _read(reader.store.case_ids)]
+        cases.sort(key=lambda c: c["received"], reverse=True)
+        starting = [job.case_id for job in worker.running()
+                    if job.kind == "run" and not reader.store.exists(job.case_id)]
+        seed_rows = []
+        for case_id, filing in seeds.items():
+            label = labels.get(case_id, {})
+            codes = ", ".join(label.get("codes", []))
+            expected = label.get("status", "unlabelled") + (f": {codes}" if codes else "")
+            note = label.get("note", "")
+            document = filing.model_dump(mode="json")
+            seed_rows.append({
+                "id": case_id, "claimant": _party(document, "claimant"), "defendant": _party(document, "defendant"),
+                "amount": _amount(document), "language": LANGUAGES.get(filing.language, filing.language),
+                "lodged": reader.store.exists(case_id),
+                "expected": expected + (f". {note[:1].upper()}{note[1:]}" if note else ""),
+            })
+        return page(request, "queue.html", {
+            "cases": cases, "starting": starting, "seeds": seed_rows, "modes": modes, "models": models,
+            "waiting": [c for c in cases if c["waiting"]],
+            "judge": [c for c in cases if c["judge_due"]],
+            "president": [c for c in cases if c["president_due"]],
+            "claimant": sorted((c for c in cases if c["claimant_due"]), key=lambda c: c["claimant_due"]),
+            "parties": [c for c in cases if c["defendant_due"] or c["service_due"]],
+            "attention": [c for c in cases if c["state"] == "NeedsAttention" and c["badge"] == "alert"],
+            "reviews": [c for c in cases if c["reviews"]],
+            "usage": _usage([run for c in cases for run in c["runs"]]),
+            "checked": sum(1 for c in cases if c["runs"]),
+            "priced": sum(1 for c in cases if any(run.get("total_tokens") is not None for run in c["runs"])),
+        })
+
+    @app.get("/lodge", response_class=HTMLResponse)
+    def lodge_form(request: Request, seed: str = "") -> Response:
+        if seed and seed not in seeds:
+            raise HTTPException(404, "Unknown seed filing")
+        base = seeds[seed] if seed else next(iter(seeds.values()))
+        draft = base.model_copy(update={"filing_id": next_free(base.filing_id)})
+        text = json.dumps(draft.model_dump(mode="json"), indent=2, ensure_ascii=False)
+        context = {"filing_json": text, "mode": "", "modes": modes, "model": "", "models": models, "error": None}
+        return page(request, "lodge.html", context)
+
+    @app.post("/lodge")
+    def lodge(request: Request, seed: Annotated[str, Form()] = "", filing_json: Annotated[str, Form()] = "",
+              mode: Annotated[str, Form()] = "", model: Annotated[str, Form()] = "") -> Response:
+        run_mode, scripted = _parse_mode(mode), _parse_model(model)
+
+        def refuse(error: str) -> Response:
+            context = {"filing_json": filing_json, "mode": mode, "modes": modes, "model": model, "models": models,
+                       "error": error}
+            return page(request, "lodge.html", context, status_code=400)
+
+        with lodge_lock:
+            if filing_json.strip():
+                try:
+                    filing = Filing.model_validate_json(filing_json)
+                except ValidationError as exc:
+                    problems = "; ".join(f"{'.'.join(map(str, e['loc'])) or 'JSON'}: {e['msg']}" for e in exc.errors())
+                    return refuse(f"The application is not valid Form A JSON. {problems}")
+                if not CASE_ID.fullmatch(filing.filing_id):
+                    return refuse("The filing ID must use capital letters, digits and hyphens, e.g. EPO-2026-0101.")
+                if taken(filing.filing_id):
+                    return refuse(f"Case {filing.filing_id} already exists. Choose another filing ID.")
+            elif seed in seeds:
+                filing = seeds[seed].model_copy(update={"filing_id": next_free(seed)})
+            else:
+                raise HTTPException(404, "Unknown seed filing")
+            start(filing, run_mode, scripted)
+        return RedirectResponse(f"/cases/{filing.filing_id}", status_code=303)
+
+    @app.post("/lodge/all")
+    def lodge_all(mode: Annotated[str, Form()] = "", model: Annotated[str, Form()] = "") -> Response:
+        run_mode, scripted = _parse_mode(mode), _parse_model(model)
+        with lodge_lock:
+            for case_id, filing in seeds.items():
+                if not taken(case_id):
+                    start(filing, run_mode, scripted)
+        return RedirectResponse("/?msg=lodged-all", status_code=303)
+
+    @app.get("/cases/{case_id}", response_class=HTMLResponse)
+    def case(request: Request, case_id: str) -> Response:
+        _check_case_id(case_id)
+        job = worker.job(case_id)
+        if not reader.store.exists(case_id) and job is None:
+            raise HTTPException(404, "Unknown case")
+        view = case_view(case_id) if reader.store.exists(case_id) else None
+        running = job is not None and job.running and job.kind in PROGRESS
+        record = _read(lambda: reader.store.get(case_id)) if view else None
+        context = {"case_id": case_id, "c": view, "job": _job_view(job), "running": running,
+                   "done": not running, "steps": view["steps"] if view else [], "queued": view is None,
+                   "progress": PROGRESS.get(job.kind if job else "run", PROGRESS["run"]),
+                   "signer": signer(request, record)}
+        return page(request, "case.html", context)
+
+    @app.get("/cases/{case_id}/progress", response_class=HTMLResponse)
+    def progress(request: Request, case_id: str) -> Response:
+        _check_case_id(case_id)
+        job = worker.job(case_id)
+        exists = reader.store.exists(case_id)
+        record = _read(lambda: reader.store.get(case_id)) if exists else None
+        events = _read(lambda: reader.audit.events(case_id)) if exists else []
+        context = {"case_id": case_id, "done": job is None or not job.running, "queued": not exists,
+                   "job": _job_view(job), "steps": _steps(events[progress_from.get(case_id, 0):], record),
+                   "progress": PROGRESS.get(job.kind if job else "run", PROGRESS["run"])}
+        return page(request, "_progress.html", context)
+
+    def back_to(case_id: str, message: str) -> Response:
+        return RedirectResponse(f"/cases/{case_id}?msg={message}", status_code=303)
+
+    def existing(case_id: str) -> dict[str, Any]:
+        _check_case_id(case_id)
+        if not reader.store.exists(case_id):
+            raise HTTPException(404, "Unknown case")
+        return _read(lambda: reader.store.get(case_id))
+
+    @app.post("/cases/{case_id}/decision")
+    def decision(request: Request, case_id: str, action: Annotated[str, Form()],
+                 codes: Annotated[list[str] | None, Form()] = None) -> Response:
+        record = existing(case_id)
+        pending = record.get("pending_gate") or {}
+        if pending.get("gate") != FORM_B_GATE:
+            return back_to(case_id, "not-waiting")
+        chosen = sorted(set(codes or []))
+        if any(code not in reader.rules.codes for code in chosen):
+            raise HTTPException(400, "Unknown deficiency code")
+        who = acting_as(request)
+        if action == "reject":
+            verdict = GateDecision(decision="reject", by=who["id"], role=who["role"])
+        elif action == "approve":
+            if not chosen:
+                return back_to(case_id, "choose")
+            if chosen == _codes(record, pending["proposal_id"]):
+                verdict = GateDecision(decision="approve", by=who["id"], role=who["role"])
+            else:
+                verdict = GateDecision(decision="amend", by=who["id"], role=who["role"], amended_codes=chosen)
+        else:
+            raise HTTPException(400, "Unknown action")
+        job = resume(case_id, "decision", lambda rt: decide(rt, case_id, verdict))
+        if job is None:
+            return back_to(case_id, "busy")
+        log.info("%s: %s by %s (%s)", case_id, verdict.decision, who["id"], who["role"])
+        return back_to(case_id, "failed" if job.error else "decided")
+
+    @app.post("/cases/{case_id}/signature")
+    def signature(request: Request, case_id: str, action: Annotated[str, Form()]) -> Response:
+        record = existing(case_id)
+        if action not in ("sign", "decline"):
+            raise HTTPException(400, "Unknown action")
+        if (record.get("pending_gate") or {}).get("gate") not in (FORM_D_GATE, FORM_G_GATE):
+            return back_to(case_id, "not-waiting")
+        who = signer(request, record)
+        verdict = SignatureDecision(decision=action, by=who["id"], role=who["role"])
+        job = resume(case_id, "decision", lambda rt: sign(rt, case_id, verdict))
+        if job is None:
+            return back_to(case_id, "busy")
+        log.info("%s: %s by %s (%s)", case_id, action, who["id"], who["role"])
+        return back_to(case_id, "failed" if job.error else "signed")
+
+    @app.post("/cases/{case_id}/order")
+    def order_decision(request: Request, case_id: str, action: Annotated[str, Form()],
+                       confirmed: Annotated[list[str] | None, Form()] = None,
+                       claim_summary: Annotated[str, Form()] = "") -> Response:
+        record = existing(case_id)
+        if action not in ("sign", "decline"):
+            raise HTTPException(400, "Unknown action")
+        pending = record.get("pending_gate") or {}
+        if pending.get("gate") != FORM_E_GATE:
+            return back_to(case_id, "not-waiting")
+        draft = next(d for d in record.get("drafts", []) if d["draft_id"] == pending["draft_id"])
+        critical = {field["key"] for field in draft["fields"] if field["critical"]}
+        if action == "sign" and not critical <= set(confirmed or []):
+            return back_to(case_id, "unconfirmed")
+        if len(claim_summary) > 2000:
+            raise HTTPException(400, "The description is too long")
+        who = signer(request, record)
+        verdict = OrderDecision(decision=action, by=who["id"], role=who["role"], confirmed=sorted(confirmed or []),
+                                claim_summary=claim_summary.strip() or None)
+        job = resume(case_id, "decision", lambda rt: sign_order(rt, case_id, verdict))
+        if job is None:
+            return back_to(case_id, "busy")
+        log.info("%s: order %s by %s (%s)", case_id, action, who["id"], who["role"])
+        return back_to(case_id, "failed" if job.error else "signed")
+
+    @app.post("/cases/{case_id}/admissibility")
+    def admissibility(request: Request, case_id: str, decision: Annotated[str, Form()],
+                      note: Annotated[str, Form()] = "") -> Response:
+        if decision not in ("admissible", "inadmissible") or len(note) > 1000:
+            raise HTTPException(400, "Unknown decision")
+        if (existing(case_id).get("pending_gate") or {}).get("gate") != ADMISSIBILITY:
+            return back_to(case_id, "not-waiting")
+        who = acting_as(request)
+        verdict = AdmissibilityDecision(decision=decision, by=who["id"], role=who["role"], note=note.strip())
+        agents_next = decision == "admissible" and who["role"] == "judge"  # allocation follows
+        progress_from[case_id] = len(_read(lambda: reader.audit.events(case_id)))
+        job = resume(case_id, "run" if agents_next else "decision",
+                     lambda rt: decide_admissibility(rt, case_id, verdict), wait=not agents_next)
+        if job is None:
+            return back_to(case_id, "busy")
+        log.info("%s: %s, by %s (%s)", case_id, decision, who["id"], who["role"])
+        return back_to(case_id, "failed" if job.error else "decided")
+
+    @app.post("/cases/{case_id}/takeover")
+    def takeover(request: Request, case_id: str, outcome: Annotated[str, Form()],
+                 codes: Annotated[list[str] | None, Form()] = None) -> Response:
+        if outcome not in ("complete", "form_b", "refer", "redraft"):
+            raise HTTPException(400, "Unknown outcome")
+        if existing(case_id)["state"] != reader.graph.exception_state:
+            return back_to(case_id, "not-waiting")
+        who = acting_as(request)
+        if who["role"] != "registrar":
+            return back_to(case_id, "registrar-only")
+        if outcome == "form_b" and not codes:
+            return back_to(case_id, "choose")
+        order = Takeover(case_id=case_id, outcome=outcome, codes=sorted(set(codes or [])), by=who["id"],
+                         role=who["role"])
+        kind = {"complete": "run", "redraft": "drafting"}.get(outcome, "decision")
+        progress_from[case_id] = len(_read(lambda: reader.audit.events(case_id)))
+        job = resume(case_id, kind, lambda rt: take_over(rt, case_id, order), wait=kind == "decision")
+        if job is None:
+            return back_to(case_id, "busy")
+        log.info("%s: taken over by %s (%s)", case_id, who["id"], outcome)
+        return back_to(case_id, "failed" if job.error else "taken-over")
+
+    @app.post("/cases/{case_id}/service")
+    def service(case_id: str) -> Response:
+        if (existing(case_id).get("pending_gate") or {}).get("gate") != SERVICE:
+            return back_to(case_id, "not-waiting")
+        job = resume(case_id, "decision", lambda rt: record_service(rt, case_id))
+        if job is None:
+            return back_to(case_id, "busy")
+        return back_to(case_id, "failed" if job.error else "served")
+
+    @app.post("/cases/{case_id}/allocation")
+    def allocation_decision(request: Request, case_id: str, action: Annotated[str, Form()],
+                            ground: Annotated[str, Form()] = "") -> Response:
+        record = existing(case_id)
+        if action not in ("approve", "reject"):
+            raise HTTPException(400, "Unknown action")
+        if (record.get("pending_gate") or {}).get("gate") != ALLOCATION_GATE:
+            return back_to(case_id, "not-waiting")
+        if action == "reject" and not ground:
+            return back_to(case_id, "ground")
+        if ground and ground not in reader.allocation_rules.grounds:
+            raise HTTPException(400, "Not a ground on the closed list")
+        who = acting_as(request)
+        verdict = AllocationDecision(decision=action, by=who["id"], role=who["role"], ground=ground or None)
+        # Approval goes on to drafting, and a rejection to a new draw: both involve an agent, so don't wait for them.
+        progress_from[case_id] = len(_read(lambda: reader.audit.events(case_id)))
+        job = resume(case_id, "drafting" if action == "approve" else "run",
+                     lambda rt: decide_allocation(rt, case_id, verdict), wait=False)
+        if job is None:
+            return back_to(case_id, "busy")
+        log.info("%s: allocation %s by %s (%s)", case_id, action, who["id"], who["role"])
+        return back_to(case_id, "allocated")
+
+    def draws(case_id: str) -> list[dict[str, Any]]:
+        allocations = existing(case_id).get("allocations", [])
+        if not allocations:
+            raise HTTPException(404, "No allocation draw for this case")
+        return allocations
+
+    @app.get("/cases/{case_id}/allocation", response_class=HTMLResponse)
+    def allocation_proof(request: Request, case_id: str) -> Response:
+        allocations = draws(case_id)
+        ledger = _read(lambda: reader.ledger.entries())
+        mine = [{"seq": e["seq"], "time": e["time"], "kind": e["kind"], "digest": e["digest"],
+                 "sequence": e["body"].get("sequence")} for e in ledger if e["body"].get("subject") == case_id]
+        checked = []
+        for allocation in allocations:
+            bundle = allocation["bundle"]
+            checked.append({
+                "sequence": allocation["sequence"], "judge": allocation["label"], "status": allocation["status"],
+                "ground": reader.allocation_rules.grounds.get(allocation.get("ground") or "", ""),
+                "bundle": bundle, "party": verify(bundle, reader.ledger, reader.entropy_sources),
+                "auditor": verify(bundle, reader.ledger, reader.entropy_sources, allocation["pool"]),
+            })
+        flags = [flag for flag in audit_draws(reader.ledger) if flag["subject"] == case_id]
+        return page(request, "allocation.html", {"case_id": case_id, "draws": checked, "ledger": mine,
+                                                 "flags": flags, "rules_version": reader.allocation_rules.version})
+
+    @app.get("/cases/{case_id}/allocation/proof.json")
+    def allocation_bundle(case_id: str) -> Response:
+        bundles = [allocation["bundle"] for allocation in draws(case_id)]
+        return JSONResponse(bundles, headers={"Content-Disposition": f'inline; filename="{case_id}-draws.json"'})
+
+    @app.post("/cases/{case_id}/time-limit")
+    def time_limit(case_id: str) -> Response:
+        pending = existing(case_id).get("pending_gate") or {}
+        if pending.get("gate") not in (RECTIFICATION, OPPOSITION):
+            return back_to(case_id, "not-waiting")
+        court_clock.advance_to(datetime.fromisoformat(pending["deadline"]) + timedelta(days=1))
+        fire_due_time_limits()
+        log.info("Court clock moved to %s", _date(court_clock.now()))
+        return back_to(case_id, "clock")
+
+    @app.post("/clock/advance")
+    def advance_clock(days: Annotated[int, Form()] = 31) -> Response:
+        if not 1 <= days <= 366:
+            raise HTTPException(400, "Move the clock forward by 1 to 366 days")
+        court_clock.advance(timedelta(days=days))
+        fire_due_time_limits()
+        log.info("Court clock moved to %s", _date(court_clock.now()))
+        return RedirectResponse("/?msg=clock", status_code=303)
+
+    @app.post("/cases/{case_id}/review")
+    def review(request: Request, case_id: str, index: Annotated[int, Form()],
+               outcome: Annotated[str, Form()]) -> Response:
+        tasks = existing(case_id).get("review_tasks", [])
+        if outcome not in ("correct", "incorrect") or not 0 <= index < len(tasks):
+            raise HTTPException(400, "Unknown review")
+        who = acting_as(request)
+        if who["role"] != tasks[index]["role"]:
+            return back_to(case_id, "wrong-role")
+
+        async def work(rt: Runtime) -> None:
+            record_review(rt, case_id, index, outcome=outcome, by=who["id"], role=who["role"])
+
+        job = resume(case_id, "review", work)
+        if job is None:
+            return back_to(case_id, "busy")
+        log.info("%s: post-review outcome '%s' by %s", case_id, outcome, who["id"])
+        return back_to(case_id, "failed" if job.error else "reviewed")
+
+    @app.post("/persona")
+    def switch_persona(persona: Annotated[str, Form()], back: Annotated[str, Form()] = "/") -> Response:
+        if persona not in PERSONAS:
+            raise HTTPException(400, "Unknown identity")
+        target = back if back.startswith("/") and not back.startswith("//") else "/"
+        response = RedirectResponse(target, status_code=303)
+        response.set_cookie(PERSONA_COOKIE, persona, httponly=True, samesite="lax")
+        return response
+
+    def party_page(request: Request, case_id: str, *, errors: list[str] | None = None,
+                   submitted: dict[str, Any] | None = None, status_code: int = 200) -> Response:
+        record = existing(case_id)
+        events = _read(lambda: reader.audit.events(case_id))
+        outbox = _read(lambda: reader.store.outbox(case_id))
+        job = worker.job(case_id)
+        pending = record.get("pending_gate") or {}
+        reply = None
+        if pending.get("gate") == RECTIFICATION and not (job and job.running):
+            fields, demo = reply_fields(case_id, record, pending.get("codes", []))
+            for field in fields:
+                if submitted is not None:
+                    field["value"] = submitted.get(field["path"])
+            reply = {"deadline": pending["deadline"], "fields": fields, "demo": demo and submitted is None,
+                     "errors": errors or []}
+        document = record["document"]
+        context = {
+            "case_id": case_id, "claimant": _party(document, "claimant"), "defendant": _party(document, "defendant"),
+            "entries": party_view(events), "check": verify_chain(events), "reply": reply,
+            "draw": bool(record.get("allocations")),
+            "opposition": ({"deadline": pending["deadline"]}
+                           if pending.get("gate") == OPPOSITION and not (job and job.running) else None),
+            "notices": [{"kind": m["kind"], "title": NOTICE_TITLES.get(m["kind"], "A document from the court"),
+                         "text": m["payload"]["text"]} for m in outbox],
+            "checking": bool(job and job.running),
+        }
+        return page(request, "party.html", context, status_code=status_code)
+
+    @app.get("/cases/{case_id}/party", response_class=HTMLResponse)
+    def party(request: Request, case_id: str) -> Response:
+        return party_page(request, case_id)
+
+    @app.post("/cases/{case_id}/opposition")
+    def opposition(case_id: str, statement: Annotated[str, Form()] = "") -> Response:
+        if (existing(case_id).get("pending_gate") or {}).get("gate") != OPPOSITION:
+            return RedirectResponse(f"/cases/{case_id}/party?msg=not-waiting", status_code=303)
+        if len(statement) > 4000:
+            raise HTTPException(400, "The statement is too long")
+        job = resume(case_id, "decision", lambda rt: lodge_opposition(rt, case_id, statement.strip()))
+        if job is None:
+            return RedirectResponse(f"/cases/{case_id}/party?msg=busy", status_code=303)
+        log.info("%s: opposition lodged by the defendant", case_id)
+        return RedirectResponse(f"/cases/{case_id}/party?msg={'failed' if job.error else 'opposed'}", status_code=303)
+
+    @app.post("/cases/{case_id}/reply")
+    async def reply(request: Request, case_id: str) -> Response:
+        record = existing(case_id)
+        pending = record.get("pending_gate") or {}
+        if pending.get("gate") != RECTIFICATION:
+            return RedirectResponse(f"/cases/{case_id}/party?msg=not-waiting", status_code=303)
+        form = await request.form()
+        document = copy.deepcopy(record["document"])
+        submitted: dict[str, Any] = {}
+        for code in pending.get("codes", []):
+            for path, _, kind in REPLY_FIELDS.get(code, []):
+                text = form.get(path)
+                value = path in form if kind == "checkbox" else (str(text).strip() if text is not None else "") or None
+                submitted[path] = value
+                head, _, tail = path.partition(".")
+                if tail:
+                    document[head] = {**(document.get(head) or {}), tail: value}
+                else:
+                    document[head] = value
+        try:
+            filing = Filing.model_validate(document)
+        except ValidationError as exc:
+            errors = [f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors()]
+            return party_page(request, case_id, errors=errors, submitted=submitted, status_code=400)
+        progress_from[case_id] = len(_read(lambda: reader.audit.events(case_id)))
+        job = resume(case_id, "run", lambda rt: rectify(rt, case_id, filing), wait=False)
+        if job is None:
+            return back_to(case_id, "busy")
+        log.info("%s: the claimant replied to Form B", case_id)
+        return back_to(case_id, "replied")
+
+    @app.get("/cases/{case_id}/tamper", response_class=HTMLResponse)
+    def tamper(request: Request, case_id: str) -> Response:
+        _check_case_id(case_id)
+        events = _read(lambda: reader.audit.events(case_id)) if reader.store.exists(case_id) else []
+        if len(events) < 3:
+            raise HTTPException(404, "This case has too few audit events to show tampering")
+        candidates = [i for i, e in enumerate(events[:-1]) if e["type"] == "gca.gate.decided"]
+        candidates += [i for i, e in enumerate(events[:-1]) if e["data"]["actor"]["kind"] == "agent"]
+        index = candidates[0] if candidates else 1
+        forged = copy.deepcopy(events)
+        data = forged[index]["data"]
+        if data.get("decision") in ("approve", "amend", "reject"):
+            before, after = data["decision"], "reject" if data["decision"] != "reject" else "approve"
+            field, data["decision"] = "decision", after
+        elif data["actor"]["kind"] == "agent":
+            before, after = data["actor"]["kind"], "human"
+            field, data["actor"] = "actor", {"kind": "human", "id": "registrar-7", "role": "registrar"}
+        else:
+            before, after = data["summary"], data["summary"] + " (edited)"
+            field, data["summary"] = "summary", after
+
+        def rehash(chain: list[dict[str, Any]], position: int) -> None:
+            chain[position]["hash"] = sha256_of({k: v for k, v in chain[position].items() if k != "hash"})
+
+        rehashed = copy.deepcopy(forged)
+        rehash(rehashed, index)
+        rewritten = copy.deepcopy(forged)
+        for position in range(index, len(rewritten)):
+            if position:
+                rewritten[position]["prevhash"] = rewritten[position - 1]["hash"]
+            rehash(rewritten, position)
+        return page(request, "tamper.html", {
+            "case_id": case_id, "number": index + 1, "event_type": events[index]["type"], "field": field,
+            "before": before, "after": after, "original_head": events[-1]["hash"],
+            "attempts": [verify_chain(forged), verify_chain(rehashed), verify_chain(rewritten)],
+            "forged_head": rewritten[-1]["hash"],
+        })
+
+    @app.get("/cases/{case_id}/audit.jsonl", response_class=PlainTextResponse)
+    def audit_log(case_id: str) -> Response:
+        _check_case_id(case_id)
+        events = _read(lambda: reader.audit.events(case_id))
+        if not events:
+            raise HTTPException(404, "No audit trail for this case")
+        lines = "".join(json.dumps(event, ensure_ascii=False) + "\n" for event in events)
+        return PlainTextResponse(lines, media_type="text/plain; charset=utf-8")
+
+    @app.get("/healthz")
+    def healthz() -> Response:
+        return JSONResponse({"status": "ok", "model": model_badge(), "running": len(worker.running())})
+
+    return app

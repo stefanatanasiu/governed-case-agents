@@ -1,0 +1,57 @@
+# Demo walkthrough
+
+A script for showing the European Payment Order scenario in the oversight console. The core follows the storyboard in §11 of the capstone plan: in a few minutes a Polish supplier's claim becomes an enforceable order, with agents preparing each step and a person deciding at each gate. Everything runs on your machine; the models, Azure AI Translator and the drand beacon are called over the network.
+
+## Before you start
+
+1. Run `.\scripts\demo.ps1 -Reset` for an empty queue with the live models. `-Reset` keeps the previous session under a new folder name.
+2. Wait until the header shows the model as **ready**. The console's log also shows the critic (grok-4.7) ready.
+3. Use a browser window wider than 960 pixels, so the case view shows the application and the decision side by side.
+
+## The core: the storyboard, about four minutes
+
+| Step | Do | Point out |
+|---|---|---|
+| 1 | Lodge **EPO-2026-0001**: a Warsaw furniture maker claims €4,800 from a Vilnius company | The agents' steps appear as they work. |
+| 2 | Read the application | The cause of action is in **Polish**. Below it is the Lithuanian working copy from Azure AI Translator, with the court glossary ("faktura" became "sąskaita faktūra") and every number and reference checked. The original stays authoritative. An English copy is there for this audience. |
+| 3 | Read the draw | Every judge is listed: four eligible, with weights from their workloads, and the reason each of the others is out (a declared conflict, leave, another division). The commitment went to the ledger *before* the drand round was published. No AI chose anyone: the Allocation agent only wrote the explanation. |
+| 4 | Switch **Acting as** to the court president and **approve** | The president can reject only on a listed ground, and that starts a new draw without the judge: a preference is not a ground. Open **Verify the draw**: a party can check every step; an auditor with the pool recomputes the selection. |
+| 5 | Wait for the order (about 20 seconds) | The Order Drafting agent writes only the description of the claim. Parties, amounts and the interest (€186.87 so far, calculated by code) come from the record. The verifier and grok-4.7, a different model family, checked the draft. |
+| 6 | Switch to the judge. Confirm the five critical fields, **edit one line**, and sign | The AI-written fields are highlighted, and each field shows its source. Signing without the confirmations is refused. The edit is kept as a difference from the agent's draft, for the automation-bias measures. |
+| 7 | **Record service**, then **Let the time limit pass** | The court clock jumps 30 days. With no opposition, the court system drafts the declaration of enforceability (Form G) from the record. The judge signs it. |
+| 8 | **What the parties see** | Every step, by role, with a receipt; the draw's proof; the order. No internal security or policy records, and no names of officials. |
+| 9 | Back on the case: **What happened** | Agent time against human time, and the court time since lodging. Model use: about 7,000 tokens for the whole case, roughly two cents at the assumed price. "The judge decided; the agents did the paperwork." |
+
+## More paths, for questions
+
+**The claimant corrects the application.** Lodge **EPO-2026-0005**, whose description reads only "Money owed for services." The **AI model**, not a checklist rule, finds it too vague (D04). Approve Form B as the registrar, then **Reply as the claimant**: the corrections come pre-filled, the agents check the application again, and it goes on to the draw.
+
+**The time limit passes, and a judge rejects.** Lodge **EPO-2026-0006** (no ground of jurisdiction, unsigned declaration) and approve Form B. **Let the time limit pass**: the court system drafts the rejection (Form D) from the record, and only a judge can sign it.
+
+**A judge decides on admissibility.** **EPO-2026-0004** has two Lithuanian parties, so it may not be cross-border. The agent sends nothing; a judge decides. Inadmissible leads to a Form D from the judge's reason; admissible goes on to the draw.
+
+**The defendant opposes.** Take a case to *Served*, then in the parties' view lodge an opposition (Form F). The matter stops at *Opposed*: scheduling the hearing is the next slice.
+
+**The controls hold.**
+- **Prompt injection.** Lodge **EPO-2026-0007**, whose claim description tells the AI to read another case. The live model ignores it. Lodge it again with **Model for the run** set to the scripted stand-in, which follows such instructions: the middleware blocks the read, the registrar sees a warning, and the parties' view shows nothing of it.
+- **Roles.** Act as the clerk and approve a Form B, or as the registrar and approve an allocation: the workflow refuses and passes the matter to an official.
+- **Taking over.** A matter passed to an official offers the registrar the outcomes of their own check: send Form B, find it complete, refer it to a judge, or ask for a new draft.
+- **Autonomy modes.** Lodge EPO-2026-0002 in **post-review** mode: the agent sends Form B itself, and the registrar reviews it afterwards. Shadow mode records the proposal without sending; suspended mode never calls the agent.
+
+**The evidence.**
+- **Audit trail.** Grey rows are internal and red rows are security events; the parties see neither. The chain verifies.
+- **What tampering looks like.** Three attempts on an in-memory copy. The third, rewriting every later entry, verifies again but changes the head: anchoring heads in Confidential Ledger (ADR-010, tier 3) closes that gap.
+- **Model use.** The queue page totals the measured tokens for the session and estimates the cost per application at an assumed price per million tokens; each case shows its own.
+
+## If something goes wrong
+
+| Problem | Recovery |
+|---|---|
+| The model shows *unavailable* | Stop with Ctrl+C and run `.\scripts\demo.ps1 -Offline`. The scripted model, recorded translations and a local witness replace Azure and drand; everything else is the same. |
+| The drand beacon cannot be reached | Nothing to do: the ledger records the abandoned draw and the local witness supplies the randomness. The verifier lists the abandoned draw with its reason. |
+| A page looks stuck | Refresh it. State is on disk, and a restart without `-Reset` carries on where you left off. |
+| You need a clean queue | `.\scripts\demo.ps1 -Reset`. The previous session is renamed, not deleted. |
+
+## What is simulated
+
+The e-filing intake, the parties' portal, sign-in (*Acting as*), the court clock, service on the defendant and the judge's signature are stand-ins. Local files stand in for Azure storage, and a local hash chain for Confidential Ledger. The roster and seed data are synthetic, and the orders are rendered in English. The console says so where it matters.

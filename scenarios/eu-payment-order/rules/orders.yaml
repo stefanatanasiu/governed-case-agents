@@ -1,0 +1,18 @@
+# Order rules (ADR-007, ADR-012): what code fills in an order for payment, and the provisions a draft may cite.
+version: order-rules-0.1.0
+# Article 16(2): the defendant may oppose within 30 days of service of the order.
+opposition_days: 30
+interest:
+  day_count: 365
+  # Statutory late-payment interest in commercial transactions: the reference rate plus 8 percentage points
+  # (Directive 2011/7/EU). [verify] the Lithuanian rule and the reference rate for the half-year.
+  reference_rate_percent: "2.15"
+  margin_points: "8"
+# The only provisions a draft may cite. An identifier outside this list fails verification.
+citations:
+  art-2: "Article 2: cross-border cases in civil and commercial matters"
+  art-4: "Article 4: pecuniary claims for a specific amount that have fallen due"
+  art-7: "Article 7: the application for a European order for payment"
+  art-12: "Article 12: issue of a European order for payment"
+  art-16: "Article 16: opposition to the order"
+  art-18: "Article 18: enforceability"

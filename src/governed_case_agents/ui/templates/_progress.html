@@ -1,0 +1,9 @@
+{% from "_macros.html" import step_list %}
+{% if done %}<span data-done hidden></span>{% endif %}
+<div class="progress-head">
+  {% if not done %}<span class="spinner" aria-hidden="true"></span>{% endif %}
+  <strong>{% if queued %}Queued: waiting for a free agent{% else %}{{ progress[0] }}{% endif %}</strong>
+  {% if job %}<span class="muted">· <span data-started="{{ job.started_ms }}">{{ job.elapsed }} s</span></span>{% endif %}
+</div>
+<p class="muted small">{{ progress[1] }} Each step below is read from the audit trail as it is written.</p>
+{{ step_list(steps) }}

@@ -7,6 +7,8 @@ Environment variables:
   or GCA_AZURE_OPENAI_ENDPOINT (+ optional GCA_AZURE_OPENAI_API_VERSION) for a classic resource endpoint
 - foundry (pip install -e .[foundry]):
   GCA_FOUNDRY_PROJECT_ENDPOINT, GCA_FOUNDRY_MODEL
+- GCA_CRITIC_MODEL (optional, azure_openai only): a deployment from another model family on the same resource,
+  such as grok-4.7, for the critics that review drafts. Without it, critics use the main model.
 
 Credentials (Microsoft Entra ID only; no API keys):
 - GCA_AZURE_SUBSCRIPTION  use the Azure CLI account that owns this subscription, without changing the CLI's
@@ -20,6 +22,7 @@ from __future__ import annotations
 
 import os
 from typing import Any
+from urllib.parse import urlsplit
 
 PROVIDERS = ("scripted", "azure_openai", "foundry")
 CLI_TIMEOUT_SECONDS = 60
@@ -66,3 +69,38 @@ def make_live_client(provider: str) -> Any:
 def live_model_id(provider: str) -> str:
     variable = {"azure_openai": "GCA_AZURE_OPENAI_MODEL", "foundry": "GCA_FOUNDRY_MODEL"}.get(provider)
     return f"{provider}:{os.environ.get(variable, 'unknown') if variable else 'unknown'}"
+
+
+def make_critic_client(provider: str) -> tuple[Any, str] | None:
+    """A second model family for critics (ADR-007, ADR-008), if GCA_CRITIC_MODEL names one on the same resource.
+
+    Some families, such as grok-4.7, are served only through chat completions, so the critic uses that client.
+    """
+    model = os.environ.get("GCA_CRITIC_MODEL")
+    if provider != "azure_openai" or not model:
+        return None
+    from agent_framework.openai import OpenAIChatCompletionClient
+
+    base_url = os.environ.get("GCA_AZURE_OPENAI_BASE_URL")
+    if base_url:
+        client = OpenAIChatCompletionClient(model=model, base_url=base_url, credential=make_credential())
+    else:
+        client = OpenAIChatCompletionClient(model=model, azure_endpoint=_require("GCA_AZURE_OPENAI_ENDPOINT"),
+                                            api_version=os.environ.get("GCA_AZURE_OPENAI_API_VERSION"),
+                                            credential=make_credential())
+    return client, f"{provider}:{model}"
+
+
+def make_translator(provider: str) -> Any | None:
+    """Azure AI Translator on the same AI Services resource as the model, or GCA_TRANSLATOR_URL; None offline."""
+    if provider != "azure_openai":
+        return None
+    url = os.environ.get("GCA_TRANSLATOR_URL")
+    if not url:
+        base = os.environ.get("GCA_AZURE_OPENAI_BASE_URL") or os.environ.get("GCA_AZURE_OPENAI_ENDPOINT")
+        if not base:
+            return None
+        url = f"https://{urlsplit(base).netloc}/translator/text/v3.0/translate"
+    from ..core.translation import AzureTranslator
+
+    return AzureTranslator(url, make_credential())

@@ -1,14 +1,21 @@
-"""Supervisor workflow for the first slice (ADR-001): intake, the completeness agent node, the registrar gate.
+"""Supervisor workflow for the first slice (ADR-001): the Filing Completeness agent and the deficiency branch.
 
-One workflow instance runs per matter and is named after the case. At the registrar gate the run stops with a
-checkpoint and holds no compute; when the decision arrives, any process can resume it from that checkpoint.
+One workflow instance runs per matter and is named after the case. Wherever it waits, it stops with a checkpoint
+and holds no compute: at the registrar gate, for the claimant's reply to Form B or the end of its time limit, and at
+the judge's signature. When a decision or event arrives, any process can resume it from that checkpoint.
 """
 
 from __future__ import annotations
 
+import difflib
+import re
+import time
+import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from decimal import Decimal
+from typing import Any
 
 from agent_framework import (
     Executor,
@@ -21,10 +28,21 @@ from agent_framework import (
     register_checkpoint_type,
     response_handler,
 )
+from pydantic import BaseModel
 
+from ...core.audit import sha256_of
+from ...core.draw import draw, next_sequence
+from ...core.entropy import EntropyUnavailable
 from ...core.policy import Mode, Outcome, PolicyRequest
+from ...core.translation import TranslatorUnavailable
+from . import allocation as alloc
+from . import drafting, translation
 from .agent import AGENT_ACTOR, AGENT_ID, build_agent, parse_result, send_form_b
 from .models import (
+    AdmissibilityDecision,
+    AdmissibilityRequest,
+    AllocationDecision,
+    AllocationRequest,
     CompletenessResult,
     CompletenessStatus,
     Deficiency,
@@ -34,21 +52,100 @@ from .models import (
     Interest,
     MatterOutcome,
     MatterRef,
+    OppositionEvent,
+    OppositionRequest,
+    OrderDecision,
+    OrderRequest,
     Party,
+    RectificationEvent,
+    RectificationRequest,
+    ServiceEvent,
+    ServiceRequest,
+    SignatureDecision,
+    SignatureRequest,
+    Takeover,
 )
-from .rules import render_form_b, run_checklist
+from .rules import render_form_b, render_form_d, run_checklist
 from .runtime import Runtime
 
 for _type in (Filing, Party, Interest, MatterRef, GateRequest, GateDecision, MatterOutcome, CompletenessResult,
-              CompletenessStatus, Deficiency, Decimal):
+              CompletenessStatus, Deficiency, RectificationRequest, RectificationEvent, SignatureRequest,
+              SignatureDecision, AllocationRequest, AllocationDecision, OrderRequest, OrderDecision, ServiceRequest,
+              ServiceEvent, OppositionRequest, OppositionEvent, AdmissibilityRequest, AdmissibilityDecision, Takeover,
+              Decimal):
     register_checkpoint_type(_type)
 
 SYSTEM = {"kind": "system", "id": "supervisor", "role": "case supervisor"}
+INTAKE = {"kind": "system", "id": "intake", "role": "e-filing"}
 FORM_B_GATE = "form_b_approval"
+RECTIFICATION = "rectification"
+FORM_D_GATE = "form_d_signature"
+ALLOCATION_GATE = "allocation_approval"
+FORM_E_GATE = "form_e_signature"
+FORM_G_GATE = "form_g_signature"
+ADMISSIBILITY = "admissibility"
+SERVICE = "service"
+OPPOSITION = "opposition"
+REGISTRAR_GATE_ID = "registrar_gate"
+WAIT_ID = "rectification_wait"
+JUDGE_GATE_ID = "judge_gate"
+ALLOCATION_ID = "allocation"
+PRESIDENT_GATE_ID = "president_gate"
+DRAFTING_ID = "order_drafting"
+TRANSLATION_ID = "translation"
+ADMISSIBILITY_GATE_ID = "admissibility_gate"
+ORDER_GATE_ID = "order_gate"
+SERVICE_WAIT_ID = "service_wait"
+OPPOSITION_WAIT_ID = "opposition_wait"
 
 
 def workflow_name(case_id: str) -> str:
     return f"matter-{case_id}"
+
+
+def day(moment: str | datetime) -> str:
+    """A court date in words, for notices and orders: 2 December 2026."""
+    value = datetime.fromisoformat(moment) if isinstance(moment, str) else moment
+    return f"{value.day} {value:%B %Y}"
+
+
+def _flatten(value: Mapping[str, Any], prefix: str = "") -> dict[str, Any]:
+    flat: dict[str, Any] = {}
+    for key, item in value.items():
+        if isinstance(item, Mapping):
+            flat.update(_flatten(item, f"{prefix}{key}."))
+        else:
+            flat[f"{prefix}{key}"] = item
+    return flat
+
+
+def _changes(old: Mapping[str, Any], new: Mapping[str, Any]) -> dict[str, list[Any]]:
+    before, after = _flatten(old), _flatten(new)
+    return {key: [before.get(key), after.get(key)] for key in sorted(set(before) | set(after))
+            if before.get(key) != after.get(key)}
+
+
+def _append(rt: Runtime, case_id: str, field: str, item: dict[str, Any]) -> None:
+    rt.store.update(case_id, **{field: [*rt.store.get(case_id).get(field, []), item]})
+
+
+def _record_model_run(rt: Runtime, case_id: str, agent_id: str, response: Any, started: float,
+                      model: str | None = None) -> dict[str, Any]:
+    """Model, time and tokens of one agent run, for the case record and its audit event (WP-02)."""
+    usage = response.usage_details or {}
+    run = {"at": rt.clock().isoformat(), "agent": agent_id, "model": model or rt.model_id,
+           "seconds": round(time.perf_counter() - started, 2),
+           "input_tokens": usage.get("input_token_count"), "output_tokens": usage.get("output_token_count"),
+           "total_tokens": usage.get("total_token_count")}
+    _append(rt, case_id, "model_runs", run)
+    return run
+
+
+def _rectification_request(rt: Runtime, case_id: str, codes: list[str]) -> RectificationRequest:
+    sent_at = rt.clock()
+    deadline = sent_at + timedelta(days=rt.rules.rectification_days)
+    return RectificationRequest(case_id=case_id, codes=sorted(codes), sent_at=sent_at.isoformat(),
+                                deadline=deadline.isoformat())
 
 
 async def _needs_attention(rt: Runtime, ctx: WorkflowContext, case_id: str, reason: str,
@@ -57,6 +154,15 @@ async def _needs_attention(rt: Runtime, ctx: WorkflowContext, case_id: str, reas
     rt.transition(case_id, rt.graph.exception_state, actor=actor, summary=f"Passed to a court official: {reason}.")
     await ctx.yield_output(MatterOutcome(case_id=case_id, state=rt.graph.exception_state, detail=reason,
                                          next_step="A registrar handles the matter"))
+
+
+async def _refer(rt: Runtime, ctx: WorkflowContext, case_id: str, codes: list[str], summary: str) -> None:
+    """Ask a judge to decide on admissibility; the matter waits at the gate."""
+    request = AdmissibilityRequest(case_id=case_id, codes=codes, summary=summary)
+    rt.audit.append(case_id, "gate.requested", actor=SYSTEM, versions=rt.versions(), party_visible=True,
+                    summary="A judge was asked to decide whether the application is admissible.",
+                    details={"gate": ADMISSIBILITY, "role": request.role, "codes": codes})
+    await ctx.send_message(request, target_id=ADMISSIBILITY_GATE_ID)
 
 
 def _inconsistency(result: CompletenessResult, reported: set[str], rule_codes: set[str], rt: Runtime) -> str | None:
@@ -89,7 +195,112 @@ class Intake(Executor):
         rt.audit.append(filing.filing_id, "transition", actor=SYSTEM, summary="The court received the application.",
                         to_state=rt.graph.initial, trigger="filing_received", inputs=document,
                         versions=rt.versions(), party_visible=True)
-        await ctx.send_message(MatterRef(case_id=filing.filing_id))
+        await ctx.send_message(MatterRef(case_id=filing.filing_id), target_id=TRANSLATION_ID)
+
+    @handler
+    async def take_over(self, order: Takeover,
+                        ctx: WorkflowContext[MatterRef | RectificationRequest | AdmissibilityRequest,
+                                             MatterOutcome]) -> None:
+        """A registrar takes over a matter passed to an official and records the outcome of their own check."""
+        rt, case_id = self.rt, order.case_id
+        record = rt.store.get(case_id)
+        human = {"kind": "human", "id": order.by, "role": order.role}
+
+        async def refuse(reason: str) -> None:
+            await ctx.yield_output(MatterOutcome(case_id=case_id, state=record["state"], detail=reason))
+
+        if record["state"] != rt.graph.exception_state:
+            await refuse("The matter was not passed to an official.")
+            return
+        if order.role != "registrar":
+            await refuse("Only a registrar can take over a matter.")
+            return
+        allocated = any(a.get("status") == "approved" for a in record.get("allocations", []))
+        if (order.outcome == "redraft") != allocated:
+            await refuse("A redraft is possible only after allocation, and the other outcomes only before it.")
+            return
+        if order.outcome == "complete":
+            rt.transition(case_id, "Checked", actor=human, approver=human,
+                          summary="A registrar took over the matter and found the application complete.")
+            await ctx.send_message(MatterRef(case_id=case_id), target_id=ALLOCATION_ID)
+        elif order.outcome == "form_b":
+            codes = sorted(set(order.codes))
+            if not codes or not set(codes) <= rt.rules.rectifiable:
+                await refuse("Form B takes one or more rectifiable items, D01 to D07.")
+                return
+            rounds = len(record.get("rectifications", []))
+            sent = send_form_b(rt, case_id, codes, actor=human, approver=human,
+                               idempotency_key=f"{case_id}:form_b:official:{rounds}")
+            rt.transition(case_id, "AwaitingRectification", actor=human, approver=human,
+                          summary="A registrar took over the matter and sent a request to complete or rectify the "
+                                  "application (Form B).")
+            wait = _rectification_request(rt, case_id, codes)
+            await ctx.yield_output(MatterOutcome(case_id=case_id, state="AwaitingRectification", notice_sent=sent,
+                                                 detail=f"Form B sent for {', '.join(codes)}."))
+            await ctx.send_message(wait, target_id=WAIT_ID)
+        elif order.outcome == "refer":
+            rt.transition(case_id, "ReferredToJudge", actor=human, approver=human,
+                          summary="A registrar took over the matter and referred it to a judge.")
+            await _refer(rt, ctx, case_id, ["X01"], "Referred by a registrar.")
+        else:
+            rt.transition(case_id, "Allocated", actor=human, approver=human,
+                          summary="A registrar took over the matter and asked for the order to be drafted again.")
+            await ctx.send_message(MatterRef(case_id=case_id), target_id=DRAFTING_ID)
+
+
+class Translation(Executor):
+    """Machine translation of the claimant's free text into a Lithuanian working copy (ADR-006, tier 1)."""
+
+    def __init__(self, rt: Runtime) -> None:
+        super().__init__(TRANSLATION_ID)
+        self.rt = rt
+
+    @handler
+    async def translate(self, ref: MatterRef, ctx: WorkflowContext[MatterRef]) -> None:
+        rt, case_id = self.rt, ref.case_id
+        document = rt.store.get(case_id)["document"]
+        if not translation.needs_translation(document):
+            await ctx.send_message(MatterRef(case_id=case_id), target_id=AGENT_ID)
+            return
+        actor, versions = translation.AGENT_ACTOR, rt.versions(translation.AGENT_ID)
+        decision = rt.engine.evaluate(PolicyRequest(translation.AGENT_ID, "translate_text", case_id,
+                                                    {"case_id": case_id}))
+        rt.audit.append(case_id, "policy.decision", actor=actor, summary=decision.reason,
+                        action_class=decision.action_class.value if decision.action_class else None,
+                        decision=decision.outcome.value,
+                        versions={**versions, "policy_version": decision.policy_version},
+                        details={"tool": "translate_text"})
+        if decision.outcome is Outcome.DENY:
+            await ctx.send_message(MatterRef(case_id=case_id), target_id=AGENT_ID)
+            return
+        started = time.perf_counter()
+        try:
+            result = await translation.translate_application(rt, document)
+        except TranslatorUnavailable as exc:
+            rt.audit.append(case_id, "agent.unavailable", actor=SYSTEM, versions=versions,
+                            summary=f"Machine translation was unavailable ({exc}). The registrar reads the original.")
+            await ctx.send_message(MatterRef(case_id=case_id), target_id=AGENT_ID)
+            return
+        result["seconds"] = round(time.perf_counter() - started, 2)
+        rt.store.update(case_id, translation=result)
+        rt.audit.append(case_id, "tool.call", actor=actor, summary="translate_text executed", action_class="TRANSFORM",
+                        inputs={f: e["original"] for f, e in result["fields"].items()},
+                        outputs={f: e["lt"] for f, e in result["fields"].items()}, versions=versions,
+                        details={"tool": "translate_text", "engine": result["engine"],
+                                 "characters": result["characters"]})
+        detected = result["detected"] or ""
+        language = translation.LANGUAGE_NAMES.get(detected, detected or "another language")
+        details = {key: result[key] for key in ("engine", "glossary_version", "declared", "detected", "original_hash",
+                                                "characters", "certified_review")}
+        if result["blocked"]:
+            rt.audit.append(case_id, "translation.withheld", actor=actor, versions=versions, details=details,
+                            summary="The machine translation was withheld: a number, a reference or a name did not "
+                                    "survive it. The registrar reads the original.")
+        else:
+            rt.transition(case_id, "Translated", actor=actor, details=details,
+                          summary=f"An AI agent translated the claimant's free text from {language} into Lithuanian: "
+                                  "a machine translation, as a working copy. The original is authoritative.")
+        await ctx.send_message(MatterRef(case_id=case_id), target_id=AGENT_ID)
 
 
 class CompletenessCheck(Executor):
@@ -100,7 +311,9 @@ class CompletenessCheck(Executor):
         self.rt = rt
 
     @handler
-    async def check(self, ref: MatterRef, ctx: WorkflowContext[GateRequest, MatterOutcome]) -> None:
+    async def check(self, ref: MatterRef,
+                    ctx: WorkflowContext[GateRequest | RectificationRequest | MatterRef | AdmissibilityRequest,
+                                         MatterOutcome]) -> None:
         rt, case_id = self.rt, ref.case_id
         mode = rt.engine.mode_for(AGENT_ID)
         if mode is Mode.SUSPENDED:
@@ -108,6 +321,8 @@ class CompletenessCheck(Executor):
             return
 
         agent, guard = build_agent(rt)
+        notices_before = sum(m["kind"] == "form_b_notice" for m in rt.store.outbox(case_id))
+        started = time.perf_counter()
         try:
             response = await agent.run(
                 f"Case ID: {case_id}\nCheck this application for a European Payment Order for completeness.",
@@ -116,6 +331,7 @@ class CompletenessCheck(Executor):
         except Exception as exc:
             await _needs_attention(rt, ctx, case_id, f"the model service failed ({type(exc).__name__})")
             return
+        model_run = _record_model_run(rt, case_id, AGENT_ID, response, started)
         denials = guard.denials.get(case_id, 0)
         if denials >= rt.deny_threshold:
             await _needs_attention(rt, ctx, case_id, f"{denials} out-of-policy actions by the agent were blocked")
@@ -135,17 +351,15 @@ class CompletenessCheck(Executor):
 
         rt.store.update(case_id, completeness=result.model_dump(mode="json"))
         rt.transition(case_id, "Checked", actor=AGENT_ACTOR, outputs=result.model_dump(mode="json"),
-                      summary="An AI agent checked the application for completeness.")
+                      summary="An AI agent checked the application for completeness.",
+                      details={"model_run": model_run})
         if result.status is CompletenessStatus.COMPLETE:
-            await ctx.yield_output(MatterOutcome(case_id=case_id, state="Checked",
-                                                 detail="The application is complete.",
-                                                 next_step="Allocation to a judge (next slice)"))
+            await ctx.send_message(MatterRef(case_id=case_id), target_id=ALLOCATION_ID)
             return
         if result.status is CompletenessStatus.REFER_TO_JUDGE:
             rt.transition(case_id, "ReferredToJudge", actor=AGENT_ACTOR,
                           summary="The application was referred to a judge: it may not be a cross-border case.")
-            await ctx.yield_output(MatterOutcome(case_id=case_id, state="ReferredToJudge", detail=result.summary,
-                                                 next_step="A judge decides on admissibility"))
+            await _refer(rt, ctx, case_id, sorted(reported), result.summary)
             return
 
         codes = sorted(reported)
@@ -156,16 +370,20 @@ class CompletenessCheck(Executor):
                                                      "proposal is kept for comparison")
             return
         if mode is Mode.POST_REVIEW:
-            if not any(m["kind"] == "form_b_notice" for m in rt.store.outbox(case_id)):
+            sent = [m for m in rt.store.outbox(case_id) if m["kind"] == "form_b_notice"]
+            if len(sent) <= notices_before:
                 await _needs_attention(rt, ctx, case_id, "the agent found deficiencies but sent no Form B")
                 return
             rt.transition(case_id, "AwaitingRectification", actor=AGENT_ACTOR,
                           summary="An AI agent sent a request to complete or rectify the application (Form B). "
                                   "A registrar will review it.")
+            wait = _rectification_request(rt, case_id, sent[-1]["payload"]["codes"])
             await ctx.yield_output(MatterOutcome(case_id=case_id, state="AwaitingRectification", notice_sent=True,
                                                  detail=f"Form B sent for {', '.join(codes)}; registrar review "
                                                         "pending.",
-                                                 next_step="The claimant completes or rectifies the application"))
+                                                 next_step=f"The claimant has until {day(wait.deadline)} to complete "
+                                                           "or rectify the application"))
+            await ctx.send_message(wait, target_id=WAIT_ID)
             return
 
         pending = rt.store.proposals(case_id, tool="send_form_b_notice", status="pending_approval")
@@ -183,14 +401,14 @@ class CompletenessCheck(Executor):
                         summary=f"A {role} was asked to approve a request to complete or rectify the application.",
                         details={"gate": FORM_B_GATE, "proposal_id": request.proposal_id, "role": role,
                                  "security_events": denials})
-        await ctx.send_message(request)
+        await ctx.send_message(request, target_id=REGISTRAR_GATE_ID)
 
 
 class RegistrarGate(Executor):
     """Human gate: waits, without compute, for a decision from the approver role."""
 
     def __init__(self, rt: Runtime) -> None:
-        super().__init__("registrar_gate")
+        super().__init__(REGISTRAR_GATE_ID)
         self.rt = rt
 
     @handler
@@ -199,7 +417,7 @@ class RegistrarGate(Executor):
 
     @response_handler
     async def decided(self, request: GateRequest, decision: GateDecision,
-                      ctx: WorkflowContext[None, MatterOutcome]) -> None:
+                      ctx: WorkflowContext[RectificationRequest, MatterOutcome]) -> None:
         rt, case_id = self.rt, request.case_id
         if rt.store.get(case_id)["state"] != "Deficient":
             await ctx.yield_output(MatterOutcome(case_id=case_id, state=rt.store.get(case_id)["state"],
@@ -233,17 +451,672 @@ class RegistrarGate(Executor):
                                      "approved" if decision.decision == "approve" else "amended")
         rt.transition(case_id, "AwaitingRectification", actor=human, approver=human,
                       summary="A registrar approved the request to complete or rectify the application (Form B).")
+        wait = _rectification_request(rt, case_id, codes)
         await ctx.yield_output(MatterOutcome(
             case_id=case_id, state="AwaitingRectification", notice_sent=sent,
             detail=f"Form B sent for {', '.join(codes)}.",
-            next_step=f"The claimant has {rt.rules.rectification_days} days to complete or rectify the application"))
+            next_step=f"The claimant has until {day(wait.deadline)} to complete or rectify the application"))
+        await ctx.send_message(wait, target_id=WAIT_ID)
+
+
+class RectificationWait(Executor):
+    """Event and timer wait (ADR-001). Holds no compute until the claimant replies or the time limit passes."""
+
+    def __init__(self, rt: Runtime) -> None:
+        super().__init__(WAIT_ID)
+        self.rt = rt
+
+    @handler
+    async def wait(self, request: RectificationRequest, ctx: WorkflowContext) -> None:
+        await ctx.request_info(request, RectificationEvent)
+
+    @response_handler
+    async def resumed(self, request: RectificationRequest, event: RectificationEvent,
+                      ctx: WorkflowContext[MatterRef | SignatureRequest, MatterOutcome]) -> None:
+        rt, case_id = self.rt, request.case_id
+        state = rt.store.get(case_id)["state"]
+        if state != "AwaitingRectification":
+            await ctx.yield_output(MatterOutcome(case_id=case_id, state=state,
+                                                 detail="This event was already applied."))
+        elif event.kind == "rectified":
+            await self._rectified(event.document, ctx, case_id)
+        elif rt.clock() < datetime.fromisoformat(request.deadline):
+            await ctx.request_info(request, RectificationEvent)  # too early: the claimant still has time
+        else:
+            await self._time_limit_passed(request, ctx)
+
+    async def _rectified(self, document: Filing | None, ctx: WorkflowContext, case_id: str) -> None:
+        rt = self.rt
+        if document is None or document.filing_id != case_id:
+            await _needs_attention(rt, ctx, case_id, "the reply to Form B is not an application for this case")
+            return
+        new = document.model_dump(mode="json")
+        changes = _changes(rt.store.get(case_id)["document"], new)
+        _append(rt, case_id, "rectifications", {"at": rt.clock().isoformat(), "changes": changes})
+        rt.store.update(case_id, document=new, completeness=None)
+        rt.transition(case_id, "Received", actor=INTAKE, outputs=new, details={"changed_fields": sorted(changes)},
+                      summary="The court received the completed or rectified application.")
+        await ctx.send_message(MatterRef(case_id=case_id), target_id=TRANSLATION_ID)
+
+    async def _time_limit_passed(self, request: RectificationRequest, ctx: WorkflowContext) -> None:
+        rt, case_id = self.rt, request.case_id
+        draft_id = f"draft-{uuid.uuid4().hex[:12]}"
+        draft = render_form_d(rt.templates["form_d_rejection"], case_id=case_id, codes=request.codes, rules=rt.rules,
+                              court=rt.store.get(case_id)["document"]["court"], form_b_date=day(request.sent_at))
+        _append(rt, case_id, "drafts", {"draft_id": draft_id, "order": "Form D", "text": draft,
+                                        "status": "awaiting_signature", "created": rt.clock().isoformat()})
+        rt.transition(case_id, "RejectionDrafted", actor=SYSTEM, outputs={"draft": draft},
+                      summary="The time limit passed without a reply. The court system drafted a rejection "
+                              "(Form D) from the case record.")
+        signature = SignatureRequest(case_id=case_id, draft_id=draft_id, draft=draft, codes=request.codes,
+                                     summary=f"No reply to the Form B request of {day(request.sent_at)} "
+                                             f"by {day(request.deadline)}.")
+        rt.audit.append(case_id, "gate.requested", actor=SYSTEM, versions=rt.versions(), party_visible=True,
+                        summary="A judge was asked to sign the rejection (Form D).",
+                        details={"gate": FORM_D_GATE, "draft_id": draft_id, "role": signature.role})
+        await ctx.send_message(signature, target_id=JUDGE_GATE_ID)
+
+
+def _set_draft(rt: Runtime, case_id: str, draft_id: str, **fields: Any) -> None:
+    drafts = rt.store.get(case_id).get("drafts", [])
+    for draft in drafts:
+        if draft["draft_id"] == draft_id:
+            draft.update(fields)
+    rt.store.update(case_id, drafts=drafts)
+
+
+@dataclass(frozen=True)
+class SignedOrder:
+    """What signing an order drafted by code does: the state it needs and leads to, and what is sent."""
+
+    order: str
+    noun: str
+    source_state: str
+    target_state: str
+    outbox_kind: str
+    signed: str
+    sent: str
+    next_step: str
+
+
+SIGNED_ORDERS = {
+    FORM_D_GATE: SignedOrder("Form D", "rejection", "RejectionDrafted", "Rejected", "form_d_rejection",
+                             "A judge signed the rejection of the application (Form D).",
+                             "The signed rejection (Form D) was sent to the claimant.",
+                             "None: the procedure has ended. The claimant may make a new application (Article 11(3))"),
+    FORM_G_GATE: SignedOrder("Form G", "declaration of enforceability", "Served", "Enforceable",
+                             "form_g_enforceability",
+                             "A judge signed the declaration of enforceability (Form G).",
+                             "The declaration of enforceability (Form G) was sent to the claimant.",
+                             "The claimant can have the order enforced in any Member State (Article 19)"),
+}
+
+
+class JudgeGate(Executor):
+    """Human gate for orders drafted by code (Forms D and G). Only a judge signs: no agent holds a signing tool."""
+
+    def __init__(self, rt: Runtime) -> None:
+        super().__init__(JUDGE_GATE_ID)
+        self.rt = rt
+
+    @handler
+    async def open(self, request: SignatureRequest, ctx: WorkflowContext) -> None:
+        await ctx.request_info(request, SignatureDecision)
+
+    @response_handler
+    async def decided(self, request: SignatureRequest, decision: SignatureDecision,
+                      ctx: WorkflowContext[None, MatterOutcome]) -> None:
+        rt, case_id, kind = self.rt, request.case_id, SIGNED_ORDERS[request.gate]
+        state = rt.store.get(case_id)["state"]
+        if state != kind.source_state:
+            await ctx.yield_output(MatterOutcome(case_id=case_id, state=state,
+                                                 detail="This decision was already applied."))
+            return
+        human = {"kind": "human", "id": decision.by, "role": decision.role}
+        rt.audit.append(case_id, "gate.decided", actor=human, approver=human, decision=decision.decision,
+                        inputs=decision.model_dump(), versions=rt.versions(), party_visible=True,
+                        summary=f"A {decision.role} reviewed the draft {kind.noun} (decision: {decision.decision}).",
+                        details={"gate": request.gate, "draft_id": request.draft_id})
+        if decision.role != request.role:
+            _set_draft(rt, case_id, request.draft_id, status="not_signed")
+            await _needs_attention(rt, ctx, case_id, f"the decision came from '{decision.role}', not '{request.role}'")
+            return
+        if decision.decision == "decline":
+            _set_draft(rt, case_id, request.draft_id, status="declined")
+            await _needs_attention(rt, ctx, case_id, f"the judge did not sign the {kind.noun}", actor=human)
+            return
+
+        signed_at = rt.clock().isoformat()
+        # A stand-in for a qualified electronic signature: a receipt binding the text, the judge and the time.
+        receipt = sha256_of({"draft_id": request.draft_id, "draft": request.draft, "signed_by": decision.by,
+                             "signed_at": signed_at})
+        _set_draft(rt, case_id, request.draft_id, status="signed", signed_by=decision.by, signed_at=signed_at,
+                   signature_receipt=receipt)
+        rt.transition(case_id, kind.target_state, actor=human, approver=human, summary=kind.signed,
+                      details={"draft_id": request.draft_id, "signature_receipt": receipt})
+        text = f"{request.draft.rstrip()}\n\nSigned by a judge on {day(signed_at)}. Signature receipt {receipt[:16]}.\n"
+        sent = rt.store.send(case_id, kind.outbox_kind,
+                             {"to": "claimant", "codes": request.codes, "text": text, "signature_receipt": receipt},
+                             idempotency_key=f"{case_id}:{kind.outbox_kind}:{request.draft_id}")
+        if sent:
+            rt.audit.append(case_id, "notice.sent", actor=SYSTEM, approver=human, action_class="ACT",
+                            summary=kind.sent, outputs={"text": text}, versions=rt.versions(), party_visible=True,
+                            details={"order": kind.order, "draft_id": request.draft_id})
+        await ctx.yield_output(MatterOutcome(case_id=case_id, state=kind.target_state, notice_sent=sent,
+                                             detail=kind.signed, next_step=kind.next_step))
+
+
+def _update_allocation(rt: Runtime, case_id: str, sequence: int, **fields: Any) -> None:
+    allocations = rt.store.get(case_id).get("allocations", [])
+    for allocation in allocations:
+        if allocation["sequence"] == sequence:
+            allocation.update(fields)
+    rt.store.update(case_id, allocations=allocations)
+
+
+class Allocation(Executor):
+    """The draw service selects a judge (ADR-004); the Allocation agent explains the result and proposes it."""
+
+    def __init__(self, rt: Runtime) -> None:
+        super().__init__(ALLOCATION_ID)
+        self.rt = rt
+
+    async def _draw(self, case_id: str, pool: list[dict[str, Any]], context: dict[str, Any]) -> dict[str, Any]:
+        """Draw with the configured source; if it fails, record that in the ledger and fall back to the witness."""
+        rt = self.rt
+        sources = [rt.entropy] if rt.entropy is rt.witness else [rt.entropy, rt.witness]
+        error: EntropyUnavailable | None = None
+        for source in sources:
+            sequence = next_sequence(rt.ledger, case_id)
+            try:
+                return await draw(rt.ledger, source, subject=case_id, sequence=sequence, pool=pool, context=context)
+            except EntropyUnavailable as exc:
+                rt.ledger.append("draw.abandoned", {"subject": case_id, "sequence": sequence, "source": source.name,
+                                                    "reason": str(exc)})
+                error = exc
+        raise error or EntropyUnavailable("no source of randomness")
+
+    async def _explain(self, case_id: str, bundle: dict[str, Any],
+                       ctx: WorkflowContext) -> tuple[str, str, str | None] | None:
+        """The agent's explanation and proposal, or a template one. None when the matter went to an official."""
+        rt = self.rt
+        facts = alloc.result_facts(rt.store.get(case_id)["allocations"][-1])
+        mode = rt.engine.mode_for(alloc.AGENT_ID)
+        if mode is Mode.SUSPENDED:
+            return alloc.template_explanation(facts), "template", None
+        agent, guard = alloc.build_agent(rt)
+        before = len(rt.store.proposals(case_id, tool="propose_allocation"))
+        started = time.perf_counter()
+        try:
+            response = await agent.run(f"Case ID: {case_id}\nExplain the allocation draw and propose its result to "
+                                       "the court president.", function_invocation_kwargs={"case_id": case_id})
+        except Exception as exc:
+            rt.audit.append(case_id, "agent.unavailable", actor=SYSTEM, versions=rt.versions(alloc.AGENT_ID),
+                            summary=f"The Allocation agent was unavailable ({type(exc).__name__}); the court system "
+                                    "wrote the explanation from a template.")
+            return alloc.template_explanation(facts), "template", None
+        _record_model_run(rt, case_id, alloc.AGENT_ID, response, started)
+        if guard.denials.get(case_id, 0) >= rt.deny_threshold:
+            await _needs_attention(rt, ctx, case_id, "repeated out-of-policy actions by the Allocation agent")
+            return None
+        proposals = rt.store.proposals(case_id, tool="propose_allocation")[before:]
+        try:
+            answer = alloc.parse_answer(response.text, case_id)
+        except ValueError:
+            answer = None
+        named = {p["arguments"].get("judge_id") for p in proposals} | ({answer.judge_id} if answer else set())
+        if named - {bundle["outcome"]}:
+            await _needs_attention(rt, ctx, case_id, "the Allocation agent proposed a judge the draw did not select")
+            return None
+        if answer is None or mode is Mode.SHADOW:
+            return alloc.template_explanation(facts), "template", None
+        return answer.explanation, "model", proposals[-1]["proposal_id"] if proposals else None
+
+    @handler
+    async def allocate(self, ref: MatterRef, ctx: WorkflowContext[AllocationRequest, MatterOutcome]) -> None:
+        rt, case_id = self.rt, ref.case_id
+        record = rt.store.get(case_id)
+        rejected = {a["judge_id"]: a["ground"] for a in record.get("allocations", []) if a.get("status") == "rejected"}
+        pool, rows = alloc.eligibility(rt.roster, rt.allocation_rules, record["document"], case_id, rt.clock().date(),
+                                       rejected)
+        if not pool:
+            await _needs_attention(rt, ctx, case_id, "no judge is eligible to hear the case")
+            return
+        context = {"rules_version": rt.allocation_rules.version, "roster_snapshot": rt.roster["snapshot"],
+                   "roster_hash": sha256_of(rt.roster), "court_date": rt.clock().date().isoformat()}
+        try:
+            bundle = await self._draw(case_id, pool, context)
+        except EntropyUnavailable as exc:
+            await _needs_attention(rt, ctx, case_id, f"the draw could not get its randomness ({exc})")
+            return
+        entropy = bundle["entropy"]
+        _append(rt, case_id, "allocations", {
+            "sequence": bundle["sequence"], "judge_id": bundle["outcome"],
+            "label": alloc.judge_label(bundle["outcome"]), "status": "drawn", "at": rt.clock().isoformat(),
+            "bundle": bundle, "pool": pool, "eligibility": rows})
+        rt.audit.append(case_id, "allocation.drawn", actor=alloc.DRAW_SERVICE, versions=rt.versions(alloc.AGENT_ID),
+                        party_visible=True, outputs=bundle,
+                        summary=f"A judge was selected by a verifiable random draw among {bundle['pool_size']} "
+                                f"eligible judges ({entropy['source']} round {entropy['round']}).",
+                        details={"sequence": bundle["sequence"], "judge_id": bundle["outcome"],
+                                 "pool_size": bundle["pool_size"], "entropy_source": entropy["source"],
+                                 "entropy_round": entropy["round"], "commit_seq": bundle["commit"]["seq"],
+                                 "reveal_seq": bundle["reveal"]["seq"]})
+        explained = await self._explain(case_id, bundle, ctx)
+        if explained is None:
+            return
+        explanation, source, proposal_id = explained
+        _update_allocation(rt, case_id, bundle["sequence"], explanation=explanation, explanation_source=source)
+        label = alloc.judge_label(bundle["outcome"])
+        rt.transition(case_id, "AllocationProposed", actor=alloc.AGENT_ACTOR if source == "model" else SYSTEM,
+                      summary=f"{label} was proposed to hear the case, with a proof of the draw.",
+                      details={"sequence": bundle["sequence"], "judge_id": bundle["outcome"],
+                               "explanation_source": source})
+        facts = alloc.result_facts(rt.store.get(case_id)["allocations"][-1])
+        request = AllocationRequest(
+            case_id=case_id, sequence=bundle["sequence"], judge_id=bundle["outcome"], judge_label=label,
+            explanation=explanation, explanation_source=source, proposal_id=proposal_id,
+            pool_size=bundle["pool_size"], chance_percent=facts["chance_percent"], entropy_source=entropy["source"],
+            entropy_round=entropy["round"])
+        rt.audit.append(case_id, "gate.requested", actor=SYSTEM, versions=rt.versions(), party_visible=True,
+                        summary="The court president was asked to approve the allocation.",
+                        details={"gate": ALLOCATION_GATE, "role": request.role, "sequence": request.sequence,
+                                 "proposal_id": proposal_id})
+        await ctx.send_message(request, target_id=PRESIDENT_GATE_ID)
+
+
+class PresidentGate(Executor):
+    """Human gate: the court president approves, or rejects on a closed-list ground and a new draw follows."""
+
+    def __init__(self, rt: Runtime) -> None:
+        super().__init__(PRESIDENT_GATE_ID)
+        self.rt = rt
+
+    @handler
+    async def open(self, request: AllocationRequest, ctx: WorkflowContext) -> None:
+        await ctx.request_info(request, AllocationDecision)
+
+    @response_handler
+    async def decided(self, request: AllocationRequest, decision: AllocationDecision,
+                      ctx: WorkflowContext[MatterRef, MatterOutcome]) -> None:
+        rt, case_id = self.rt, request.case_id
+        state = rt.store.get(case_id)["state"]
+        if state != "AllocationProposed":
+            await ctx.yield_output(MatterOutcome(case_id=case_id, state=state,
+                                                 detail="This decision was already applied."))
+            return
+        if decision.decision == "reject" and decision.ground is None and decision.role == request.role:
+            await ctx.request_info(request, AllocationDecision)  # a rejection needs a ground from the closed list
+            return
+        human = {"kind": "human", "id": decision.by, "role": decision.role}
+        grounds = rt.allocation_rules.grounds
+        rt.audit.append(case_id, "gate.decided", actor=human, approver=human, decision=decision.decision,
+                        inputs=decision.model_dump(), versions=rt.versions(), party_visible=True,
+                        summary=f"The court president reviewed the proposed allocation (decision: "
+                                f"{decision.decision}).",
+                        details={"gate": request.gate, "sequence": request.sequence, "ground": decision.ground})
+        if decision.role != request.role:
+            await _needs_attention(rt, ctx, case_id, f"the decision came from '{decision.role}', not '{request.role}'")
+            return
+        body = {"subject": case_id, "sequence": request.sequence, "judge_id": request.judge_id, "by": decision.by}
+        if decision.decision == "approve":
+            written = rt.ledger.append("allocation.approved", body)
+            _update_allocation(rt, case_id, request.sequence, status="approved", decided_by=decision.by,
+                               decided_at=rt.clock().isoformat(), ledger_seq=written["seq"])
+            rt.store.update(case_id, judge=request.judge_id)
+            rt.transition(case_id, "Allocated", actor=human, approver=human,
+                          summary=f"The court president approved the allocation to {request.judge_label}.",
+                          details={"sequence": request.sequence, "judge_id": request.judge_id,
+                                   "ledger_seq": written["seq"]})
+            await ctx.send_message(MatterRef(case_id=case_id), target_id=DRAFTING_ID)
+            return
+        written = rt.ledger.append("allocation.rejected", {**body, "ground": decision.ground})
+        _update_allocation(rt, case_id, request.sequence, status="rejected", ground=decision.ground,
+                           decided_by=decision.by, decided_at=rt.clock().isoformat(), ledger_seq=written["seq"])
+        rt.transition(case_id, "Checked", actor=human, approver=human,
+                      summary=f"The court president rejected the allocation ({grounds[decision.ground].lower()}). "
+                              "A new draw excludes that judge.",
+                      details={"sequence": request.sequence, "ground": decision.ground, "ledger_seq": written["seq"]})
+        await ctx.send_message(MatterRef(case_id=case_id), target_id=ALLOCATION_ID)
+
+
+def _sentences(text: str) -> list[str]:
+    return [part for part in re.split(r"(?<=[.;:])\s+", text.strip()) if part]
+
+
+class OrderDrafting(Executor):
+    """Agent node with a bounded reflection loop (ADR-007): draft, verify, critique, and revise at most twice."""
+
+    def __init__(self, rt: Runtime) -> None:
+        super().__init__(DRAFTING_ID)
+        self.rt = rt
+
+    async def _critique(self, case_id: str, document: dict[str, Any], answer: drafting.DraftAnswer) -> list[str]:
+        rt = self.rt
+        started = time.perf_counter()
+        try:
+            response = await drafting.build_critic(rt).run(drafting.critic_prompt(document, answer))
+        except Exception as exc:
+            return [f"the critic was unavailable ({type(exc).__name__})"]
+        _record_model_run(rt, case_id, drafting.CRITIC_ID, response, started, model=rt.critic_model_id)
+        return drafting.parse_issues(response.text)
+
+    @handler
+    async def draft(self, ref: MatterRef, ctx: WorkflowContext[OrderRequest, MatterOutcome]) -> None:
+        rt, case_id = self.rt, ref.case_id
+        if rt.engine.mode_for(drafting.AGENT_ID) is Mode.SUSPENDED:
+            await _needs_attention(rt, ctx, case_id, "the Order Drafting agent is suspended: the judge drafts "
+                                                     "the order")
+            return
+        record = rt.store.get(case_id)
+        document = record["document"]
+        agent, guard = drafting.build_agent(rt)
+        issues: list[str] = []
+        answer: drafting.DraftAnswer | None = None
+        checks: list[dict[str, Any]] = []
+        for attempt in range(1, drafting.MAX_REVISIONS + 2):
+            prompt = f"Case ID: {case_id}\nDraft the description of the claim for the European order for payment."
+            if issues:
+                prompt += "\nA review of your previous draft found these issues. Fix every one of them:\n"
+                prompt += "\n".join(f"- {issue}" for issue in issues)
+            started = time.perf_counter()
+            try:
+                response = await agent.run(prompt, function_invocation_kwargs={"case_id": case_id})
+            except Exception as exc:
+                await _needs_attention(rt, ctx, case_id, f"the model service failed ({type(exc).__name__})")
+                return
+            _record_model_run(rt, case_id, drafting.AGENT_ID, response, started)
+            if guard.denials.get(case_id, 0) >= rt.deny_threshold:
+                await _needs_attention(rt, ctx, case_id, "repeated out-of-policy actions by the Order Drafting agent")
+                return
+            try:
+                answer = drafting.parse_answer(response.text, case_id)
+            except ValueError as exc:
+                answer, checks, issues = None, [], [str(exc)]
+            else:
+                checks = drafting.verify_draft(answer, document, rt.order_rules)
+                issues = [f"{check['name']}: {check['detail']}" for check in checks if not check["ok"]]
+                if not issues:
+                    issues = await self._critique(case_id, document, answer)
+            rt.audit.append(case_id, "draft.reviewed", actor=SYSTEM, versions=rt.versions(drafting.AGENT_ID),
+                            summary=f"Draft {attempt} of the order was checked: "
+                                    + (f"{len(issues)} issue(s) found." if issues else "no issues found."),
+                            details={"round": attempt, "issues": issues, "critic_model": rt.critic_model_id})
+            if not issues:
+                break
+        if issues or answer is None:
+            await _needs_attention(rt, ctx, case_id, f"the draft order still had {len(issues)} issue(s) after "
+                                                     f"{drafting.MAX_REVISIONS} revisions")
+            return
+
+        prefilled = drafting.prefill(record, rt.order_rules, rt.clock().date())
+        text = drafting.render_order(rt.templates["form_e_order"], prefilled, answer.claim_summary.text,
+                                     answer.citations, rt.order_rules, draft=True)
+        draft_id = f"draft-{uuid.uuid4().hex[:12]}"
+        fields = drafting.order_fields(prefilled, answer, rt.order_rules)
+        _append(rt, case_id, "drafts", {
+            "draft_id": draft_id, "order": "Form E", "text": text, "status": "awaiting_signature",
+            "created": rt.clock().isoformat(), "prefilled": prefilled, "claim_summary": answer.claim_summary.text,
+            "sources": answer.claim_summary.sources, "citations": answer.citations, "checks": checks,
+            "fields": fields, "critic_model": rt.critic_model_id, "rounds": attempt})
+        rt.transition(case_id, "OrderDrafted", actor=drafting.AGENT_ACTOR, outputs={"draft": text},
+                      summary="An AI agent drafted the order for payment (Form E) for the judge's signature.",
+                      details={"draft_id": draft_id, "rounds": attempt, "critic_model": rt.critic_model_id})
+        request = OrderRequest(
+            case_id=case_id, judge_id=record["judge"], draft_id=draft_id, draft=text, fields=fields,
+            claim_summary=answer.claim_summary.text, citations=answer.citations, checks=checks,
+            critic_model=rt.critic_model_id, rounds=attempt)
+        rt.audit.append(case_id, "gate.requested", actor=SYSTEM, versions=rt.versions(), party_visible=True,
+                        summary="The judge assigned to the case was asked to review and sign the order for payment "
+                                "(Form E).",
+                        details={"gate": FORM_E_GATE, "draft_id": draft_id, "role": "judge",
+                                 "judge_id": record["judge"]})
+        await ctx.send_message(request, target_id=ORDER_GATE_ID)
+
+
+class OrderGate(Executor):
+    """Human gate for the order: only the judge assigned to the case signs, after confirming each critical field."""
+
+    def __init__(self, rt: Runtime) -> None:
+        super().__init__(ORDER_GATE_ID)
+        self.rt = rt
+
+    @handler
+    async def open(self, request: OrderRequest, ctx: WorkflowContext) -> None:
+        await ctx.request_info(request, OrderDecision)
+
+    @response_handler
+    async def decided(self, request: OrderRequest, decision: OrderDecision,
+                      ctx: WorkflowContext[ServiceRequest, MatterOutcome]) -> None:
+        rt, case_id = self.rt, request.case_id
+        state = rt.store.get(case_id)["state"]
+        if state != "OrderDrafted":
+            await ctx.yield_output(MatterOutcome(case_id=case_id, state=state,
+                                                 detail="This decision was already applied."))
+            return
+        critical = {field["key"] for field in request.fields if field["critical"]}
+        if decision.decision == "sign" and not critical <= set(decision.confirmed):
+            await ctx.request_info(request, OrderDecision)  # every critical field needs an explicit confirmation
+            return
+        human = {"kind": "human", "id": decision.by, "role": decision.role}
+        rt.audit.append(case_id, "gate.decided", actor=human, approver=human, decision=decision.decision,
+                        inputs=decision.model_dump(), versions=rt.versions(), party_visible=True,
+                        summary=f"A {decision.role} reviewed the draft order for payment (decision: "
+                                f"{decision.decision}).",
+                        details={"gate": request.gate, "draft_id": request.draft_id,
+                                 "confirmed": sorted(decision.confirmed)})
+        if decision.role != request.role or decision.by != request.judge_id:
+            _set_draft(rt, case_id, request.draft_id, status="not_signed")
+            await _needs_attention(rt, ctx, case_id, f"only the judge assigned to the case ({request.judge_id}) can "
+                                                     f"sign the order, not {decision.by} ({decision.role})")
+            return
+        if decision.decision == "decline":
+            _set_draft(rt, case_id, request.draft_id, status="declined")
+            await _needs_attention(rt, ctx, case_id, "the judge declined to sign the draft order", actor=human)
+            return
+
+        summary = (decision.claim_summary or request.claim_summary).strip()
+        edited = summary != request.claim_summary.strip()
+        if edited:
+            diff = "\n".join(difflib.unified_diff(_sentences(request.claim_summary), _sentences(summary), "agent",
+                                                  "judge", lineterm="", n=0))
+            rt.audit.append(case_id, "draft.edited", actor=human, versions=rt.versions(), inputs=request.claim_summary,
+                            outputs=summary, summary="The judge edited the description of the claim before signing.",
+                            details={"draft_id": request.draft_id, "diff": diff})
+        draft = next(d for d in rt.store.get(case_id).get("drafts", []) if d["draft_id"] == request.draft_id)
+        signed_at = rt.clock().isoformat()
+        text = drafting.render_order(rt.templates["form_e_order"], draft["prefilled"], summary, request.citations,
+                                     rt.order_rules, draft=False)
+        receipt = sha256_of({"draft_id": request.draft_id, "text": text, "signed_by": decision.by,
+                             "signed_at": signed_at})
+        text = (f"{text.rstrip()}\n\nSigned by {alloc.judge_label(decision.by)} on {day(signed_at)}. "
+                f"Signature receipt {receipt[:16]}.\n")
+        _set_draft(rt, case_id, request.draft_id, status="signed", signed_by=decision.by, signed_at=signed_at,
+                   signature_receipt=receipt, final_text=text, edited=edited, final_summary=summary)
+        rt.transition(case_id, "Issued", actor=human, approver=human,
+                      summary="The judge signed the European order for payment (Form E).",
+                      details={"draft_id": request.draft_id, "signature_receipt": receipt, "edited": edited})
+        sent = rt.store.send(case_id, "form_e_order", {"to": "defendant", "copy_to": "claimant", "text": text,
+                                                      "signature_receipt": receipt},
+                             idempotency_key=f"{case_id}:form_e:{request.draft_id}")
+        if sent:
+            rt.audit.append(case_id, "notice.sent", actor=SYSTEM, approver=human, action_class="ACT",
+                            summary="The order for payment (Form E) was sent for service on the defendant, with a "
+                                    "copy to the claimant.",
+                            outputs={"text": text}, versions=rt.versions(), party_visible=True,
+                            details={"order": "Form E", "draft_id": request.draft_id})
+        await ctx.yield_output(MatterOutcome(case_id=case_id, state="Issued", notice_sent=sent,
+                                             detail="The judge signed the order for payment (Form E).",
+                                             next_step="Service on the defendant, then 30 days for an opposition"))
+        await ctx.send_message(ServiceRequest(case_id=case_id, issued_at=signed_at), target_id=SERVICE_WAIT_ID)
+
+
+class ServiceWait(Executor):
+    """Waits for confirmation that the order was served on the defendant (simulated e-delivery or postal service)."""
+
+    def __init__(self, rt: Runtime) -> None:
+        super().__init__(SERVICE_WAIT_ID)
+        self.rt = rt
+
+    @handler
+    async def wait(self, request: ServiceRequest, ctx: WorkflowContext) -> None:
+        await ctx.request_info(request, ServiceEvent)
+
+    @response_handler
+    async def served(self, request: ServiceRequest, event: ServiceEvent,
+                     ctx: WorkflowContext[OppositionRequest, MatterOutcome]) -> None:
+        rt, case_id = self.rt, request.case_id
+        state = rt.store.get(case_id)["state"]
+        if state != "Issued":
+            await ctx.yield_output(MatterOutcome(case_id=case_id, state=state,
+                                                 detail="This event was already applied."))
+            return
+        served_at = datetime.fromisoformat(event.served_at) if event.served_at else rt.clock()
+        deadline = served_at + timedelta(days=rt.order_rules.opposition_days)
+        rt.store.update(case_id, service={"served_at": served_at.isoformat(), "deadline": deadline.isoformat()})
+        rt.transition(case_id, "Served", actor=SYSTEM, details={"served_at": served_at.isoformat()},
+                      summary=f"The order was served on the defendant. The defendant may oppose it until "
+                              f"{day(deadline)} (Article 16(2)).")
+        await ctx.yield_output(MatterOutcome(case_id=case_id, state="Served", detail="The order was served.",
+                                             next_step=f"The defendant may oppose it until {day(deadline)}"))
+        await ctx.send_message(OppositionRequest(case_id=case_id, served_at=served_at.isoformat(),
+                                                 deadline=deadline.isoformat()), target_id=OPPOSITION_WAIT_ID)
+
+
+class OppositionWait(Executor):
+    """The opposition period: a statement of opposition (Form F) or the court clock ends it (Articles 16 to 18)."""
+
+    def __init__(self, rt: Runtime) -> None:
+        super().__init__(OPPOSITION_WAIT_ID)
+        self.rt = rt
+
+    @handler
+    async def wait(self, request: OppositionRequest, ctx: WorkflowContext) -> None:
+        await ctx.request_info(request, OppositionEvent)
+
+    @response_handler
+    async def resumed(self, request: OppositionRequest, event: OppositionEvent,
+                      ctx: WorkflowContext[SignatureRequest, MatterOutcome]) -> None:
+        rt, case_id = self.rt, request.case_id
+        state = rt.store.get(case_id)["state"]
+        if state != "Served":
+            await ctx.yield_output(MatterOutcome(case_id=case_id, state=state,
+                                                 detail="This event was already applied."))
+        elif event.kind == "opposed":
+            rt.store.update(case_id, opposition={"at": rt.clock().isoformat(), "statement": event.statement})
+            rt.transition(case_id, "Opposed", actor=INTAKE, outputs={"statement": event.statement},
+                          summary="The defendant lodged a statement of opposition (Form F). The proceedings continue "
+                                  "under the ordinary rules of civil procedure (Article 17).")
+            await ctx.yield_output(MatterOutcome(case_id=case_id, state="Opposed", detail="Form F lodged.",
+                                                 next_step="A hearing is scheduled (the scheduling slice)"))
+        elif rt.clock() < datetime.fromisoformat(request.deadline):
+            await ctx.request_info(request, OppositionEvent)  # too early: the defendant still has time
+        else:
+            await self._enforceability(request, ctx)
+
+    async def _enforceability(self, request: OppositionRequest, ctx: WorkflowContext) -> None:
+        rt, case_id = self.rt, request.case_id
+        record = rt.store.get(case_id)
+        issued = next(d for d in record.get("drafts", []) if d["order"] == "Form E" and d.get("status") == "signed")
+        draft_id = f"draft-{uuid.uuid4().hex[:12]}"
+        draft = rt.templates["form_g_enforceability"].format(
+            court=record["document"]["court"], case_id=case_id, issue_date=day(issued["signed_at"]),
+            served_date=day(request.served_at), opposition_days=rt.order_rules.opposition_days)
+        _append(rt, case_id, "drafts", {"draft_id": draft_id, "order": "Form G", "text": draft,
+                                        "status": "awaiting_signature", "created": rt.clock().isoformat()})
+        rt.audit.append(case_id, "draft.created", actor=SYSTEM, versions=rt.versions(), party_visible=True,
+                        outputs={"draft": draft}, details={"draft_id": draft_id, "order": "Form G"},
+                        summary="The time limit for an opposition passed. The court system drafted the declaration "
+                                "of enforceability (Form G) from the case record.")
+        signature = SignatureRequest(case_id=case_id, gate=FORM_G_GATE, draft_id=draft_id, draft=draft,
+                                     summary=f"No opposition by {day(request.deadline)}.")
+        rt.audit.append(case_id, "gate.requested", actor=SYSTEM, versions=rt.versions(), party_visible=True,
+                        summary="A judge was asked to sign the declaration of enforceability (Form G).",
+                        details={"gate": FORM_G_GATE, "draft_id": draft_id, "role": signature.role})
+        await ctx.send_message(signature, target_id=JUDGE_GATE_ID)
+
+
+class AdmissibilityGate(Executor):
+    """Human gate: only a judge decides whether a possibly inadmissible application goes ahead (Article 11)."""
+
+    def __init__(self, rt: Runtime) -> None:
+        super().__init__(ADMISSIBILITY_GATE_ID)
+        self.rt = rt
+
+    @handler
+    async def open(self, request: AdmissibilityRequest, ctx: WorkflowContext) -> None:
+        await ctx.request_info(request, AdmissibilityDecision)
+
+    @response_handler
+    async def decided(self, request: AdmissibilityRequest, decision: AdmissibilityDecision,
+                      ctx: WorkflowContext[MatterRef | SignatureRequest, MatterOutcome]) -> None:
+        rt, case_id = self.rt, request.case_id
+        record = rt.store.get(case_id)
+        if record["state"] != "ReferredToJudge":
+            await ctx.yield_output(MatterOutcome(case_id=case_id, state=record["state"],
+                                                 detail="This decision was already applied."))
+            return
+        human = {"kind": "human", "id": decision.by, "role": decision.role}
+        rt.audit.append(case_id, "gate.decided", actor=human, approver=human, decision=decision.decision,
+                        inputs=decision.model_dump(), versions=rt.versions(), party_visible=True,
+                        summary=f"A {decision.role} decided on admissibility (decision: {decision.decision}).",
+                        details={"gate": request.gate})
+        if decision.role != request.role:
+            await _needs_attention(rt, ctx, case_id, f"the decision came from '{decision.role}', not '{request.role}'")
+            return
+        if decision.decision == "admissible":
+            rt.transition(case_id, "Checked", actor=human, approver=human,
+                          summary="A judge found the application admissible. It goes on to allocation.")
+            await ctx.send_message(MatterRef(case_id=case_id), target_id=ALLOCATION_ID)
+            return
+        reason = decision.note.strip() or ("Both parties are domiciled in Lithuania, the Member State of the court, so "
+                                           "the case is not a cross-border case (Article 3).")
+        draft = rt.templates["form_d_inadmissible"].format(court=record["document"]["court"], case_id=case_id,
+                                                           reason=reason)
+        draft_id = f"draft-{uuid.uuid4().hex[:12]}"
+        _append(rt, case_id, "drafts", {"draft_id": draft_id, "order": "Form D", "text": draft,
+                                        "status": "awaiting_signature", "created": rt.clock().isoformat()})
+        rt.transition(case_id, "RejectionDrafted", actor=human, approver=human, outputs={"draft": draft},
+                      summary="A judge found the application inadmissible. The court system drafted the rejection "
+                              "(Form D) from that decision.")
+        signature = SignatureRequest(case_id=case_id, draft_id=draft_id, draft=draft, codes=request.codes,
+                                     summary="Inadmissible (Article 11(1)(a)).")
+        rt.audit.append(case_id, "gate.requested", actor=SYSTEM, versions=rt.versions(), party_visible=True,
+                        summary="A judge was asked to sign the rejection (Form D).",
+                        details={"gate": FORM_D_GATE, "draft_id": draft_id, "role": signature.role})
+        await ctx.send_message(signature, target_id=JUDGE_GATE_ID)
 
 
 def build_workflow(rt: Runtime, case_id: str) -> Workflow:
-    intake, check, gate = Intake(rt), CompletenessCheck(rt), RegistrarGate(rt)
+    intake, translator, check, gate = Intake(rt), Translation(rt), CompletenessCheck(rt), RegistrarGate(rt)
+    wait, judge = RectificationWait(rt), JudgeGate(rt)
+    allocation, president = Allocation(rt), PresidentGate(rt)
+    drafter, order_gate = OrderDrafting(rt), OrderGate(rt)
+    service, opposition = ServiceWait(rt), OppositionWait(rt)
+    admissibility = AdmissibilityGate(rt)
     return (WorkflowBuilder(name=workflow_name(case_id), start_executor=intake, checkpoint_storage=rt.checkpoints)
-            .add_edge(intake, check)
+            .add_edge(intake, translator)
+            .add_edge(intake, allocation)
+            .add_edge(intake, wait)
+            .add_edge(intake, admissibility)
+            .add_edge(intake, drafter)
+            .add_edge(translator, check)
             .add_edge(check, gate)
+            .add_edge(check, wait)
+            .add_edge(check, allocation)
+            .add_edge(check, admissibility)
+            .add_edge(admissibility, allocation)
+            .add_edge(admissibility, judge)
+            .add_edge(gate, wait)
+            .add_edge(wait, translator)
+            .add_edge(wait, judge)
+            .add_edge(allocation, president)
+            .add_edge(president, allocation)
+            .add_edge(president, drafter)
+            .add_edge(drafter, order_gate)
+            .add_edge(order_gate, service)
+            .add_edge(service, opposition)
+            .add_edge(opposition, judge)
             .build())
 
 
@@ -253,6 +1126,7 @@ class MatterRun:
     state: str
     outcome: MatterOutcome | None
     gate: GateRequest | None
+    waiting: BaseModel | None = None  # whatever the matter waits for: the registrar, the claimant or a judge
 
 
 def _collect(rt: Runtime, case_id: str, result: WorkflowRunResult) -> MatterRun:
@@ -261,11 +1135,16 @@ def _collect(rt: Runtime, case_id: str, result: WorkflowRunResult) -> MatterRun:
         raise RuntimeError(f"The workflow for {case_id} failed: {[e for e in errors if e]}")
     outcomes = [o for o in result.get_outputs() if isinstance(o, MatterOutcome)]
     requests = result.get_request_info_events()
-    gate = requests[-1].data if requests else None
-    pending = {"request_id": requests[-1].request_id, "gate": gate.gate, "role": gate.role,
-               "proposal_id": gate.proposal_id} if requests else None
+    waiting = requests[-1].data if requests else None
+    pending = None
+    if waiting is not None:
+        pending = {"request_id": requests[-1].request_id, "gate": waiting.gate, "role": waiting.role}
+        keys = ("proposal_id", "draft_id", "deadline", "sent_at", "codes", "sequence", "judge_id", "issued_at",
+                "served_at")
+        pending.update({key: getattr(waiting, key) for key in keys if getattr(waiting, key, None) is not None})
     rt.store.update(case_id, pending_gate=pending)
-    return MatterRun(case_id, rt.store.get(case_id)["state"], outcomes[-1] if outcomes else None, gate)
+    gate = waiting if isinstance(waiting, GateRequest) else None
+    return MatterRun(case_id, rt.store.get(case_id)["state"], outcomes[-1] if outcomes else None, gate, waiting)
 
 
 async def start_matter(rt: Runtime, filing: Filing) -> MatterRun:
@@ -275,15 +1154,106 @@ async def start_matter(rt: Runtime, filing: Filing) -> MatterRun:
     return _collect(rt, filing.filing_id, result)
 
 
-async def decide(rt: Runtime, case_id: str, decision: GateDecision) -> MatterRun:
-    """Resume a matter waiting at a gate, from its latest checkpoint, with a human decision."""
+async def _resume(rt: Runtime, case_id: str, gate: str, response: BaseModel) -> MatterRun:
+    """Resume a waiting matter from its latest checkpoint with a decision or an event."""
     pending = rt.store.get(case_id).get("pending_gate")
-    if not pending:
-        raise ValueError(f"Case {case_id} is not waiting at a gate")
+    if not pending or pending.get("gate") != gate:
+        waiting = f"waits at '{pending['gate']}'" if pending else "is not waiting"
+        raise ValueError(f"Case {case_id} {waiting}, not at '{gate}'")
     checkpoint = await rt.checkpoints.get_latest(workflow_name=workflow_name(case_id))
     if checkpoint is None:
         raise RuntimeError(f"No checkpoint found for case {case_id}")
     result = await build_workflow(rt, case_id).run(checkpoint_id=checkpoint.checkpoint_id,
                                                    checkpoint_storage=rt.checkpoints,
-                                                   responses={pending["request_id"]: decision})
+                                                   responses={pending["request_id"]: response})
     return _collect(rt, case_id, result)
+
+
+async def decide(rt: Runtime, case_id: str, decision: GateDecision) -> MatterRun:
+    """A registrar's decision on the proposed Form B."""
+    return await _resume(rt, case_id, FORM_B_GATE, decision)
+
+
+async def rectify(rt: Runtime, case_id: str, document: Filing) -> MatterRun:
+    """The claimant's completed or rectified application. The agent checks it again."""
+    if document.filing_id != case_id:
+        raise ValueError(f"The application is for case {document.filing_id}, not {case_id}")
+    return await _resume(rt, case_id, RECTIFICATION, RectificationEvent(kind="rectified", document=document))
+
+
+async def expire_time_limit(rt: Runtime, case_id: str) -> MatterRun:
+    """The court clock reached a time limit: for rectification, or for an opposition. Before then nothing changes."""
+    pending = rt.store.get(case_id).get("pending_gate") or {}
+    if pending.get("gate") == OPPOSITION:
+        return await _resume(rt, case_id, OPPOSITION, OppositionEvent(kind="time_limit_passed"))
+    return await _resume(rt, case_id, RECTIFICATION, RectificationEvent(kind="time_limit_passed"))
+
+
+async def sign(rt: Runtime, case_id: str, decision: SignatureDecision) -> MatterRun:
+    """A judge's decision on an order drafted by code: a rejection (Form D) or a declaration of enforceability."""
+    pending = rt.store.get(case_id).get("pending_gate") or {}
+    gate = FORM_G_GATE if pending.get("gate") == FORM_G_GATE else FORM_D_GATE
+    return await _resume(rt, case_id, gate, decision)
+
+
+async def decide_allocation(rt: Runtime, case_id: str, decision: AllocationDecision) -> MatterRun:
+    """The court president's decision on a proposed allocation."""
+    return await _resume(rt, case_id, ALLOCATION_GATE, decision)
+
+
+async def sign_order(rt: Runtime, case_id: str, decision: OrderDecision) -> MatterRun:
+    """The assigned judge's decision on the drafted order for payment (Form E)."""
+    return await _resume(rt, case_id, FORM_E_GATE, decision)
+
+
+async def record_service(rt: Runtime, case_id: str, served_at: str | None = None) -> MatterRun:
+    """Confirmation that the order was served on the defendant; the opposition period starts."""
+    return await _resume(rt, case_id, SERVICE, ServiceEvent(served_at=served_at))
+
+
+async def lodge_opposition(rt: Runtime, case_id: str, statement: str = "") -> MatterRun:
+    """The defendant's statement of opposition (Form F), within the time limit."""
+    return await _resume(rt, case_id, OPPOSITION, OppositionEvent(kind="opposed", statement=statement))
+
+
+async def decide_admissibility(rt: Runtime, case_id: str, decision: AdmissibilityDecision) -> MatterRun:
+    """A judge's decision on a referred application: admissible goes on to allocation, inadmissible to Form D."""
+    return await _resume(rt, case_id, ADMISSIBILITY, decision)
+
+
+async def take_over(rt: Runtime, case_id: str, order: Takeover) -> MatterRun:
+    """A registrar takes over a matter passed to an official. Its workflow had ended, so a new run starts."""
+    if order.case_id != case_id:
+        raise ValueError(f"The takeover is for case {order.case_id}, not {case_id}")
+    result = await build_workflow(rt, case_id).run(order)
+    return _collect(rt, case_id, result)
+
+
+def due_time_limits(rt: Runtime) -> list[str]:
+    """Matters whose rectification or opposition time limit has passed on the court clock."""
+    now = rt.clock()
+    due = []
+    for case_id in rt.store.case_ids():
+        pending = rt.store.get(case_id).get("pending_gate") or {}
+        if pending.get("gate") in (RECTIFICATION, OPPOSITION) and datetime.fromisoformat(pending["deadline"]) <= now:
+            due.append(case_id)
+    return due
+
+
+def record_review(rt: Runtime, case_id: str, index: int, *, outcome: str, by: str, role: str) -> dict[str, Any]:
+    """Close a post-review task. The outcome is evidence for earned autonomy (ADR-003); nothing sent is undone."""
+    if outcome not in ("correct", "incorrect"):
+        raise ValueError("A review outcome is 'correct' or 'incorrect'")
+    tasks = rt.store.get(case_id).get("review_tasks", [])
+    if not 0 <= index < len(tasks) or tasks[index].get("status") != "open":
+        raise ValueError(f"Case {case_id} has no open review task {index}")
+    task = tasks[index]
+    if role != task["role"]:
+        raise ValueError(f"Only a {task['role']} can close this review")
+    task.update(status="closed", outcome=outcome, reviewed_by=by, reviewed_at=rt.clock().isoformat())
+    rt.store.update(case_id, review_tasks=tasks)
+    human = {"kind": "human", "id": by, "role": role}
+    rt.audit.append(case_id, "review.recorded", actor=human, decision=outcome, versions=rt.versions(),
+                    summary=f"A {role} reviewed {task['reference']} after it ran (outcome: {outcome}).",
+                    details={"reference": task["reference"], "outcome": outcome})
+    return task

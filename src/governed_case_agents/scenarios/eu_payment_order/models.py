@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -87,9 +87,166 @@ class GateDecision(BaseModel):
     note: str = ""
 
 
+class RectificationRequest(BaseModel):
+    """The wait at AwaitingRectification (ADR-001, timer). The claimant's reply or the court clock ends it."""
+
+    case_id: str
+    gate: str = "rectification"
+    role: str = "claimant"
+    codes: list[str]
+    sent_at: str
+    deadline: str
+
+
+class RectificationEvent(BaseModel):
+    kind: Literal["rectified", "time_limit_passed"]
+    document: Filing | None = None
+
+
+class SignatureRequest(BaseModel):
+    """What a judge sees at a signature gate: an order drafted by code from the case record (Form D or Form G)."""
+
+    case_id: str
+    gate: str = "form_d_signature"
+    role: str = "judge"
+    draft_id: str
+    draft: str
+    codes: list[str] = Field(default_factory=list)
+    summary: str
+
+
+class SignatureDecision(BaseModel):
+    decision: Literal["sign", "decline"]
+    by: str
+    role: str = "judge"
+    note: str = ""
+
+
+RejectionGround = Literal["conflict_of_interest", "recusal", "legal_incompatibility", "unavailability"]
+
+
+class AllocationRequest(BaseModel):
+    """What the court president sees: the drawn judge, the explanation and the proof of the draw."""
+
+    case_id: str
+    gate: str = "allocation_approval"
+    role: str = "court_president"
+    sequence: int
+    judge_id: str
+    judge_label: str
+    explanation: str
+    explanation_source: Literal["model", "template"]
+    proposal_id: str | None = None
+    pool_size: int
+    chance_percent: float
+    entropy_source: str
+    entropy_round: int
+
+
+class AllocationDecision(BaseModel):
+    """Approve, or reject on a ground from the closed list. A rejection is never a re-roll: it starts a new draw."""
+
+    decision: Literal["approve", "reject"]
+    by: str
+    role: str = "court_president"
+    ground: RejectionGround | None = None
+    note: str = ""
+
+
+class OrderRequest(BaseModel):
+    """What the assigned judge sees: the draft order, each field's source, and the verifier's and critic's reports."""
+
+    case_id: str
+    gate: str = "form_e_signature"
+    role: str = "judge"
+    judge_id: str
+    draft_id: str
+    draft: str
+    fields: list[dict[str, Any]]
+    claim_summary: str
+    citations: list[str]
+    checks: list[dict[str, Any]]
+    critic_model: str
+    rounds: int = 1
+
+
+class OrderDecision(BaseModel):
+    """Sign, after confirming every critical field, or decline. An edited description is kept as a diff."""
+
+    decision: Literal["sign", "decline"]
+    by: str
+    role: str = "judge"
+    confirmed: list[str] = Field(default_factory=list)
+    claim_summary: str | None = None
+    note: str = ""
+
+
+class ServiceRequest(BaseModel):
+    """The wait for service on the defendant (simulated: in production, e-delivery or postal service confirms it)."""
+
+    case_id: str
+    gate: str = "service"
+    role: str = "court system"
+    issued_at: str
+
+
+class ServiceEvent(BaseModel):
+    served_at: str | None = None
+
+
+class OppositionRequest(BaseModel):
+    """The opposition period (Article 16(2)). A statement of opposition or the court clock ends it."""
+
+    case_id: str
+    gate: str = "opposition"
+    role: str = "defendant"
+    served_at: str
+    deadline: str
+
+
+class OppositionEvent(BaseModel):
+    kind: Literal["opposed", "time_limit_passed"]
+    statement: str = ""
+
+
+class AdmissibilityRequest(BaseModel):
+    """A possible ground for rejection goes to a judge: only a judge decides on admissibility."""
+
+    case_id: str
+    gate: str = "admissibility"
+    role: str = "judge"
+    codes: list[str]
+    summary: str
+
+
+class AdmissibilityDecision(BaseModel):
+    decision: Literal["admissible", "inadmissible"]
+    by: str
+    role: str = "judge"
+    note: str = ""
+
+
+class Takeover(BaseModel):
+    """An official takes over a matter passed to them and records the outcome of their own check."""
+
+    case_id: str
+    outcome: Literal["complete", "form_b", "refer", "redraft"]
+    codes: list[str] = Field(default_factory=list)
+    by: str
+    role: str = "registrar"
+
+
 class MatterOutcome(BaseModel):
     case_id: str
     state: str
     detail: str
     next_step: str | None = None
     notice_sent: bool = False
+
+
+def apply_corrections(document: dict[str, Any], corrections: dict[str, Any]) -> dict[str, Any]:
+    """A copy of a Form A document with corrections applied; nested parts such as a party are merged."""
+    corrected = dict(document)
+    for key, value in corrections.items():
+        corrected[key] = {**(corrected.get(key) or {}), **value} if isinstance(value, dict) else value
+    return corrected
