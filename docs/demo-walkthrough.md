@@ -37,11 +37,15 @@ A script for showing the European Payment Order scenario in the oversight consol
 - **Roles.** Act as the clerk and approve a Form B, or as the registrar and approve an allocation: the workflow refuses and passes the matter to an official.
 - **Taking over.** A matter passed to an official offers the registrar the outcomes of their own check: send Form B, find it complete, refer it to a judge, or ask for a new draft.
 - **Autonomy modes.** Lodge EPO-2026-0002 in **post-review** mode: the agent sends Form B itself, and the registrar reviews it afterwards. Shadow mode records the proposal without sending; suspended mode never calls the agent.
+- **Earned autonomy.** Approve the Form B proposals for three deficient filings (for example EPO-2026-0002, EPO-2026-0006 and EPO-2026-0008). The queue then shows a proposed promotion for the governance board, and *Governance* shows the evidence. Act as the registrar and approve it: refused. Act as the **Governance board** and approve it: the agent moves to post-review as policy `gov-1`, and the next deficient filing gets its Form B from the agent itself. Close that post-review task as **incorrect**: the monitor demotes the agent at once, with no human action, as `gov-2`. The **Suspend** button is the stop button. The launcher uses the demonstration thresholds (3 outcomes instead of 200).
+- **Confidence.** On EPO-2026-0005, the registrar's card shows that the decision check proposed D04 and how confident the system is in the agent's proposal; under post-review, the agent acts on its own only from 90%.
 
 **The evidence.**
 - **Audit trail.** Grey rows are internal and red rows are security events; the parties see neither. The chain verifies.
 - **What tampering looks like.** Three attempts on an in-memory copy. The third, rewriting every later entry, verifies again but changes the head: anchoring heads in Confidential Ledger (ADR-010, tier 3) closes that gap.
 - **Model use.** The queue page totals the measured tokens for the session and estimates the cost per application at an assumed price per million tokens; each case shows its own.
+- **Traces and operations.** Every case page links to its **Trace**: one waterfall per run and per wait, with each node, agent, model call, tool call and decision. *Operations* shows the cost per case and per 1,000 cases, latency per step, waits at gates, the override rate and the time in each stage.
+- **The evidence pack.** `gca evidence --eval <report.json>` writes a draft of the AI Act Annex IV technical documentation from the configuration, the governance history and the evaluation; CI builds it on every push.
 
 ## If something goes wrong
 

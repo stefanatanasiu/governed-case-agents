@@ -36,6 +36,7 @@ from pydantic import ValidationError
 from .. import __version__
 from ..core import telemetry
 from ..core.audit import INTERNAL_TYPE_PREFIXES, party_view, sha256_of, verify_chain
+from ..core.autonomy import TRAIL as GOVERNANCE_TRAIL
 from ..core.clock import CourtClock
 from ..core.draw import audit_draws, verify
 from ..core.policy import Mode
@@ -98,6 +99,7 @@ PERSONAS = {
     "president": {"id": "president-1", "role": "court_president", "label": "Court president"},
     "judge": {"id": "judge-3", "role": "judge", "label": "Judge"},
     "clerk": {"id": "clerk-2", "role": "clerk", "label": "Clerk"},
+    "board": {"id": "board-1", "role": "governance_board", "label": "Governance board"},
 }
 
 SECURITY_HEADERS = {
@@ -129,6 +131,13 @@ MESSAGES = {
     "registrar-only": ("warn", "Only a registrar can take over a matter. Switch to the registrar at the top."),
     "failed": ("alert", "The operation failed. The error is shown below."),
     "lodged-all": ("ok", "The seed filings were lodged. The agent checks two at a time."),
+    "promoted": ("ok", "Promotion approved. A new policy version applies from the next run."),
+    "declined": ("ok", "Promotion declined. The agent keeps its mode, and the evidence keeps counting."),
+    "suspended": ("ok", "The agent is suspended. Its new matters go to people until it is reinstated."),
+    "reinstated": ("ok", "The agent is reinstated, in the mode it had before the suspension."),
+    "governance-only": ("warn", "Only the governance board decides on an agent's autonomy. Switch identity at the "
+                                "top."),
+    "stale": ("warn", "That proposal is no longer pending, or the agent's mode has changed since."),
 }
 MODE_TEXT = {
     Mode.SHADOW: "Shadow: the agent proposes, nothing is sent",
@@ -573,9 +582,13 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
     seeds = {path.stem: Filing.model_validate_json(path.read_text(encoding="utf-8"))
              for path in sorted(seed_dir.glob("*.json"))}
     labels = json.loads((reader.pack_dir / manifest["data"]["labels"]).read_text(encoding="utf-8"))
-    policy_mode = reader.engine.mode_for(AGENT_ID)
-    modes = [("", f"As set in policy.yaml. {MODE_TEXT[policy_mode]}")]
-    modes += [(mode.value, text) for mode, text in MODE_TEXT.items() if mode is not policy_mode]
+
+    def mode_choices() -> list[tuple[str, str]]:
+        """The lodge form's modes: the governed one first, as earned autonomy currently sets it."""
+        governed = reader.governance.mode(AGENT_ID)
+        return [("", f"As governed now. {MODE_TEXT[governed]}")] + [
+            (mode.value, text) for mode, text in MODE_TEXT.items() if mode is not governed]
+
     models = [("", f"{worker.model_id.split(':', 1)[-1]}, the console's live model"),
               ("scripted", "Scripted stand-in for a manipulated model: it follows injected instructions")]
     models = models if worker.live else []
@@ -898,7 +911,7 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
                 "expected": expected + (f". {note[:1].upper()}{note[1:]}" if note else ""),
             })
         return page(request, "queue.html", {
-            "cases": cases, "starting": starting, "seeds": seed_rows, "modes": modes, "models": models,
+            "cases": cases, "starting": starting, "seeds": seed_rows, "modes": mode_choices(), "models": models,
             "waiting": sorted((c for c in cases if c["waiting"]), key=_least_certain_first),
             "judge": [c for c in cases if c["judge_due"]],
             "president": [c for c in cases if c["president_due"]],
@@ -908,6 +921,7 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
             "parties": [c for c in cases if c["defendant_due"] or c["service_due"]],
             "attention": [c for c in cases if c["state"] == "NeedsAttention" and c["badge"] == "alert"],
             "reviews": sorted((c for c in cases if c["reviews"]), key=_least_certain_first),
+            "promotions": reader.governance.proposals(status="pending"),
             "usage": _usage([run for c in cases for run in c["runs"]]),
             "checked": sum(1 for c in cases if c["runs"]),
             "priced": sum(1 for c in cases if any(run.get("total_tokens") is not None for run in c["runs"])),
@@ -920,7 +934,8 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
         base = seeds[seed] if seed else next(iter(seeds.values()))
         draft = base.model_copy(update={"filing_id": next_free(base.filing_id)})
         text = json.dumps(draft.model_dump(mode="json"), indent=2, ensure_ascii=False)
-        context = {"filing_json": text, "mode": "", "modes": modes, "model": "", "models": models, "error": None}
+        context = {"filing_json": text, "mode": "", "modes": mode_choices(), "model": "", "models": models,
+                   "error": None}
         return page(request, "lodge.html", context)
 
     @app.post("/lodge")
@@ -929,8 +944,8 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
         run_mode, scripted = _parse_mode(mode), _parse_model(model)
 
         def refuse(error: str) -> Response:
-            context = {"filing_json": filing_json, "mode": mode, "modes": modes, "model": model, "models": models,
-                       "error": error}
+            context = {"filing_json": filing_json, "mode": mode, "modes": mode_choices(), "model": model,
+                       "models": models, "error": error}
             return page(request, "lodge.html", context, status_code=400)
 
         with lodge_lock:
@@ -1375,6 +1390,67 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
         labels = {**operations.AGENT_PROPOSAL_GATES, "post_review": "Post-review"}
         return page(request, "ops.html", {"ops": summary, "costs": costs, "labels": labels, "gates": GATE_LABELS,
                                           "tracing": traces is not None})
+
+    def governance_view() -> dict[str, Any]:
+        gov = reader.governance
+        engine = gov.apply()
+        agents = []
+        for agent_id, manifest in sorted(engine.manifests.items()):
+            mode = engine.mode_for(agent_id)
+            rules = gov.rules.agents.get(agent_id)
+            agents.append({
+                "id": agent_id, "ceiling": f"L{manifest.ceiling.value}", "mode": mode.value, "text": MODE_TEXT[mode],
+                "file_mode": gov.base.mode_for(agent_id).value, "rules": rules,
+                "evidence": gov.evidence(agent_id, mode) if rules and mode in gov.rules.ladder else None,
+                "suspended": mode is Mode.SUSPENDED})
+        trail = gov.audit.events(GOVERNANCE_TRAIL)
+        return {"agents": agents, "pending": gov.proposals(status="pending"),
+                "decided": [p for p in reversed(gov.proposals()) if p["status"] != "pending"][:10],
+                "changes": list(reversed(gov.changes())), "version": gov.version(), "rules": gov.rules,
+                "trail": verify_chain(trail), "trail_count": len(trail),
+                "role": gov.rules.governance_role.replace("_", " ")}
+
+    @app.get("/governance", response_class=HTMLResponse)
+    def governance(request: Request) -> Response:
+        return page(request, "governance.html", {"g": governance_view()})
+
+    @app.post("/governance/proposals/{proposal_id}")
+    def governance_proposal(request: Request, proposal_id: str, action: Annotated[str, Form()],
+                            note: Annotated[str, Form()] = "") -> Response:
+        who = acting_as(request)
+        try:
+            if action == "approve":
+                reader.governance.approve(proposal_id, by=who["id"], role=who["role"])
+                message = "promoted"
+            else:
+                reader.governance.decline(proposal_id, by=who["id"], role=who["role"], note=note.strip()[:300])
+                message = "declined"
+        except PermissionError:
+            message = "governance-only"
+        except ValueError:
+            message = "stale"
+        log.info("Governance: %s %s by %s (%s): %s", action, proposal_id, who["id"], who["role"], message)
+        return RedirectResponse(f"/governance?msg={message}", status_code=303)
+
+    @app.post("/governance/agents/{agent_id}")
+    def governance_agent(request: Request, agent_id: str, action: Annotated[str, Form()],
+                         reason: Annotated[str, Form()] = "") -> Response:
+        if agent_id not in reader.engine.manifests:
+            raise HTTPException(404, "Unknown agent")
+        who = acting_as(request)
+        try:
+            if action == "suspend":
+                reader.governance.suspend(agent_id, by=who["id"], role=who["role"], reason=reason.strip()[:300])
+                message = "suspended"
+            else:
+                reader.governance.reinstate(agent_id, by=who["id"], role=who["role"])
+                message = "reinstated"
+        except PermissionError:
+            message = "governance-only"
+        except ValueError:
+            message = "stale"
+        log.info("Governance: %s %s by %s (%s): %s", action, agent_id, who["id"], who["role"], message)
+        return RedirectResponse(f"/governance?msg={message}", status_code=303)
 
     @app.get("/cases/{case_id}/audit.jsonl", response_class=PlainTextResponse)
     def audit_log(case_id: str) -> Response:

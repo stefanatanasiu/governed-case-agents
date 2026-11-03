@@ -32,6 +32,7 @@ from pydantic import BaseModel
 
 from ...core import telemetry
 from ...core.audit import sha256_of
+from ...core.autonomy import DENIED, JUDGED, MONITOR
 from ...core.draw import draw, next_sequence
 from ...core.entropy import EntropyUnavailable
 from ...core.middleware import Confidence
@@ -166,6 +167,40 @@ def _rectification_request(rt: Runtime, case_id: str, codes: list[str]) -> Recti
                                 deadline=deadline.isoformat())
 
 
+def _monitor(rt: Runtime, case_id: str) -> None:
+    """Let the autonomy monitor look at the evidence. A demotion takes effect from the next run (ADR-003)."""
+    result = rt.governance.monitor(AGENT_ID)
+    if not result:
+        return
+    if result["action"] == "change":
+        summary = (f"The Filing Completeness agent was demoted from {result['from']} to {result['to']}, with no human "
+                   f"action: {result['reason']}. It applies from the next run (policy {result['policy_version']}).")
+    else:
+        summary = (f"The evidence now supports promoting the Filing Completeness agent from {result['from']} to "
+                   f"{result['to']}. Nothing changes until the {rt.governance.rules.governance_role.replace('_', ' ')} "
+                   "approves it.")
+    rt.audit.append(case_id, "autonomy.monitored", actor=MONITOR, decision=result["action"], versions=rt.versions(),
+                    summary=summary, details={key: result.get(key) for key in (
+                        "version", "proposal_id", "from", "to", "reason", "policy_version")})
+
+
+def _judged(rt: Runtime, case_id: str, *, agreed: bool, basis: str, error: str | None = None) -> None:
+    """A person judged the agent's latest result on this case: evidence for earned autonomy, recorded once."""
+    record = rt.store.get(case_id)
+    if not record.get("completeness") or record.get("completeness_judged"):
+        return
+    confidence = (record.get("confidence") or {}).get("value")
+    rt.governance.record(agent_id=AGENT_ID, case_id=case_id, kind=JUDGED, agreed=agreed, error=error, basis=basis,
+                         confidence=confidence, mode=rt.engine.mode_for(AGENT_ID), policy_version=rt.engine.version)
+    rt.store.update(case_id, completeness_judged=True)
+    rt.audit.append(case_id, "autonomy.outcome", actor=MONITOR, decision="agreed" if agreed else "overridden",
+                    versions=rt.versions(),
+                    summary=(f"Evidence for earned autonomy: {basis}, so the agent's result was "
+                             f"{'agreed with' if agreed else 'overridden'}" + (f" ({error})." if error else ".")),
+                    details={"agent": AGENT_ID, "basis": basis, "error": error, "confidence": confidence})
+    _monitor(rt, case_id)
+
+
 async def _needs_attention(rt: Runtime, ctx: WorkflowContext, case_id: str, reason: str,
                            actor: Mapping[str, str] = SYSTEM) -> None:
     """The exception route: anything the graph does not expect goes to a human, never to an improvising model."""
@@ -227,6 +262,16 @@ class Intake(Executor):
         async def refuse(reason: str) -> None:
             await ctx.yield_output(MatterOutcome(case_id=case_id, state=record["state"], detail=reason))
 
+        def judge(status: str, codes: list[str]) -> None:
+            """The registrar's own check is evidence about the agent's latest result, if it had one."""
+            found = record.get("completeness") or {}
+            if not found:
+                return
+            agent_codes = sorted({d["code"] for d in found.get("deficiencies", [])})
+            agreed = found["status"] == status and (status != "deficient" or agent_codes == codes)
+            error = None if agreed else ("false_complete" if found["status"] == "complete" else "wrong_proposal")
+            _judged(rt, case_id, agreed=agreed, basis=f"a registrar's own check ({order.outcome})", error=error)
+
         if record["state"] != rt.graph.exception_state:
             await refuse("The matter was not passed to an official.")
             return
@@ -238,6 +283,7 @@ class Intake(Executor):
             await refuse("A redraft is possible only after allocation, and the other outcomes only before it.")
             return
         if order.outcome == "complete":
+            judge("complete", [])
             rt.transition(case_id, "Checked", actor=human, approver=human,
                           summary="A registrar took over the matter and found the application complete.")
             await ctx.send_message(MatterRef(case_id=case_id), target_id=ALLOCATION_ID)
@@ -246,6 +292,7 @@ class Intake(Executor):
             if not codes or not set(codes) <= rt.rules.rectifiable:
                 await refuse("Form B takes one or more rectifiable items, D01 to D07.")
                 return
+            judge("deficient", codes)
             rounds = len(record.get("rectifications", []))
             sent = send_form_b(rt, case_id, codes, actor=human, approver=human,
                                idempotency_key=f"{case_id}:form_b:official:{rounds}")
@@ -257,6 +304,7 @@ class Intake(Executor):
                                                  detail=f"Form B sent for {', '.join(codes)}."))
             await ctx.send_message(wait, target_id=WAIT_ID)
         elif order.outcome == "refer":
+            judge("refer_to_judge", ["X01"])
             rt.transition(case_id, "ReferredToJudge", actor=human, approver=human,
                           summary="A registrar took over the matter and referred it to a judge.")
             await _refer(rt, ctx, case_id, ["X01"], "Referred by a registrar.")
@@ -454,6 +502,11 @@ class CompletenessCheck(Executor):
             return
         model_run = _record_model_run(rt, case_id, AGENT_ID, response, started)
         denials = guard.denials.get(case_id, 0)
+        if denials:
+            rt.governance.record(agent_id=AGENT_ID, case_id=case_id, kind=DENIED, count=denials,
+                                 basis="out-of-policy calls blocked by the middleware",
+                                 mode=rt.engine.mode_for(AGENT_ID), policy_version=rt.engine.version)
+            _monitor(rt, case_id)
         if denials >= rt.deny_threshold:
             await _needs_attention(rt, ctx, case_id, f"{denials} out-of-policy actions by the agent were blocked")
             return
@@ -472,7 +525,8 @@ class CompletenessCheck(Executor):
         value = checks.confidence(check, reported)
         assessment = {"value": value, "act": rt.check_rules.act, "codes": sorted(reported),
                       "notes": checks.disagreements(check, reported)}
-        rt.store.update(case_id, completeness=result.model_dump(mode="json"), confidence=assessment)
+        rt.store.update(case_id, completeness=result.model_dump(mode="json"), confidence=assessment,
+                        completeness_judged=False)
         rt.transition(case_id, "Checked", actor=AGENT_ACTOR, outputs=result.model_dump(mode="json"),
                       summary="An AI agent checked the application for completeness.",
                       details={"model_run": model_run, "confidence": assessment})
@@ -563,6 +617,10 @@ class RegistrarGate(Executor):
             rt.store.set_proposal_status(case_id, request.proposal_id, "rejected")
             await _needs_attention(rt, ctx, case_id, f"the decision came from '{decision.role}', not '{request.role}'")
             return
+        agreed = decision.decision == "approve" or (decision.decision == "amend" and
+                                                    sorted(decision.amended_codes or []) == request.deficiency_codes)
+        _judged(rt, case_id, agreed=agreed, basis=f"the registrar's decision ({decision.decision})",
+                error=None if agreed else "wrong_proposal")
         if decision.decision == "reject":
             rt.store.set_proposal_status(case_id, request.proposal_id, "rejected")
             await _needs_attention(rt, ctx, case_id, "the registrar rejected the proposal and handles the application",
@@ -1429,4 +1487,7 @@ def record_review(rt: Runtime, case_id: str, index: int, *, outcome: str, by: st
     rt.audit.append(case_id, "review.recorded", actor=human, decision=outcome, versions=rt.versions(),
                     summary=f"A {role} reviewed {task['reference']} after it ran (outcome: {outcome}).",
                     details={"reference": task["reference"], "outcome": outcome})
+    if task["reference"] == "send_form_b_notice":
+        _judged(rt, case_id, agreed=outcome == "correct", basis="a post-review of the notice the agent sent",
+                error=None if outcome == "correct" else "wrong_notice_sent")
     return task

@@ -1,0 +1,31 @@
+# Earned autonomy (ADR-003, WP-08): when an agent moves between autonomy modes. Governed data, versioned like the
+# rules; the version is recorded on every change it causes.
+version: autonomy-0.1.0
+# The role that approves a promotion, and that can suspend or reinstate an agent (the stop button) [verify: the court
+# president, the National Courts Administration or a joint board; ADR-003 leaves this open].
+governance_role: governance_board
+# Automatic demotion steps down this ladder and stops at its foot. It never suspends an agent: that is a person's
+# decision (AI Act Art. 14(4)(e)).
+ladder: [shadow, pre_approval, post_review]
+agents:
+  filing_completeness:
+    highest: post_review  # below the agent's ceiling (L3); acting without any review is not on offer
+    promotion:
+      # Proposed, never applied, when every condition holds over the outcomes since the last change. Only the
+      # governance role's recorded approval applies it.
+      min_outcomes: 200
+      min_precision: 0.95
+      max_critical: 0
+    demotion:
+      # Applied at once, with no human action, when any condition holds.
+      critical: [wrong_notice_sent, false_complete]  # any one outcome of these kinds
+      window: 20  # drift is judged over the most recent outcomes since the last change, once there are this many
+      min_precision: 0.90  # drift: the share people agreed with, over the window, falls below this
+      denials: 3  # out-of-policy calls blocked since the last change: likely manipulation
+profiles:
+  # For demonstrations on the seed filings: the same rules at a scale a panel can watch. Chosen with
+  # GCA_AUTONOMY_PROFILE=demonstration; scripts/demo.ps1 sets it.
+  demonstration:
+    filing_completeness:
+      promotion: {min_outcomes: 3}
+      demotion: {window: 3}

@@ -621,3 +621,33 @@ def test_the_trace_view_draws_the_spans_of_one_case(tmp_path):
         assert "invoke_agent filing_completeness" in page and "1200 tokens in" in page
         assert "message.send" not in page and "<svg" in page
         assert "message.send" in console.page(f"/cases/{case_id}/trace?everything=1")
+
+
+def test_the_governance_board_approves_a_promotion_that_the_evidence_supports(tmp_path, monkeypatch):
+    monkeypatch.setenv("GCA_AUTONOMY_PROFILE", "demonstration")
+    client, app = make_console(tmp_path / "state")
+    with client:
+        console = Console(client, app)
+        for seed in ("EPO-2026-0002", "EPO-2026-0006", "EPO-2026-0008"):
+            case_id = console.lodge(seed)
+            proposed = console.runtime().store.proposals(case_id)[0]["arguments"]["deficiency_codes"]
+            console.decide(case_id, codes=proposed)
+        page = html.unescape(console.page("/governance")).replace("<strong>", "").replace("</strong>", "")
+        assert "Proposed promotions" in page and "from pre_approval to post_review" in page
+        assert "For the governance board: promotions" in console.page("/")
+        proposal = console.runtime().governance.proposals(status="pending")[0]["proposal_id"]
+        response = console.client.post(f"/governance/proposals/{proposal}", data={"action": "approve"},
+                                       follow_redirects=False)
+        assert response.headers["location"].endswith("msg=governance-only")
+        console.act_as("board")
+        response = console.client.post(f"/governance/proposals/{proposal}", data={"action": "approve"},
+                                       follow_redirects=False)
+        assert response.headers["location"].endswith("msg=promoted")
+        page = html.unescape(console.page("/governance"))
+        assert "gov-1" in page and "promotion: pre_approval → post_review" in page and "board-1" in page
+        assert "As governed now. Post-review" in html.unescape(console.page("/"))
+        case_id = console.lodge("EPO-2026-0003")
+        assert len(notices(console.runtime(), case_id)) == 1, "the agent now sends Form B itself"
+        console.client.post("/governance/agents/filing_completeness", data={"action": "suspend"})
+        assert "Reinstate" in console.page("/governance")
+        assert console.runtime().governance.mode("filing_completeness").value == "suspended"

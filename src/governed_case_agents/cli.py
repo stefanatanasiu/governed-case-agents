@@ -23,7 +23,7 @@ from .core.clock import CourtClock
 from .core.draw import audit_draws, verify
 from .core.policy import Mode
 from .llm.factory import PROVIDERS, live_model_id
-from .scenarios.eu_payment_order import default_pack_dir, operations
+from .scenarios.eu_payment_order import default_pack_dir, evidence, operations
 from .scenarios.eu_payment_order.evaluation import TARGETS, evaluate_completeness
 from .scenarios.eu_payment_order.models import (
     AdmissibilityDecision,
@@ -382,6 +382,62 @@ def _serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _evidence(args: argparse.Namespace) -> int:
+    rt = Runtime.create(Path(args.state))
+    report = json.loads(Path(args.eval).read_text(encoding="utf-8")) if args.eval else None
+    cases = {case_id: (rt.store.get(case_id), rt.audit.events(case_id)) for case_id in rt.store.case_ids()}
+    summary = operations.summarize(cases, operations.Prices.from_env()) if cases else None
+    data = evidence.facts(rt, evaluation=report, operations=evidence.operations_facts(summary))
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "annex-iv.md").write_text(evidence.render(data), encoding="utf-8")
+    (out / "evidence.json").write_text(json.dumps(data, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
+    gaps = sum(1 for line in evidence.render(data).splitlines() if line.startswith("**Gap"))
+    print(f"Evidence pack written to {out.resolve()}: annex-iv.md and evidence.json ({gaps} section(s) marked as gaps "
+          f"for people to write{', no evaluation report given' if report is None else ''}).")
+    return 0
+
+
+def _autonomy(args: argparse.Namespace) -> int:
+    rt = Runtime.create(Path(args.state))
+    governance = rt.governance
+    try:
+        if args.action == "approve":
+            change = governance.approve(args.target, by=args.by, role=args.role)
+            print(f"Approved: {change['agent_id']} is now {change['to']} (policy {change['policy_version']}).")
+        elif args.action == "decline":
+            governance.decline(args.target, by=args.by, role=args.role, note=args.note)
+            print(f"Declined {args.target}.")
+        elif args.action == "suspend":
+            change = governance.suspend(args.target, by=args.by, role=args.role, reason=args.note)
+            print(f"Suspended {args.target} (policy {change['policy_version']}). Its new matters go to people.")
+        elif args.action == "reinstate":
+            change = governance.reinstate(args.target, by=args.by, role=args.role)
+            print(f"Reinstated {args.target} in {change['to']} (policy {change['policy_version']}).")
+    except (PermissionError, ValueError) as exc:
+        print(f"Refused: {exc}", file=sys.stderr)
+        return 1
+    if args.action != "status":
+        return 0
+    engine = governance.apply()
+    print(f"Policy {governance.version()} · rules {governance.rules.version} ({governance.rules.profile} thresholds)")
+    for agent_id in sorted(engine.manifests):
+        mode = engine.mode_for(agent_id)
+        line = f"  {agent_id:<22} {mode.value:<13}"
+        if agent_id in governance.rules.agents and mode in governance.rules.ladder:
+            line += governance.evidence(agent_id, mode).describe()
+        print(line)
+    for proposal in governance.proposals(status="pending"):
+        print(f"Pending promotion {proposal['proposal_id']}: {proposal['agent_id']} {proposal['from']} -> "
+              f"{proposal['to']}. Approve with: gca autonomy approve {proposal['proposal_id']} --by <id> "
+              f"--role {governance.rules.governance_role}")
+    for change in governance.changes():
+        by = "the monitor" if change["by"]["kind"] == "system" else change["by"]["id"]
+        print(f"gov-{change['version']} {change['at'][:16]} {change['agent_id']} {change['kind']}: "
+              f"{change['from']} -> {change['to']} by {by}: {change['reason']}")
+    return 0
+
+
 def _human(seconds: float | None) -> str:
     if seconds is None:
         return "-"
@@ -558,6 +614,17 @@ def build_parser() -> argparse.ArgumentParser:
     srv.add_argument("--no-trace", action="store_true", help="do not write OpenTelemetry traces")
 
     sub.add_parser("ops", help="cost per case, latency per step, waits at gates and overrides, from local state")
+    aut = sub.add_parser("autonomy", help="earned autonomy: modes, evidence, promotions and the stop button")
+    aut.add_argument("action", nargs="?", default="status",
+                     choices=["status", "approve", "decline", "suspend", "reinstate"])
+    aut.add_argument("target", nargs="?",
+                     help="a proposal ID to approve or decline, or an agent to suspend or reinstate")
+    aut.add_argument("--by", default="board-1")
+    aut.add_argument("--role", default="governance_board")
+    aut.add_argument("--note", default="", help="a note on a decline, or the reason for a suspension")
+    evi = sub.add_parser("evidence", help="assemble the AI Act Annex IV evidence pack from the system's own records")
+    evi.add_argument("--eval", metavar="PATH", help="an evaluation report from gca eval --json")
+    evi.add_argument("--out", default="evidence-pack", help="the folder to write annex-iv.md and evidence.json to")
     trc = sub.add_parser("trace", help="print a case's OpenTelemetry trace, written by serve or by --trace")
     trc.add_argument("case_id")
     trc.add_argument("--all", action="store_true", help="include the workflow's internal message routing")
@@ -579,8 +646,8 @@ def main(argv: list[str] | None = None) -> int:
         return _verify_draw(args)
     if args.command == "serve":
         return _serve(args)
-    if args.command in ("ops", "trace"):
-        return {"ops": _ops, "trace": _trace}[args.command](args)
+    if args.command in ("ops", "trace", "autonomy", "evidence"):
+        return {"ops": _ops, "trace": _trace, "autonomy": _autonomy, "evidence": _evidence}[args.command](args)
     try:
         return asyncio.run(commands[args.command](args))
     finally:

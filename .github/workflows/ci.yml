@@ -34,8 +34,15 @@ jobs:
         run: pytest -q -rs
       - name: Evaluate completeness against the labelled set
         run: gca eval --json eval-report.json
+      - name: Build the AI Act evidence pack (Annex IV draft) from the configuration and the evaluation
+        run: gca evidence --eval eval-report.json --out evidence-pack
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: eval-report-${{ matrix.profile }}
           path: eval-report.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: evidence-pack-${{ matrix.profile }}
+          path: evidence-pack

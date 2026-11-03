@@ -107,6 +107,19 @@
     {% else %}
     <p class="empty">None. A complete application is allocated by a verifiable draw, and the result comes here.</p>
     {% endif %}
+    <h3>For the governance board: promotions <span class="count">{{ promotions|length }}</span></h3>
+    {% if promotions %}
+    <ul class="queue-list">
+      {% for p in promotions %}
+      <li><a class="queue-item" href="/governance">
+        <span class="queue-main"><strong>{{ p.agent_id }}</strong>: {{ p.from }} → {{ p.to }}</span>
+        <span class="queue-sub">{{ p.evidence.agreed }} of {{ p.evidence.outcomes }} proposals agreed with, {{ p.evidence.critical }} critical errors. Nothing changes until the board approves.</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">None. The monitor proposes a promotion when the evidence supports it; demotions need no approval.</p>
+    {% endif %}
   </section>
 </div>
 

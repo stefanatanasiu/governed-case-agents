@@ -177,6 +177,15 @@ class PolicyEngine:
         policies[agent_id] = replace(policies[agent_id], mode=mode)
         return PolicyEngine(self.manifests, policies, f"{self.version}|{agent_id}={mode.value}")
 
+    def with_modes(self, modes: Mapping[str, Mode], label: str) -> PolicyEngine:
+        """Return an engine with the modes a governance decision set. The version gains `label`, such as gov-3."""
+        policies = dict(self.policies)
+        for agent_id, mode in modes.items():
+            if agent_id not in policies:
+                raise PolicyError(f"Governance names unknown agent '{agent_id}'")
+            policies[agent_id] = replace(policies[agent_id], mode=mode)
+        return PolicyEngine(self.manifests, policies, f"{self.version}|{label}")
+
     def evaluate(self, request: PolicyRequest) -> PolicyDecision:
         def decide(outcome: Outcome, reason: str, cls: ActionClass | None = None, mode: Mode | None = None,
                    role: str | None = None) -> PolicyDecision:

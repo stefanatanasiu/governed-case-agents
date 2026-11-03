@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Governance{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="/">Court queue</a> › Governance</nav>
+<div class="page-head">
+  <h1>Earned autonomy</h1>
+  <p class="muted">Each agent works below the ceiling the brief sets, in a mode that people govern (ADR-003). Every time a person judges an agent's work, that is evidence. <strong>Demotion is automatic</strong>: a critical error, drift or repeated blocked calls move the agent down a step at once. <strong>Promotion is never automatic</strong>: the monitor proposes it, and only the {{ g.role }} can approve it. Every change is a new policy version, recorded on a hash-chained governance trail.</p>
+</div>
+
+{% if g.pending %}
+<section class="card card-gate">
+  <h2>Proposed promotions <span class="count">{{ g.pending|length }}</span></h2>
+  {% for p in g.pending %}
+  <div class="proposal">
+    <p><strong>{{ p.agent_id }}</strong>: from <strong>{{ p.from }}</strong> to <strong>{{ p.to }}</strong>, proposed {{ p.at|clock }}. Evidence since its last change: {{ p.evidence.agreed }} of {{ p.evidence.outcomes }} proposals agreed with{% if p.evidence.outcomes %} ({{ "%.0f"|format(p.evidence.agreed / p.evidence.outcomes * 100) }}%){% endif %}, {{ p.evidence.critical }} critical errors, {{ p.evidence.denials }} blocked calls{% if p.evidence.mean_confidence is not none %}, mean per-case confidence {{ "%.1f"|format(p.evidence.mean_confidence * 100) }}%{% endif %}.{% if p.profile != "production" %} <span class="tag">{{ p.profile }} thresholds</span>{% endif %}</p>
+    {% if persona.role != "governance_board" %}<p class="note">You are acting as a {{ persona.role.replace("_", " ") }}. Only the {{ g.role }} decides: try it to see the refusal, or switch identity at the top.</p>{% endif %}
+    <form method="post" action="/governance/proposals/{{ p.proposal_id }}" class="button-row" data-once>
+      <input type="text" name="note" placeholder="Note (optional)" aria-label="Note">
+      <button class="button" name="action" value="approve">Approve the promotion, as {{ persona.id }}</button>
+      <button class="button button-quiet" name="action" value="decline">Decline</button>
+    </form>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="card-head"><h2>Agents</h2><span class="muted small">Policy {{ g.version }} · rules {{ g.rules.version }}{% if g.rules.profile != "production" %} · <span class="tag">{{ g.rules.profile }} thresholds</span>{% endif %}</span></div>
+  <div class="table-scroll">
+  <table class="compact">
+    <thead><tr><th>Agent</th><th>Ceiling</th><th>Mode now</th><th>Evidence since the last change</th><th>Promotion needs</th><th>Automatic demotion on</th><th></th></tr></thead>
+    <tbody>
+    {% for a in g.agents %}
+      <tr>
+        <td><strong>{{ a.id }}</strong></td>
+        <td>{{ a.ceiling }}</td>
+        <td>{{ a.text }}{% if a.mode != a.file_mode %}<br><span class="muted small">policy file: {{ a.file_mode }}</span>{% endif %}</td>
+        <td>{% if a.evidence %}{{ a.evidence.agreed }} of {{ a.evidence.outcomes }} agreed{% if a.evidence.outcomes %} ({{ "%.0f"|format(a.evidence.agreed / a.evidence.outcomes * 100) }}%){% endif %} · {{ a.evidence.critical }} critical · {{ a.evidence.denials }} blocked{% if a.evidence.window_precision is not none %} · last {{ a.evidence.window }}: {{ "%.0f"|format(a.evidence.window_precision * 100) }}%{% endif %}{% if a.evidence.mean_confidence is not none %} · confidence {{ "%.1f"|format(a.evidence.mean_confidence * 100) }}%{% endif %}{% elif a.rules %}<span class="muted">none while suspended</span>{% else %}<span class="muted">Fixed by design: every proposal goes to a person</span>{% endif %}</td>
+        <td class="small">{% if a.rules %}{% if a.mode == a.rules.highest.value %}At its highest mode{% else %}{{ a.rules.min_outcomes }} outcomes, {{ "%.0f"|format(a.rules.min_precision * 100) }}% agreed, at most {{ a.rules.max_critical }} critical, and the {{ g.role }}'s approval{% endif %}{% else %}—{% endif %}</td>
+        <td class="small">{% if a.rules %}any of: {{ a.rules.critical|sort|join(", ") }}; agreement under {{ "%.0f"|format(a.rules.drift_precision * 100) }}% over {{ a.rules.window }}; {{ a.rules.denials }} blocked calls{% else %}—{% endif %}</td>
+        <td>
+          <form method="post" action="/governance/agents/{{ a.id }}" data-once>
+            {% if a.suspended %}<button class="button button-small" name="action" value="reinstate">Reinstate</button>
+            {% else %}<input type="hidden" name="reason" value="stopped from the governance page"><button class="button button-small button-danger" name="action" value="suspend">Suspend</button>{% endif %}
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">Suspend is the stop button (AI Act Art. 14(4)(e)): the agent's actions are blocked and its new matters go to people. Only the {{ g.role }} can suspend or reinstate, and the monitor never lifts a suspension.</p>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>Changes</h2><span class="muted small">{% if g.trail.ok %}<span class="badge badge-ok">✓ Governance trail verified · {{ g.trail_count }} events</span>{% else %}<span class="badge badge-alert">✗ Governance trail broken: {{ g.trail.error }}</span>{% endif %}</span></div>
+  {% if g.changes %}
+  <div class="table-scroll">
+  <table class="compact">
+    <thead><tr><th>Version</th><th>When</th><th>Agent</th><th>Change</th><th>Why</th><th>By</th></tr></thead>
+    <tbody>{% for c in g.changes %}<tr><td><code>gov-{{ c.version }}</code></td><td>{{ c.at|clock }}</td><td>{{ c.agent_id }}</td><td>{{ c.kind }}: {{ c.from }} → {{ c.to }}</td><td class="small">{{ c.reason }}</td><td>{% if c.by.kind == "system" %}the monitor, automatically{% else %}{{ c.by.id }} ({{ c.by.role.replace("_", " ") }}){% endif %}</td></tr>{% endfor %}</tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">No changes yet: every agent runs in the mode its policy file sets.</p>{% endif %}
+  {% if g.decided %}
+  <h3>Decided proposals</h3>
+  <ul class="plain small">{% for p in g.decided %}<li>{{ p.agent_id }} to {{ p.to }}: <strong>{{ p.status }}</strong>{% if p.decided_by %} by {{ p.decided_by.id }}{% endif %}{% if p.note %} ({{ p.note }}){% endif %}</li>{% endfor %}</ul>
+  {% endif %}
+</section>
+{% endblock %}

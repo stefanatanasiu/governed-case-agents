@@ -242,3 +242,6 @@ table.compact th, table.compact td { padding: 0.3rem 0.5rem; }
 .depth-4 { padding-left: 4.2rem !important; }
 .depth-5 { padding-left: 5.2rem !important; }
 .depth-6 { padding-left: 6.2rem !important; }
+.proposal { border-top: 1px solid var(--line); padding-top: 0.6rem; margin-top: 0.6rem; }
+.proposal:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
+.proposal input[type=text] { flex: 1 1 16rem; min-width: 12rem; }

@@ -14,7 +14,7 @@
     <span><strong>Oversight console</strong><small>{{ scenario_name }}</small></span>
   </a>
   <div class="topbar-meta">
-    <nav class="topnav" aria-label="Console"><a href="/">Queue</a><a href="/ops">Operations</a></nav>
+    <nav class="topnav" aria-label="Console"><a href="/">Queue</a><a href="/governance">Governance</a><a href="/ops">Operations</a></nav>
     <span class="pill" title="The court clock can be moved forward to let time limits pass">Court date {{ court_date|date }}{% if court_days_ahead %} · simulated +{{ court_days_ahead }} days{% endif %}</span>
     <span class="pill">Synthetic data only</span>
     <span class="pill model model-{{ model.state }}" data-model-pill title="{{ model.title }}">{{ model.label }}</span>

@@ -58,7 +58,7 @@ $python = Join-Path $repo '.venv\Scripts\python.exe'
 $state = Join-Path $repo '.gca\console'
 $modelVariables = 'GCA_AZURE_OPENAI_BASE_URL', 'GCA_AZURE_OPENAI_ENDPOINT', 'GCA_AZURE_OPENAI_API_VERSION',
     'GCA_AZURE_OPENAI_MODEL', 'GCA_AZURE_SUBSCRIPTION', 'GCA_AZURE_TENANT_ID', 'GCA_FOUNDRY_PROJECT_ENDPOINT',
-    'GCA_FOUNDRY_MODEL', 'GCA_ENTROPY_SOURCE', 'GCA_CRITIC_MODEL', 'GCA_DECISION_MODEL'
+    'GCA_FOUNDRY_MODEL', 'GCA_ENTROPY_SOURCE', 'GCA_CRITIC_MODEL', 'GCA_DECISION_MODEL', 'GCA_AUTONOMY_PROFILE'
 $saved = @{}
 foreach ($name in $modelVariables) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
 
@@ -98,6 +98,9 @@ try {
         & $python -m pip install --disable-pip-version-check --quiet -e '.[ui,openai,foundry,telemetry]'
         if ($LASTEXITCODE -ne 0) { throw 'pip install failed. See the messages above.' }
     }
+
+    # Earned autonomy at a scale a panel can watch: a promotion is proposed after 3 agreed proposals, not 200.
+    if (-not $env:GCA_AUTONOMY_PROFILE) { $env:GCA_AUTONOMY_PROFILE = 'demonstration' }
 
     if ($Offline) {
         $provider = 'scripted'

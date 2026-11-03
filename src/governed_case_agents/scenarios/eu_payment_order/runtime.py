@@ -14,6 +14,7 @@ import yaml
 from agent_framework import FileCheckpointStorage
 
 from ...core.audit import AuditLog
+from ...core.autonomy import AutonomyRules, Governance
 from ...core.clock import CourtClock
 from ...core.decisions import DecisionClient, ScriptedDecisionClient, UnavailableDecisionClient
 from ...core.entropy import DrandBeacon, EntropySource, HashChainWitness
@@ -68,6 +69,7 @@ class Runtime:
     decider: DecisionClient
     screening_rules: ScreeningRules
     check_rules: CheckRules
+    governance: Governance
     screen_filings: bool = True
     deny_threshold: int = 3
 
@@ -86,6 +88,7 @@ class Runtime:
         translator: Translator | None = None,
         decider: DecisionClient | None = None,
         screening: bool = True,
+        autonomy_profile: str | None = None,
     ) -> Runtime:
         """Build a runtime. Pass `client` to share one model client, and its cached token, across runtimes.
 
@@ -99,17 +102,24 @@ class Runtime:
         text. Microsoft-Decision-1 with a live provider and GCA_DECISION_MODEL, the scripted stand-in offline. A live
         provider without one takes the safe path.
         `screening=False` turns the gate off; only the evaluation harness does, to measure the agent alone.
+        Modes come from the policy file with the governance changes recorded in the state on top (earned autonomy,
+        ADR-003); `mode` overrides the Filing Completeness agent's for this runtime only. `autonomy_profile` picks
+        the thresholds in rules/autonomy.yaml: production by default, or GCA_AUTONOMY_PROFILE.
         """
         pack = Path(pack_dir or default_pack_dir())
         manifest = yaml.safe_load((pack / "scenario.yaml").read_text(encoding="utf-8"))
-        engine = PolicyEngine.from_files(pack / manifest["agents"], pack / manifest["policy"], CEILINGS)
-        if mode is not None:
-            engine = engine.with_mode(AGENT_ID, Mode(mode))
+        base = PolicyEngine.from_files(pack / manifest["agents"], pack / manifest["policy"], CEILINGS)
         if client is None:
             client = ScriptedChatClient(scenario_script) if provider == "scripted" else make_live_client(provider)
         model_id = getattr(client, "model_id", provider) if provider == "scripted" else live_model_id(provider)
         state = Path(state_dir)
         clock = clock or CourtClock(state / "clock.json").now
+        rules = AutonomyRules.from_yaml(pack / manifest["autonomy"],
+                                        autonomy_profile or os.environ.get("GCA_AUTONOMY_PROFILE"))
+        governance = Governance(state, rules, base, clock=clock)
+        engine = governance.apply()  # the modes as governed: the policy file, then every recorded change
+        if mode is not None:
+            engine = engine.with_mode(AGENT_ID, Mode(mode))  # one run's override, recorded in the policy version
         ledger = Ledger(state / "ledger" / "ledger.jsonl")
         witness = HashChainWitness(state / "witness", ledger)
         source = entropy or os.environ.get("GCA_ENTROPY_SOURCE") or "witness"
@@ -152,6 +162,7 @@ class Runtime:
             decider=decider,
             screening_rules=ScreeningRules.from_yaml(pack / manifest["decisions"]),
             check_rules=CheckRules.from_yaml(pack / manifest["decisions"]),
+            governance=governance,
             screen_filings=screening,
         )
 

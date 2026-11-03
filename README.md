@@ -20,7 +20,7 @@ Courts and other public bodies want agents to take routine procedural work off t
 Published guidance says *that* human oversight is required. This accelerator shows *how* to make it enforceable:
 
 1. **Autonomy levels as enforceable policy.** Each agent has a ceiling (L1 draft, L2 recommend, L3 act within rules). Each tool has an action class (READ to DECIDE). A runtime mode decides what happens to side effects: *shadow*, *pre-approval*, *post-review* or *suspended*. No agent can hold a DECIDE tool.
-2. **Earned autonomy.** Modes are governed data. An agent moves from shadow to pre-approval to post-review on measured evidence, and steps back when performance drifts. In v0.1, modes are set by policy. Promotion proposals from metrics, which take effect only with a governance approval, and automatic demotion on drift are on the roadmap.
+2. **Earned autonomy.** Modes are governed data. An agent moves from shadow to pre-approval to post-review on measured evidence, and steps back when performance drifts. Every time a person judges an agent's work, that is evidence. A critical error, drift or repeated blocked calls demote the agent at once, with no human action; a promotion is proposed from the evidence and takes effect only when a governance role approves it. Each change is a new policy version on a hash-chained governance trail, and per-case confidence from calibrated decisions can hold back any single action.
 3. **Process as data.** The legal procedure is a versioned state graph. Transitions into decision states are human-only, and the runtime refuses to load a graph that breaks this rule.
 4. **Verifiable transparency.** Each case has a CloudEvents audit stream, hash-chained to detect tampering. It stores hashes, not contents. A party view is derived from it with internal security events removed.
 5. **Scenario packs.** The graph, manifests, policy, rules, templates and data are configuration. The core stays generic.
@@ -84,6 +84,8 @@ The court clock (`core/clock.py`) is real time plus an offset stored with the ca
 | Model clients: scripted, Foundry, Azure OpenAI, and a critic on another family | `llm/` | ADR-008 |
 | Oversight console: queues by role, case view, every gate, the parties' portal, the draw's verifier, the court clock, audit trail, model use, each case's trace, and operations | `ui/` | ADR-011 (stand-in for the case-management UI) |
 | Telemetry: one OpenTelemetry trace per case, through Agent Framework's instrumentation; cost per case, latency per step, waits at gates, overrides and stage times | `core/telemetry.py`, `scenarios/eu_payment_order/operations.py` | Plan §9 (WP-02) |
+| Earned autonomy: evidence from every human judgement, automatic demotion, promotion proposals that only the governance role can approve, the stop button, a governance trail | `core/autonomy.py`, `rules/autonomy.yaml` | ADR-003 |
+| AI Act evidence pack: a draft of the Annex IV technical documentation, built from the system's own configuration, records and evaluation | `scenarios/eu_payment_order/evidence.py` | Plan §12 (WP-08) |
 
 How the seven enforcement layers of ADR-003 appear in v0.1:
 
@@ -173,6 +175,15 @@ gca ops
 # A case's OpenTelemetry trace, written by the console or by any command run with --trace (the "telemetry" extra).
 gca --trace run scenarios/eu-payment-order/data/filings/EPO-2026-0001.json
 gca trace EPO-2026-0001
+
+# Earned autonomy: modes, evidence and pending promotions; a governance role approves, declines, suspends or reinstates.
+gca autonomy
+gca autonomy approve <proposal-id> --by board-1 --role governance_board
+gca autonomy suspend filing_completeness --note "model incident"
+
+# The AI Act evidence pack: a draft of the Annex IV technical documentation, from configuration, records and evaluation.
+gca eval --json eval-report.json
+gca evidence --eval eval-report.json --out evidence-pack
 ```
 
 Local state (case records, outbox, audit trails, checkpoints, the court clock, the ledger and the witness) lives in `.gca/` unless you pass `--state`. A matter passed to an official can be taken over with `gca take-over`.
@@ -192,6 +203,7 @@ The oversight console shows the procedure as officials and parties would see it,
 - **Acting as.** A switch at the top stands in for sign-in: registrar, court president, judge or clerk. The judge acts as the judge assigned to the case. Acting under the wrong role shows the role checks refusing.
 - **Audit trail, party view and model use.** The verified hash chain, the plain-language view the parties see, a demonstration of what tampering does to the chain, and the tokens and estimated cost of every agent run.
 - **Trace and operations.** Each case links to its OpenTelemetry trace: one waterfall per run and per wait, with every node, agent, model call, tool call and calibrated decision, and their tokens. *Operations* shows the cost per case and per 1,000 cases, latency per step (median and P95), how long cases waited at each gate, the share of agents' proposals that people overrode, and the time spent in each stage.
+- **Governance.** Each agent's ceiling, its mode now, and the evidence since its last change; a proposed promotion that only the governance board can approve; the stop button; and every change as a policy version on a verified governance trail. Act as *Governance board* to decide.
 
 [docs/demo-walkthrough.md](docs/demo-walkthrough.md) is the script to follow: the storyboard's core from lodging to an enforceable order, more paths for questions, and what to do if something goes wrong.
 
@@ -235,6 +247,7 @@ The agent, tools, middleware and workflow are identical with a live model. Only 
 | `GCA_ENTROPY_SOURCE` | `drand` for the public beacon (the console's default with a live model), or `witness` for the offline witness |
 | `GCA_TRANSLATOR_URL` | Optional. Azure AI Translator's endpoint. By default it is derived from the model's resource: `https://<resource>/translator/text/v3.0/translate`. Offline runs replay recorded translations |
 | `GCA_DECISION_MODEL` | Optional. A `Microsoft-Decision-1` deployment on the same resource, such as `Decision-1`, for the injection gate and the completeness checks (ADR-013). Its endpoint is `https://<resource>/providers/microsoft/v1/systemone` unless `GCA_DECISION_URL` says otherwise. Without it, a live run takes the safe path for every filing: the gate withholds consequential tools, and no agent acts without approval; offline runs use a heuristic stand-in |
+| `GCA_AUTONOMY_PROFILE` | Optional. `demonstration` proposes a promotion after 3 agreed proposals and judges drift over 3, so a panel can watch it; the default, `production`, needs 200 (`rules/autonomy.yaml`). `scripts/demo.ps1` sets `demonstration` |
 
 ```powershell
 pip install -e ".[openai,foundry]"
@@ -283,6 +296,7 @@ infra/           deployment (planned)
 - **Four agents of five.** Filing completeness, translation, allocation and order drafting run end to end, with every gate: registrar, court president, judge (admissibility, Forms D, E and G) and the parties' replies. Scheduling a hearing after an opposition is designed (ADR-005) but not built: an opposed matter stops at *Opposed*.
 - **Offline by default.** The scripted model is deterministic, and deliberately follows injected instructions so the tests can show the controls hold. Its evaluation scores prove the harness, not a model. Offline, recorded Azure AI Translator output and a local witness stand in for the translator and the drand beacon, and phrase matching stands in for the decision model.
 - **Live models.** The completeness check is evaluated on `gpt-6-astra` and `gpt-6.1-sol` through the Azure OpenAI v1 endpoint, using Microsoft Entra ID, on 8 labelled filings ([results](evals/README.md#results)). The whole happy path has run live with `gpt-6-astra`, `grok-4.7` as the critic, Azure AI Translator, `Microsoft-Decision-1` and the drand beacon, but the allocation and drafting agents have no evaluation set yet. The Foundry project client is verified only to construct.
+- **Earned autonomy.** The governance role is a placeholder (`governance_board`): who approves a promotion, whether the court president, the National Courts Administration or a joint board, is open (ADR-003). The thresholds are provisional, and the evidence counts what people decide at the gates and in reviews, not later events such as an appeal. The evidence and the governance trail are local files, like the case records.
 - **Decision thresholds.** The injection gate's hold (0.2) and withhold-tools (0.8) thresholds, and the completeness checks' propose (0.5) and act (0.9) thresholds, are provisional: one labelled injection and one free-text deficiency among eight filings are smoke tests, and a red-team suite and the DL-14 dataset have to set them for stated error rates (ADR-013). `Microsoft-Decision-1` is a preview model, deployed as Global Standard here; production needs Data Zone Standard. The gate screens filings, not yet the defendant's opposition text, which no agent reads today.
 - **Files, not Azure storage.** Local files stand in for Cosmos DB, immutable Blob Storage and Azure Confidential Ledger, which are on the backlog. The ledger of draws is a local hash chain with the same interface; audit heads are not anchored in it yet (ADR-010, tier 3). There are no per-agent identities or capability tokens (ADR-003, layer 5).
 - **Randomness.** The drand value is checked as the hash of the beacon's signature; the BLS signature itself is not verified yet. The offline witness runs in the same process, so it shows the protocol, not independence.
@@ -301,10 +315,9 @@ infra/           deployment (planned)
 1. Calibration of the decision questions on the DL-14 dataset and a red-team suite, so that each threshold is set for a stated error rate (ADR-013); screening counterparty messages once scheduling exists.
 2. Scheduling with a constraint solver and A2A negotiation, covering the opposition branch and adjournments (ADR-005).
 3. A first Azure deployment with `azd up`: one Container App with a managed identity, an EU Data Zone model, and the traces in Application Insights.
-4. Earned autonomy driven by metrics (promotion proposals with evidence, automatic demotion on drift), and an AI Act evidence pack generated from runtime data.
-5. Lithuanian order templates, translation of documents served abroad (ADR-006, tier 2), and evaluation sets for allocation explanations and drafted orders.
-6. The full Azure topology: one Container App and managed identity per agent with capability tokens, Service Bus, and Azure storage in place of local files: Cosmos DB for case records and checkpoints, immutable Blob Storage for the audit trail, and Confidential Ledger for draws and audit heads (ADR-002, ADR-003, ADR-009, ADR-010).
-7. Throughout: a synthetic dataset of about 200 multilingual filings, a model bake-off per task and a red-team suite (ADR-008).
+4. Lithuanian order templates, translation of documents served abroad (ADR-006, tier 2), and evaluation sets for allocation explanations and drafted orders.
+5. The full Azure topology: one Container App and managed identity per agent with capability tokens, Service Bus, and Azure storage in place of local files: Cosmos DB for case records and checkpoints, immutable Blob Storage for the audit trail, and Confidential Ledger for draws and audit heads (ADR-002, ADR-003, ADR-009, ADR-010).
+6. Throughout: a synthetic dataset of about 200 multilingual filings, a model bake-off per task and a red-team suite (ADR-008).
 
 ## References
 

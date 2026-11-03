@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 GENESIS = "0" * 64
-INTERNAL_TYPE_PREFIXES = ("gca.policy.", "gca.security.", "gca.tool.", "gca.decision.")
+INTERNAL_TYPE_PREFIXES = ("gca.policy.", "gca.security.", "gca.tool.", "gca.decision.", "gca.autonomy.")
 
 
 def canonical_json(value: Any) -> bytes:
