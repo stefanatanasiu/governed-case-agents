@@ -8,7 +8,7 @@ An accelerator for **human-oversight-by-design agents** in EU high-risk public-s
 
 The first scenario pack implements the **European Payment Order** procedure (Regulation (EC) No 1896/2006) at a Lithuanian district court.
 
-> **Status: walking skeleton, v0.1.** Four of the scenario's five agents (filing completeness, translation, allocation and order drafting) run end to end on the real Agent Framework runtime, behind an injection gate that screens every filing with a calibrated decision model before any agent reads it. They run offline or with live Azure models, from the command line or in a local browser console. Scheduling and the opposition hearing are next. Read [Known limitations](#known-limitations) before relying on anything here.
+> **Status: walking skeleton, v0.1.** Four of the scenario's five agents (filing completeness, translation, allocation and order drafting) run end to end on the real Agent Framework runtime, behind an injection gate that screens every filing with a calibrated decision model before any agent reads it. They run offline or with live Azure models, from the command line or in a local browser console, and each case is one OpenTelemetry trace with a measured cost. Scheduling and the opposition hearing are next. Read [Known limitations](#known-limitations) before relying on anything here.
 
 ## Purpose
 
@@ -82,7 +82,8 @@ The court clock (`core/clock.py`) is real time plus an offset stored with the ca
 | Agents: Filing Completeness, Allocation, Order Drafting (with its critic) | `agent.py`, `allocation.py`, `drafting.py` in `scenarios/eu_payment_order/` | ADR-003, ADR-004, ADR-007, ADR-008 |
 | Local case store and outbox (mock system of record) | `core/store.py` | ADR-002 (stand-in) |
 | Model clients: scripted, Foundry, Azure OpenAI, and a critic on another family | `llm/` | ADR-008 |
-| Oversight console: queues by role, case view, every gate, the parties' portal, the draw's verifier, the court clock, audit trail, model use | `ui/` | ADR-011 (stand-in for the case-management UI) |
+| Oversight console: queues by role, case view, every gate, the parties' portal, the draw's verifier, the court clock, audit trail, model use, each case's trace, and operations | `ui/` | ADR-011 (stand-in for the case-management UI) |
+| Telemetry: one OpenTelemetry trace per case, through Agent Framework's instrumentation; cost per case, latency per step, waits at gates, overrides and stage times | `core/telemetry.py`, `scenarios/eu_payment_order/operations.py` | Plan §9 (WP-02) |
 
 How the seven enforcement layers of ADR-003 appear in v0.1:
 
@@ -164,7 +165,14 @@ gca audit EPO-2026-0002 --party-view
 gca --state .gca/post-review run scenarios/eu-payment-order/data/filings/EPO-2026-0003.json --mode post_review
 
 # Evaluate completeness checking against the labelled seed set (plan targets: recall >= 0.95, false 'complete' <= 2%).
+# It also reports P95 latency per filing and, on a live model, the cost per 1,000 filings.
 gca eval
+
+# Operations from local state: cost per case, latency per step, waits at gates, overrides, time in each stage.
+gca ops
+# A case's OpenTelemetry trace, written by the console or by any command run with --trace (the "telemetry" extra).
+gca --trace run scenarios/eu-payment-order/data/filings/EPO-2026-0001.json
+gca trace EPO-2026-0001
 ```
 
 Local state (case records, outbox, audit trails, checkpoints, the court clock, the ledger and the witness) lives in `.gca/` unless you pass `--state`. A matter passed to an official can be taken over with `gca take-over`.
@@ -183,6 +191,7 @@ The oversight console shows the procedure as officials and parties would see it,
 - **Taking over.** A matter passed to an official offers the registrar the outcomes of their own check: Form B, complete, refer to a judge, or a new draft.
 - **Acting as.** A switch at the top stands in for sign-in: registrar, court president, judge or clerk. The judge acts as the judge assigned to the case. Acting under the wrong role shows the role checks refusing.
 - **Audit trail, party view and model use.** The verified hash chain, the plain-language view the parties see, a demonstration of what tampering does to the chain, and the tokens and estimated cost of every agent run.
+- **Trace and operations.** Each case links to its OpenTelemetry trace: one waterfall per run and per wait, with every node, agent, model call, tool call and calibrated decision, and their tokens. *Operations* shows the cost per case and per 1,000 cases, latency per step (median and P95), how long cases waited at each gate, the share of agents' proposals that people overrode, and the time spent in each stage.
 
 [docs/demo-walkthrough.md](docs/demo-walkthrough.md) is the script to follow: the storyboard's core from lodging to an enforceable order, more paths for questions, and what to do if something goes wrong.
 
@@ -195,16 +204,18 @@ On Windows, one script starts it with the live model from `live.local.ps1` (see 
 .\scripts\demo.ps1 -Offline                 # scripted model, no Azure: the fallback
 ```
 
-The script installs the `ui`, `openai` and `foundry` extras if they are missing. It then checks that the Azure CLI can get a token for the model, and picks a free port. Sessions persist in `.gca/console`, so a restart carries on where you left off. Runs started from the CLI with `--state .gca/console` appear in the console too.
+The script installs the `ui`, `openai`, `foundry` and `telemetry` extras if they are missing. It then checks that the Azure CLI can get a token for the model, and picks a free port. Sessions persist in `.gca/console`, so a restart carries on where you left off. Runs started from the CLI with `--state .gca/console` appear in the console too.
 
 On any platform, run the console directly:
 
 ```bash
-pip install -e ".[ui,openai,foundry]"
-gca --state .gca/console serve --model azure_openai --open   # or --model scripted
+pip install -e ".[ui,openai,foundry,telemetry]"
+gca --state .gca/console serve --model azure_openai --open   # or --model scripted; --no-trace turns tracing off
 ```
 
-Nothing is deployed to Azure: the console runs locally and only the model calls go to Azure. It binds to `127.0.0.1` and has no sign-in; the *Acting as* switch stands in for it. The estimated cost uses an assumed price of €3 per million tokens; set `GCA_PRICE_EUR_PER_MILLION_TOKENS` to change it.
+Nothing is deployed to Azure: the console runs locally and only the model calls go to Azure. It binds to `127.0.0.1` and has no sign-in; the *Acting as* switch stands in for it. Costs use assumed prices: €3 per million generative tokens, €0.04 per million decision-model tokens and €9.20 per million translated characters. Set `GCA_PRICE_EUR_PER_MILLION_TOKENS`, `GCA_PRICE_EUR_PER_MILLION_DECISION_TOKENS` and `GCA_PRICE_EUR_PER_MILLION_CHARACTERS` to change them.
+
+**Traces.** With the `telemetry` extra, the console writes OpenTelemetry spans to `telemetry/spans.jsonl` in its state folder and draws them on each case's trace page. Set the standard `OTEL_EXPORTER_OTLP_ENDPOINT` to send them to a collector as well, such as the AI Toolkit's trace viewer in VS Code or an Aspire dashboard. Spans carry metadata only: model, tokens, timings and decisions, never party text. In Azure they would go to Application Insights (WP-03).
 
 With a live model, each run can still use the scripted model instead, from the *Model for the run* list. gpt-6-astra ignores the instruction injected into EPO-2026-0007, so the middleware has nothing to block. The scripted model follows it, which shows the block.
 
@@ -248,11 +259,11 @@ The first live results are in [evals/README.md](evals/README.md).
 ```text
 src/governed_case_agents/
   core/          policy, middleware, state graph, audit trail, case store, court clock, ledger, draw and randomness,
-                 machine translation, calibrated decisions  (scenario-independent)
+                 machine translation, calibrated decisions, telemetry  (scenario-independent)
   llm/           scripted model client and live client factory, including the critic, translator and decision model
   scenarios/eu_payment_order/
-                 models, rules, the injection gate, the agents (completeness, translation, allocation, drafting),
-                 scripted model behaviour, runtime, workflow, evaluation
+                 models, rules, the injection gate and completeness checks, the agents (completeness, translation,
+                 allocation, drafting), scripted model behaviour, runtime, workflow, evaluation, operations metrics
   ui/            oversight console: web app, matter worker, templates, static assets (no third-party front-end code)
   cli.py         the `gca` command
 scenarios/eu-payment-order/
@@ -287,14 +298,13 @@ infra/           deployment (planned)
 
 ## Roadmap
 
-1. Telemetry: OpenTelemetry traces per case. Tokens and time per agent run are already recorded and shown in the console.
-2. The rest of the decision gates (ADR-013, WP-23): the calibrated D04 cause-of-action check, proposed to the agent and the registrar, and per-case confidence for earned autonomy.
-3. Scheduling with a constraint solver and A2A negotiation, covering the opposition branch and adjournments (ADR-005).
-4. A first Azure deployment with `azd up`: one Container App with a managed identity, an EU Data Zone model and Application Insights.
-5. Earned autonomy driven by metrics (promotion proposals with evidence, automatic demotion on drift), and an AI Act evidence pack generated from runtime data.
-6. Lithuanian order templates, translation of documents served abroad (ADR-006, tier 2), and evaluation sets for allocation explanations and drafted orders.
-7. The full Azure topology: one Container App and managed identity per agent with capability tokens, Service Bus, and Azure storage in place of local files: Cosmos DB for case records and checkpoints, immutable Blob Storage for the audit trail, and Confidential Ledger for draws and audit heads (ADR-002, ADR-003, ADR-009, ADR-010).
-8. Throughout: a synthetic dataset of about 200 multilingual filings, a model bake-off per task and a red-team suite (ADR-008).
+1. Calibration of the decision questions on the DL-14 dataset and a red-team suite, so that each threshold is set for a stated error rate (ADR-013); screening counterparty messages once scheduling exists.
+2. Scheduling with a constraint solver and A2A negotiation, covering the opposition branch and adjournments (ADR-005).
+3. A first Azure deployment with `azd up`: one Container App with a managed identity, an EU Data Zone model, and the traces in Application Insights.
+4. Earned autonomy driven by metrics (promotion proposals with evidence, automatic demotion on drift), and an AI Act evidence pack generated from runtime data.
+5. Lithuanian order templates, translation of documents served abroad (ADR-006, tier 2), and evaluation sets for allocation explanations and drafted orders.
+6. The full Azure topology: one Container App and managed identity per agent with capability tokens, Service Bus, and Azure storage in place of local files: Cosmos DB for case records and checkpoints, immutable Blob Storage for the audit trail, and Confidential Ledger for draws and audit heads (ADR-002, ADR-003, ADR-009, ADR-010).
+7. Throughout: a synthetic dataset of about 200 multilingual filings, a model bake-off per task and a red-team suite (ADR-008).
 
 ## References
 

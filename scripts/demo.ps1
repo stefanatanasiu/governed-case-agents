@@ -93,9 +93,9 @@ try {
         if (Get-Command py -ErrorAction SilentlyContinue) { & py -3 -m venv .venv } else { & python -m venv .venv }
         if (-not (Test-Path $python)) { throw 'Could not create .venv. Install Python 3.11 or later.' }
     }
-    if (-not (Test-NativeCommand { & $python -c 'import fastapi, uvicorn, jinja2, multipart, azure.identity, agent_framework.openai, governed_case_agents.ui.app' })) {
-        Write-Step 'Installing the console and the model clients (first run only)'
-        & $python -m pip install --disable-pip-version-check --quiet -e '.[ui,openai,foundry]'
+    if (-not (Test-NativeCommand { & $python -c 'import fastapi, uvicorn, jinja2, multipart, azure.identity, agent_framework.openai, opentelemetry.sdk, ortools, governed_case_agents.ui.app' })) {
+        Write-Step 'Installing the console, the model clients, tracing and the solver (first run only)'
+        & $python -m pip install --disable-pip-version-check --quiet -e '.[ui,openai,foundry,telemetry]'
         if ($LASTEXITCODE -ne 0) { throw 'pip install failed. See the messages above.' }
     }
 

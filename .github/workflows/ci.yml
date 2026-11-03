@@ -18,9 +18,9 @@ jobs:
           # The README quick start; tests that need the model clients or the console skip.
           - profile: minimal
             extras: dev
-          # Adds the model clients and the console, so the factory and console tests run too.
+          # Adds the model clients, the console and tracing, so the factory, console and telemetry tests run too.
           - profile: full
-            extras: dev,openai,foundry,ui
+            extras: dev,openai,foundry,ui,telemetry
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

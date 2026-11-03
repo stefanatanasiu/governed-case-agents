@@ -215,3 +215,30 @@ details.report { margin: 0.75rem 0; }
 details.report summary { cursor: pointer; font-size: 0.9rem; }
 .portal-log li.log-day { display: block; padding: 0.5rem 1rem 0.3rem; background: var(--bg); font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); }
 .receipt { color: var(--muted); font-size: 0.8rem; margin-top: 0.2rem; }
+
+/* Operations and traces (WP-02) */
+.topnav { display: flex; gap: 0.9rem; align-items: center; }
+.topnav a { color: #fff; font-weight: 600; font-size: 0.85rem; text-decoration: none; opacity: 0.85; }
+.topnav a:hover, .topnav a:focus { opacity: 1; text-decoration: underline; }
+.big-number { font-size: 1.6rem; font-weight: 700; margin: 0.2rem 0 0.6rem; }
+.big-number .small { font-weight: 400; }
+.plain { list-style: none; padding: 0; margin: 0.25rem 0 0.5rem; }
+.plain li { padding: 0.1rem 0; }
+table.compact th, table.compact td { padding: 0.3rem 0.5rem; }
+.trace-table td { border-bottom: 1px solid var(--line); padding: 0.25rem 0.5rem; vertical-align: middle; }
+.trace-table .span-name { width: 38%; font-family: var(--mono, ui-monospace, Consolas, monospace); font-size: 0.82rem; }
+.trace-table .span-time { width: 7rem; font-size: 0.82rem; }
+.trace-table .span-bar svg { display: block; width: 100%; height: 12px; }
+.trace-table .span-bar rect { fill: #9aa7b8; }
+.trace-table .span-case rect { fill: var(--accent); }
+.trace-table .span-wait rect { fill: #d8a31a; }
+.trace-table .span-invoke_agent rect, .trace-table .span-chat rect { fill: var(--judge); }
+.trace-table .span-execute_tool rect { fill: #2f8f5b; }
+.trace-table .span-decision rect { fill: #c2410c; }
+.trace-table .span-error rect { fill: var(--alert); }
+.depth-1 { padding-left: 1.2rem !important; }
+.depth-2 { padding-left: 2.2rem !important; }
+.depth-3 { padding-left: 3.2rem !important; }
+.depth-4 { padding-left: 4.2rem !important; }
+.depth-5 { padding-left: 5.2rem !important; }
+.depth-6 { padding-left: 6.2rem !important; }

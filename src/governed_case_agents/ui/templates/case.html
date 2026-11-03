@@ -398,6 +398,7 @@
       {% if c.decisions.calls %}
       <p class="timing">Decision model: {{ c.decisions.calls }} decision{{ "s" if c.decisions.calls != 1 }} in {{ "%.1f"|format(c.decisions.seconds) }} s{% if c.decisions.measured %} · {{ "{:,}".format(c.decisions.tokens) }} tokens, about €{{ "%.6f"|format(c.decisions.cost) }} at an assumed €{{ "%.2f"|format(c.decisions.price) }} per million{% endif %}</p>
       {% endif %}
+      <p class="timing"><a href="/cases/{{ c.case_id }}/trace">Trace</a>: every node, agent, model call, tool call, decision and wait for this case, as OpenTelemetry spans · <a href="/ops">Operations</a></p>
     </section>
     {% endif %}
   </div>

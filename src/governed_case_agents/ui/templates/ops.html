@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Operations{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="/">Court queue</a> › Operations</nav>
+<div class="page-head">
+  <h1>Operations</h1>
+  <p class="muted">The capstone plan's operating measures (§9, WP-02), computed from the case records and audit trails in this console's state: cost per case, latency per step, how long cases wait at each gate, how often people override the agents, and time in each stage. Waits and stages are in court time; latencies are wall-clock time.{% if tracing %} Each case's trace is linked from its page.{% endif %}</p>
+</div>
+
+<div class="queue-grid">
+  <section class="card">
+    <h2>Cost per case</h2>
+    {% if ops.cost.per_case is not none %}
+    <p class="big-number">€{{ "%.4f"|format(ops.cost.per_case) }} <span class="muted small">per case, over {{ ops.cost.measured_cases }} case{{ "s" if ops.cost.measured_cases != 1 }} with measured usage · €{{ "%.2f"|format(ops.cost.per_1000) }} per 1,000 cases</span></p>
+    {% else %}
+    <p>No usage measured yet: the scripted stand-ins and recorded translations use no tokens. Run cases on a live model to see a cost per case.</p>
+    {% endif %}
+    <table class="compact">
+      <thead><tr><th>Kind</th><th class="num">Total</th><th>Assumed price</th></tr></thead>
+      <tbody>
+        <tr><td>Generative models</td><td class="num">€{{ "%.4f"|format(ops.cost.parts.generative) }}</td><td class="muted small">€{{ ops.cost.prices.generative_per_million_tokens }} per million tokens</td></tr>
+        <tr><td>Decision model</td><td class="num">€{{ "%.6f"|format(ops.cost.parts.decision) }}</td><td class="muted small">€{{ ops.cost.prices.decision_per_million_tokens }} per million tokens</td></tr>
+        <tr><td>Machine translation</td><td class="num">€{{ "%.4f"|format(ops.cost.parts.translation) }}</td><td class="muted small">€{{ ops.cost.prices.translation_per_million_characters }} per million characters</td></tr>
+      </tbody>
+    </table>
+    <p class="muted small">Prices are assumptions until contract prices are known; set them with <code>GCA_PRICE_EUR_PER_MILLION_TOKENS</code>, <code>GCA_PRICE_EUR_PER_MILLION_DECISION_TOKENS</code> and <code>GCA_PRICE_EUR_PER_MILLION_CHARACTERS</code>.</p>
+  </section>
+
+  <section class="card">
+    <h2>Cases <span class="count">{{ ops.cases }}</span></h2>
+    {% if ops.by_state %}
+    <ul class="plain">{% for state, count in ops.by_state.most_common() %}<li><strong>{{ count }}</strong> {{ state }}</li>{% endfor %}</ul>
+    {% else %}<p class="empty">No cases yet.</p>{% endif %}
+    <h3>Overrides</h3>
+    {% if ops.overrides.decided %}
+    <p class="big-number">{{ "%.0f"|format(ops.overrides.rate * 100) }}% <span class="muted small">of {{ ops.overrides.decided }} decision{{ "s" if ops.overrides.decided != 1 }} on agents' proposals changed or rejected them</span></p>
+    <ul class="plain small">{% for gate, n in ops.overrides.by_gate.items() %}<li>{{ labels.get(gate, gate) }}: {{ n.overridden }} of {{ n.decided }}</li>{% endfor %}</ul>
+    {% else %}<p class="empty">No decisions on agents' proposals yet.</p>{% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <h2>Latency per step</h2>
+  {% if ops.steps %}
+  <table class="compact">
+    <thead><tr><th>Step</th><th class="num">Runs</th><th class="num">Median</th><th class="num">P95</th></tr></thead>
+    <tbody>{% for d in ops.steps %}<tr><td>{{ d.name }}</td><td class="num">{{ d.count }}</td><td class="num">{{ d.p50|seconds }}</td><td class="num">{{ d.p95|seconds }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p class="empty">No steps have run yet.</p>{% endif %}
+</section>
+
+<div class="queue-grid">
+  <section class="card">
+    <h2>Waits at gates</h2>
+    {% if ops.waits %}
+    <table class="compact">
+      <thead><tr><th>Gate</th><th class="num">Decided</th><th class="num">Median</th><th class="num">P95</th></tr></thead>
+      <tbody>{% for d in ops.waits %}<tr><td>{{ gates.get(d.name, d.name) }}</td><td class="num">{{ d.count }}</td><td class="num">{{ d.p50|seconds }}</td><td class="num">{{ d.p95|seconds }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% else %}<p class="empty">No gate has been decided yet.</p>{% endif %}
+  </section>
+  <section class="card">
+    <h2>Time in each stage</h2>
+    {% if ops.stages %}
+    <table class="compact">
+      <thead><tr><th>State</th><th class="num">Left</th><th class="num">Median</th><th class="num">P95</th></tr></thead>
+      <tbody>{% for d in ops.stages %}<tr><td>{{ d.name }}</td><td class="num">{{ d.count }}</td><td class="num">{{ d.p50|seconds }}</td><td class="num">{{ d.p95|seconds }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% else %}<p class="empty">No case has moved on from a state yet.</p>{% endif %}
+  </section>
+</div>
+
+{% if costs %}
+<section class="card">
+  <h2>By case</h2>
+  <div class="table-scroll">
+  <table class="compact">
+    <thead><tr><th>Case</th><th>State</th><th class="num">Model runs</th><th class="num">Tokens</th><th class="num">Decisions</th><th class="num">Characters translated</th><th class="num">Cost</th><th></th></tr></thead>
+    <tbody>{% for row in costs %}<tr><td><a href="/cases/{{ row.case_id }}">{{ row.case_id }}</a></td><td>{{ row.state }}</td><td class="num">{{ row.runs }}</td><td class="num">{{ "{:,}".format(row.tokens) }}</td><td class="num">{{ row.decisions }}</td><td class="num">{{ "{:,}".format(row.characters) }}</td><td class="num">{% if row.measured %}€{{ "%.4f"|format(row.eur) }}{% else %}<span class="muted">not measured</span>{% endif %}</td><td>{% if tracing %}<a href="/cases/{{ row.case_id }}/trace">trace</a>{% endif %}</td></tr>{% endfor %}</tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

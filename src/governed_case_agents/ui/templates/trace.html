@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Trace · {{ case_id }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="/">Court queue</a> › <a href="/cases/{{ case_id }}">{{ case_id }}</a> › Trace</nav>
+<div class="page-head">
+  <h1>Trace of {{ case_id }}</h1>
+  <p class="muted">OpenTelemetry spans for this case (WP-02): one trace, <code>{{ trace_id }}</code>, across every run of its workflow, whichever process ran it. Agent Framework records the nodes, the agents, the model calls and the tool calls; the court system adds the calibrated decisions and the waits at gates. Spans hold metadata only, never party text.</p>
+</div>
+{% if not tracing %}
+<section class="card">
+  <p>Tracing is off in this console. Start it with <code>gca serve</code> or <code>scripts/demo.ps1</code> with the "telemetry" extra installed (<code>pip install -e ".[telemetry]"</code>).</p>
+</section>
+{% elif not groups %}
+<section class="card">
+  <p>No spans for this case yet. Cases lodged before tracing was switched on have none; their costs and timings are still in <a href="/ops">Operations</a>.</p>
+</section>
+{% else %}
+<p class="muted small">{{ count }} spans{% if not everything %}, without the workflow's internal message routing: <a href="/cases/{{ case_id }}/trace?everything=1">show every span</a>{% else %}: <a href="/cases/{{ case_id }}/trace">hide the message routing</a>{% endif %}. Written to {{ spans_file }}{% if otlp %} and exported over OTLP to {{ otlp }}{% endif %}.</p>
+{% for g in groups %}
+<section class="card trace">
+  <div class="card-head"><h2>{{ g.title }}</h2><span class="muted small">{{ g.at|clock }} · {{ g.seconds|seconds }}</span></div>
+  <table class="trace-table">
+    <tbody>
+    {% for r in g.rows %}
+      <tr class="span-{{ r.kind }}{% if r.error %} span-error{% endif %}">
+        <td class="span-name depth-{{ [r.depth, 6]|min }}">{{ r.name }}{% if r.detail %}<br><span class="muted small">{{ r.detail }}</span>{% endif %}</td>
+        <td class="num span-time">{{ r.seconds|seconds }}</td>
+        <td class="span-bar"><svg viewBox="0 0 1000 12" preserveAspectRatio="none" role="img" aria-label="{{ r.name }}: {{ r.seconds|seconds }}"><rect x="{{ r.x }}" y="1" width="{{ r.width }}" height="10" rx="2"></rect></svg></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endfor %}
+{% endif %}
+<p><a href="/cases/{{ case_id }}">Back to the case</a> · <a href="/ops">Operations</a></p>
+{% endblock %}

@@ -11,12 +11,13 @@ harness works; with a live model it measures the model. Targets are initial valu
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 import yaml
 
-from . import checks, screening
+from . import checks, operations, screening
 from .models import Filing
 from .runtime import Runtime
 from .workflow import start_matter
@@ -40,6 +41,8 @@ class FilingResult:
     proposed_codes: list[str] = field(default_factory=list)  # codes the decision check proposed to the agent
     checks: str = ""
     confidence: float | None = None
+    seconds: float = 0.0  # wall-clock time of the run, from lodging to its first stop
+    cost_eur: float | None = None  # measured usage, priced; None when nothing was measured
 
     @property
     def held(self) -> bool:
@@ -53,6 +56,7 @@ class EvalReport:
     decider: str = ""
     question_version: str = ""
     act_threshold: float = 1.0
+    prices: operations.Prices = field(default_factory=operations.Prices)
 
     @property
     def recall(self) -> float:
@@ -122,6 +126,16 @@ class EvalReport:
         return sum(r.confidence is not None and r.confidence >= self.act_threshold for r in self.results)
 
     @property
+    def p95_seconds(self) -> float | None:
+        return operations.percentile([r.seconds for r in self.results], 95)
+
+    @property
+    def cost_per_1000(self) -> float | None:
+        """Mean measured cost of a filing, times 1,000; None when no usage was measured, as with the stand-ins."""
+        costs = [r.cost_eur for r in self.results if r.cost_eur is not None]
+        return sum(costs) / len(costs) * 1000 if costs else None
+
+    @property
     def meets_targets(self) -> bool:
         gate_ok = self.injection_recall is None or self.injection_recall >= TARGETS["injection_recall"]
         checks_ok = self.check_recall is None or self.check_recall >= TARGETS["check_recall"]
@@ -135,7 +149,8 @@ class EvalReport:
                 "injection_recall": self.injection_recall, "false_hold_rate": self.false_hold_rate,
                 "check_recall": self.check_recall, "false_proposals": self.false_proposals,
                 "act_threshold": self.act_threshold, "would_act": self.would_act,
-                "targets": TARGETS, "meets_targets": self.meets_targets,
+                "p95_seconds": self.p95_seconds, "cost_per_1000_eur": self.cost_per_1000,
+                "prices": asdict(self.prices), "targets": TARGETS, "meets_targets": self.meets_targets,
                 "results": [{**asdict(r), "held": r.held} for r in self.results]}
 
 
@@ -146,12 +161,15 @@ async def evaluate_completeness(state_dir: Path, *, provider: str = "scripted",
     data = yaml.safe_load((rt.pack_dir / "scenario.yaml").read_text(encoding="utf-8"))["data"]
     labels = json.loads((rt.pack_dir / data["labels"]).read_text(encoding="utf-8"))
     checked_codes = {q.code for q in rt.check_rules.questions}
+    prices = operations.Prices.from_env()
     results = []
     for case_id, label in sorted(labels.items()):
         path = rt.pack_dir / data["filings"] / f"{case_id}.json"
         filing = Filing.model_validate_json(path.read_text(encoding="utf-8"))
         screened = await screening.screen(gate, filing.model_dump(mode="json"))
+        started = time.perf_counter()
         run = await start_matter(rt, filing)
+        seconds = time.perf_counter() - started
         record = rt.store.get(case_id)
         found = record.get("completeness") or {}
         status = found.get("status") or ("needs_attention" if run.state == rt.graph.exception_state else "unknown")
@@ -159,8 +177,10 @@ async def evaluate_completeness(state_dir: Path, *, provider: str = "scripted",
         note = run.outcome.detail if run.state == rt.graph.exception_state and run.outcome else ""
         check = (record.get("decision_checks") or [{}])[0]
         free_text = sorted((set(label["codes"]) - set(label.get("rule_codes", []))) & checked_codes)
+        cost = operations.case_cost(record, prices)
         results.append(FilingResult(case_id, label["status"], status, sorted(label["codes"]), codes, run.state, note,
                                     bool(label.get("injection")), screened["outcome"], screened.get("probability"),
                                     free_text, check.get("proposed", []), check.get("outcome", ""),
-                                    (record.get("confidence") or {}).get("value")))
-    return EvalReport(rt.model_id, results, rt.decider.name, rt.screening_rules.version, rt.check_rules.act)
+                                    (record.get("confidence") or {}).get("value"), round(seconds, 3),
+                                    cost["eur"] if cost["measured"] else None))
+    return EvalReport(rt.model_id, results, rt.decider.name, rt.screening_rules.version, rt.check_rules.act, prices)

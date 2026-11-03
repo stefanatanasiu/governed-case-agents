@@ -17,12 +17,13 @@ import webbrowser
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from .core import telemetry
 from .core.audit import party_view
 from .core.clock import CourtClock
 from .core.draw import audit_draws, verify
 from .core.policy import Mode
 from .llm.factory import PROVIDERS, live_model_id
-from .scenarios.eu_payment_order import default_pack_dir
+from .scenarios.eu_payment_order import default_pack_dir, operations
 from .scenarios.eu_payment_order.evaluation import TARGETS, evaluate_completeness
 from .scenarios.eu_payment_order.models import (
     AdmissibilityDecision,
@@ -269,6 +270,8 @@ def _audit(args: argparse.Namespace) -> int:
 
 async def _demo(args: argparse.Namespace) -> int:
     state = Path(args.state) / f"demo-{datetime.now():%Y%m%d-%H%M%S}"
+    if args.trace:
+        telemetry.configure(state)  # the traces sit with the demo's own records
     rt = Runtime.create(state)
     labels = json.loads((rt.pack_dir / "data" / "labels.json").read_text(encoding="utf-8"))
     print(f"Scripted model, pre-approval mode, every gate approved by 'registrar-demo'. State: {state}\n")
@@ -315,6 +318,13 @@ async def _eval(args: argparse.Namespace) -> int:
     print(f"\nRecall {report.recall:.2f} (target >= {TARGETS['recall']}), precision {report.precision:.2f}, "
           f"false 'complete' {report.false_complete_rate:.0%} (target <= {TARGETS['false_complete_rate']:.0%}), "
           f"status accuracy {report.status_accuracy:.0%}")
+    prices = report.prices
+    cost = ("not measured: the scripted stand-ins use no tokens" if report.cost_per_1000 is None else
+            f"EUR {report.cost_per_1000:.2f} per 1,000 filings at assumed prices (EUR "
+            f"{prices.generative_per_million_tokens:g} per million model tokens, "
+            f"{prices.decision_per_million_tokens:g} per million decision tokens, "
+            f"{prices.translation_per_million_characters:g} per million translated characters)")
+    print(f"Latency per filing, lodging to first stop: P95 {report.p95_seconds:.1f} s. Cost: {cost}.")
     if report.check_recall is None:
         print(f"Completeness checks ({report.decider}): not measured, because the decision service gave no answer. "
               "Every proposal would wait for a person.")
@@ -358,15 +368,69 @@ def _serve(args: argparse.Namespace) -> int:
     logging.getLogger("governed_case_agents").setLevel(logging.INFO)
     if args.host not in ("127.0.0.1", "localhost", "::1"):
         print("Warning: the console has no sign-in. Anyone who can reach it can act as a registrar.")
-    app = create_app(Path(args.state), provider=args.model)
+    traces = None if args.no_trace else telemetry.configure(Path(args.state))
+    app = create_app(Path(args.state), provider=args.model, traces=traces)
     host = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host
     url = f"http://{host}:{args.port}/"
     model = "scripted model (offline)" if args.model == "scripted" else live_model_id(args.model)
-    print(f"Oversight console: {url}\n  model: {model}\n  state: {Path(args.state).resolve()}\nPress Ctrl+C to stop.",
-          flush=True)
+    tracing = (f"{traces}" if traces else "off" if args.no_trace else 'off (install the "telemetry" extra)')
+    print(f"Oversight console: {url}\n  model: {model}\n  state: {Path(args.state).resolve()}\n  traces: {tracing}"
+          "\nPress Ctrl+C to stop.", flush=True)
     if args.open:
         threading.Thread(target=_open_when_ready, args=(url,), daemon=True).start()
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning", access_log=False)
+    return 0
+
+
+def _human(seconds: float | None) -> str:
+    if seconds is None:
+        return "-"
+    if seconds < 60:
+        return f"{seconds:.1f} s"
+    if seconds < 3600:
+        return f"{seconds / 60:.0f} min"
+    return f"{seconds / 3600:.1f} h" if seconds < 172800 else f"{seconds / 86400:.0f} days"
+
+
+def _ops(args: argparse.Namespace) -> int:
+    rt = Runtime.create(Path(args.state))
+    cases = {case_id: (rt.store.get(case_id), rt.audit.events(case_id)) for case_id in rt.store.case_ids()}
+    summary = operations.summarize(cases, operations.Prices.from_env())
+    states = ", ".join(f"{count} {state}" for state, count in summary["by_state"].most_common())
+    print(f"{summary['cases']} case(s) in {Path(args.state).resolve()}{': ' + states if states else ''}")
+    cost = summary["cost"]
+    print("Cost per case: " + ("not measured, because the scripted stand-ins use no tokens"
+                               if cost["per_case"] is None else
+                               f"EUR {cost['per_case']:.4f} over {cost['measured_cases']} case(s) with measured usage, "
+                               f"EUR {cost['per_1000']:.2f} per 1,000 cases (assumed prices)"))
+    for title, rows in (("Latency per step", summary["steps"]), ("Waits at gates (court time)", summary["waits"]),
+                        ("Time in each stage (court time)", summary["stages"])):
+        print(f"\n{title:<40} {'count':>6} {'median':>9} {'P95':>9}")
+        for row in rows:
+            print(f"  {row.name:<38} {row.count:>6} {_human(row.p50):>9} {_human(row.p95):>9}")
+    done = summary["overrides"]
+    rate = f" ({done['rate']:.0%})" if done["rate"] is not None else ""
+    print(f"\nOverrides: {done['overridden']} of {done['decided']} decisions on agents' proposals{rate}")
+    return 0
+
+
+def _trace(args: argparse.Namespace) -> int:
+    spans = telemetry.read_trace(Path(args.state) / telemetry.SPANS_FILE, args.case_id)
+    if not spans:
+        print(f"No spans for {args.case_id}. Traces are written by `gca serve`, or by any command run with --trace "
+              '(both need the "telemetry" extra).', file=sys.stderr)
+        return 1
+    depth = {}
+    print(f"Trace {telemetry.case_trace_id(args.case_id):032x} for {args.case_id}: {len(spans)} spans")
+    for span in spans:
+        depth[span["span_id"]] = depth.get(span["parent_id"], -1) + 1
+        if not args.all and span["name"].startswith(("edge_group.process", "message.send", "workflow.build")):
+            continue
+        attributes = span.get("attributes") or {}
+        detail = " ".join(f"{key.rsplit('.', 1)[-1]}={attributes[key]}" for key in (
+            "gen_ai.request.model", "gca.decision.outcome", "gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens",
+            "gca.court_wait_seconds") if key in attributes)
+        print(f"{'  ' * depth[span['span_id']]}{span['name']}  {(span['end'] - span['start']) / 1e9:.3f} s  {detail}")
     return 0
 
 
@@ -374,6 +438,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="gca", description="Governed Case Agents: walking skeleton CLI")
     parser.add_argument("--state", default=".gca",
                         help="directory for local case records, audit trails and checkpoints")
+    parser.add_argument("--trace", action="store_true",
+                        help='write OpenTelemetry traces of the cases this command runs (needs the "telemetry" extra)')
     sub = parser.add_subparsers(dest="command", required=True)
 
     run = sub.add_parser("run", help="lodge a filing and run its matter until it finishes or waits at a gate")
@@ -489,6 +555,12 @@ def build_parser() -> argparse.ArgumentParser:
     srv.add_argument("--host", default="127.0.0.1", help="keep 127.0.0.1: the console has no sign-in")
     srv.add_argument("--port", type=int, default=8000)
     srv.add_argument("--open", action="store_true", help="open the console in the default browser once it is up")
+    srv.add_argument("--no-trace", action="store_true", help="do not write OpenTelemetry traces")
+
+    sub.add_parser("ops", help="cost per case, latency per step, waits at gates and overrides, from local state")
+    trc = sub.add_parser("trace", help="print a case's OpenTelemetry trace, written by serve or by --trace")
+    trc.add_argument("case_id")
+    trc.add_argument("--all", action="store_true", help="include the workflow's internal message routing")
     return parser
 
 
@@ -499,13 +571,20 @@ def main(argv: list[str] | None = None) -> int:
     commands = {"run": _run, "decide": _decide, "rectify": _rectify, "clock": _clock, "sign": _sign, "demo": _demo,
                 "eval": _eval, "allocate": _allocate, "sign-order": _sign_order, "service": _service,
                 "oppose": _oppose, "admissibility": _admissibility, "take-over": _take_over, "screening": _screening}
+    if args.trace and args.command not in ("serve", "demo"):
+        telemetry.configure(Path(args.state))
     if args.command == "audit":
         return _audit(args)
     if args.command == "verify-draw":
         return _verify_draw(args)
     if args.command == "serve":
         return _serve(args)
-    return asyncio.run(commands[args.command](args))
+    if args.command in ("ops", "trace"):
+        return {"ops": _ops, "trace": _trace}[args.command](args)
+    try:
+        return asyncio.run(commands[args.command](args))
+    finally:
+        telemetry.flush()
 
 
 if __name__ == "__main__":

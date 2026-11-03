@@ -584,3 +584,40 @@ def test_a_registrar_takes_over_a_matter_in_the_console(console):
     console.act_as("registrar")
     console.client.post(f"/cases/{case_id}/takeover", data={"outcome": "form_b", "codes": ["D01", "D05"]})
     assert console.runtime().store.get(case_id)["state"] == "AwaitingRectification"
+
+
+def test_operations_show_waits_overrides_and_latency(console):
+    case_id = console.lodge("EPO-2026-0002")
+    console.decide(case_id, action="reject")
+    page = html.unescape(console.page("/ops"))
+    assert "Form B approval (registrar)" in page and "agent: filing_completeness" in page
+    assert "100%" in page and "of 1 decision on agents' proposals changed or rejected them" in page
+    assert "No usage measured yet" in page and f'href="/cases/{case_id}"' in page
+    assert "Tracing is off in this console" in console.page(f"/cases/{case_id}/trace")
+
+
+def test_the_trace_view_draws_the_spans_of_one_case(tmp_path):
+    pytest.importorskip("opentelemetry.sdk.trace", reason='needs the "telemetry" extra')
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+
+    from governed_case_agents.core import telemetry
+
+    traces = tmp_path / "state" / "telemetry" / "spans.jsonl"
+    client, app = make_console(tmp_path / "state", traces=traces)
+    with client:
+        console = Console(client, app)
+        case_id = console.lodge("EPO-2026-0001")
+        assert "No spans for this case yet" in console.page(f"/cases/{case_id}/trace")
+        provider = TracerProvider()
+        provider.add_span_processor(SimpleSpanProcessor(telemetry.span_exporter(traces)))
+        tracer = provider.get_tracer("test")
+        with (tracer.start_as_current_span("case lodge", context=telemetry.case_context(case_id)),
+              tracer.start_as_current_span("invoke_agent filing_completeness",
+                                           attributes={"gen_ai.usage.input_tokens": 1200}),
+              tracer.start_as_current_span("message.send")):
+            pass
+        page = console.page(f"/cases/{case_id}/trace")
+        assert "invoke_agent filing_completeness" in page and "1200 tokens in" in page
+        assert "message.send" not in page and "<svg" in page
+        assert "message.send" in console.page(f"/cases/{case_id}/trace?everything=1")

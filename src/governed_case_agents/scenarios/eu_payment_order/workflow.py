@@ -13,7 +13,7 @@ import time
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -30,6 +30,7 @@ from agent_framework import (
 )
 from pydantic import BaseModel
 
+from ...core import telemetry
 from ...core.audit import sha256_of
 from ...core.draw import draw, next_sequence
 from ...core.entropy import EntropyUnavailable
@@ -132,6 +133,18 @@ def _changes(old: Mapping[str, Any], new: Mapping[str, Any]) -> dict[str, list[A
 
 def _append(rt: Runtime, case_id: str, field: str, item: dict[str, Any]) -> None:
     rt.store.update(case_id, **{field: [*rt.store.get(case_id).get(field, []), item]})
+
+
+def _decision_attributes(entry: Mapping[str, Any]) -> dict[str, Any]:
+    """Span attributes for a calibrated decision: outcome, probabilities, model and tokens, never the text."""
+    values = {"gca.decision.outcome": entry.get("outcome"),
+              "gca.decision.question_version": entry.get("question_version"),
+              "gca.decision.model": entry.get("model") or entry.get("decider"),
+              "gca.decision.probability": entry.get("probability"), "gca.decision.proposed": entry.get("proposed"),
+              "gen_ai.usage.input_tokens": entry.get("input_tokens"),
+              "gen_ai.usage.output_tokens": entry.get("output_tokens")}
+    values.update({f"gca.decision.answer.{name}": p for name, p in (entry.get("answers") or {}).items()})
+    return {key: value for key, value in values.items() if value is not None and value != []}
 
 
 def _record_model_run(rt: Runtime, case_id: str, agent_id: str, response: Any, started: float,
@@ -271,7 +284,9 @@ class Screening(Executor):
     async def screen(self, ref: MatterRef, ctx: WorkflowContext[MatterRef]) -> None:
         rt, case_id, rules = self.rt, ref.case_id, self.rt.screening_rules
         document = rt.store.get(case_id)["document"]
-        result = await screening.screen(rt, document)
+        with telemetry.step("decision injection_gate", **{"gca.case_id": case_id}) as span:
+            result = await screening.screen(rt, document)
+            span.set_attributes(_decision_attributes(result))
         _append(rt, case_id, "screenings", result)
         outcome, probability = result["outcome"], result.get("probability")
         score = screening.percent(probability)
@@ -355,7 +370,10 @@ class Translation(Executor):
             return
         started = time.perf_counter()
         try:
-            result = await translation.translate_application(rt, document)
+            with telemetry.step("translate", **{"gca.case_id": case_id}) as span:
+                result = await translation.translate_application(rt, document)
+                span.set_attributes({"gca.translation.engine": result["engine"],
+                                     "gca.translation.characters": result["characters"]})
         except TranslatorUnavailable as exc:
             rt.audit.append(case_id, "agent.unavailable", actor=SYSTEM, versions=versions,
                             summary=f"Machine translation was unavailable ({exc}). The registrar reads the original.")
@@ -406,7 +424,9 @@ class CompletenessCheck(Executor):
 
         document = rt.store.get(case_id)["document"]
         rule_codes = {d.code for d in run_checklist(Filing.model_validate(document))}
-        check = await checks.run_checks(rt, document, rule_codes)
+        with telemetry.step("decision completeness_checks", **{"gca.case_id": case_id}) as span:
+            check = await checks.run_checks(rt, document, rule_codes)
+            span.set_attributes(_decision_attributes(check))
         _append(rt, case_id, "decision_checks", check)
         if check["outcome"] != checks.SETTLED:
             decision = check["outcome"] if check["outcome"] == checks.UNAVAILABLE else (
@@ -1253,7 +1273,7 @@ async def _collect(rt: Runtime, case_id: str, workflow: Workflow, result: Workfl
         request_id = requests[-1].request_id
         checkpoint_id = await workflow.resolve_pause_checkpoint_id([request_id], checkpoint_storage=rt.checkpoints)
         pending = {"request_id": request_id, "gate": waiting.gate, "role": waiting.role,
-                   "checkpoint_id": checkpoint_id}
+                   "checkpoint_id": checkpoint_id, "opened_at": rt.clock().isoformat(), "opened_wall": time.time()}
         keys = ("proposal_id", "draft_id", "deadline", "sent_at", "codes", "sequence", "judge_id", "issued_at",
                 "served_at", "band", "probability", "confidence")
         pending.update({key: getattr(waiting, key) for key in keys if getattr(waiting, key, None) is not None})
@@ -1265,8 +1285,9 @@ async def _collect(rt: Runtime, case_id: str, workflow: Workflow, result: Workfl
 async def start_matter(rt: Runtime, filing: Filing) -> MatterRun:
     if rt.store.exists(filing.filing_id):
         raise ValueError(f"Case {filing.filing_id} already exists in {rt.state_dir}")
-    workflow = build_workflow(rt, filing.filing_id)
-    return await _collect(rt, filing.filing_id, workflow, await workflow.run(filing))
+    with telemetry.case_run(filing.filing_id, "lodge", **{"gca.model": rt.model_id}):
+        workflow = build_workflow(rt, filing.filing_id)
+        return await _collect(rt, filing.filing_id, workflow, await workflow.run(filing))
 
 
 async def pause_checkpoint(rt: Runtime, case_id: str) -> str:
@@ -1291,16 +1312,28 @@ async def pause_checkpoint(rt: Runtime, case_id: str) -> str:
     return max(leaves, key=lambda c: datetime.fromisoformat(c.timestamp)).checkpoint_id
 
 
+def _record_wait(rt: Runtime, case_id: str, pending: Mapping[str, Any]) -> None:
+    """A span for the wait that just ended: wall-clock time, with the court time it covered as an attribute."""
+    if not pending.get("opened_wall"):
+        return
+    court_wait = (rt.clock() - datetime.fromisoformat(pending["opened_at"])).total_seconds()
+    telemetry.record_span(f"wait {pending['gate']}", case_id, start=datetime.fromtimestamp(pending["opened_wall"], UTC),
+                          end=datetime.now(UTC), **{"gca.gate": pending["gate"], "gca.role": pending.get("role"),
+                                                    "gca.court_wait_seconds": round(court_wait, 3)})
+
+
 async def _resume(rt: Runtime, case_id: str, gate: str, response: BaseModel) -> MatterRun:
     """Resume a waiting matter from its pause checkpoint with a decision or an event."""
     pending = rt.store.get(case_id).get("pending_gate")
     if not pending or pending.get("gate") != gate:
         waiting = f"waits at '{pending['gate']}'" if pending else "is not waiting"
         raise ValueError(f"Case {case_id} {waiting}, not at '{gate}'")
-    workflow = build_workflow(rt, case_id)
-    result = await workflow.run(checkpoint_id=await pause_checkpoint(rt, case_id), checkpoint_storage=rt.checkpoints,
-                                responses={pending["request_id"]: response})
-    return await _collect(rt, case_id, workflow, result)
+    _record_wait(rt, case_id, pending)
+    with telemetry.case_run(case_id, f"resume {gate}", **{"gca.gate": gate, "gca.model": rt.model_id}):
+        workflow = build_workflow(rt, case_id)
+        result = await workflow.run(checkpoint_id=await pause_checkpoint(rt, case_id),
+                                    checkpoint_storage=rt.checkpoints, responses={pending["request_id"]: response})
+        return await _collect(rt, case_id, workflow, result)
 
 
 async def decide(rt: Runtime, case_id: str, decision: GateDecision) -> MatterRun:
@@ -1364,8 +1397,9 @@ async def take_over(rt: Runtime, case_id: str, order: Takeover) -> MatterRun:
     """A registrar takes over a matter passed to an official. Its workflow had ended, so a new run starts."""
     if order.case_id != case_id:
         raise ValueError(f"The takeover is for case {order.case_id}, not {case_id}")
-    workflow = build_workflow(rt, case_id)
-    return await _collect(rt, case_id, workflow, await workflow.run(order))
+    with telemetry.case_run(case_id, "take over", **{"gca.model": rt.model_id}):
+        workflow = build_workflow(rt, case_id)
+        return await _collect(rt, case_id, workflow, await workflow.run(order))
 
 
 def due_time_limits(rt: Runtime) -> list[str]:

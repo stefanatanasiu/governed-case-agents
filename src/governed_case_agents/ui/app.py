@@ -20,7 +20,7 @@ import threading
 import time
 from collections.abc import Callable
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Annotated, Any, TypeVar
@@ -34,10 +34,12 @@ from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 
 from .. import __version__
+from ..core import telemetry
 from ..core.audit import INTERNAL_TYPE_PREFIXES, party_view, sha256_of, verify_chain
 from ..core.clock import CourtClock
 from ..core.draw import audit_draws, verify
 from ..core.policy import Mode
+from ..scenarios.eu_payment_order import operations
 from ..scenarios.eu_payment_order.agent import AGENT_ID
 from ..scenarios.eu_payment_order.allocation import judge_label
 from ..scenarios.eu_payment_order.checks import summary as check_summary
@@ -164,6 +166,10 @@ WAITING = {
     ADMISSIBILITY: ("Waiting for a judge", "judge"),
     SCREENING: ("Held by the injection gate", "alert"),
 }
+GATE_LABELS = {FORM_B_GATE: "Form B approval (registrar)", ALLOCATION_GATE: "Allocation (court president)",
+               FORM_E_GATE: "Order for payment, Form E (judge)", FORM_D_GATE: "Rejection, Form D (judge)",
+               FORM_G_GATE: "Enforceability, Form G (judge)", ADMISSIBILITY: "Admissibility (judge)",
+               SCREENING: "Held filing (registrar)"}
 WORKING = {"run": "Agent working", "decision": "Applying the decision", "timer": "Applying the time limit",
            "review": "Recording the review", "drafting": "Agent drafting"}
 PROGRESS = {
@@ -216,9 +222,15 @@ REPLY_FIELDS = {
     "D07": [("declaration_signed", "I declare that the information provided is true", "checkbox"),
             ("signed_on", "Date of signature", "date")],
 }
-PRICE_PER_MILLION = float(os.environ.get("GCA_PRICE_EUR_PER_MILLION_TOKENS", "3"))
+PRICES = operations.Prices.from_env()
+PRICE_PER_MILLION = PRICES.generative_per_million_tokens
 # Microsoft-Decision-1 costs far less than a generative model: USD 0.042 per million tokens (ADR-013).
-DECISION_PRICE_PER_MILLION = float(os.environ.get("GCA_PRICE_EUR_PER_MILLION_DECISION_TOKENS", "0.04"))
+DECISION_PRICE_PER_MILLION = PRICES.decision_per_million_tokens
+# Spans the trace view hides unless asked: Agent Framework's message routing between the workflow's nodes.
+TRACE_NOISE = ("edge_group.process", "message.send", "workflow.build")
+SPAN_DETAILS = (("gen_ai.request.model", "{}"), ("gca.decision.model", "{}"), ("gca.decision.outcome", "{}"),
+                ("gca.decision.proposed", "proposed {}"), ("gen_ai.usage.input_tokens", "{} tokens in"),
+                ("gen_ai.usage.output_tokens", "{} out"), ("gca.role", "{}"), ("gca.model", "{}"))
 
 
 def _read(read: Callable[[], T]) -> T:
@@ -374,6 +386,51 @@ def _timings(events: list[dict[str, Any]], record: dict[str, Any]) -> dict[str, 
             "pending_since": next(iter(opened.values()), None)}
 
 
+def _span_detail(span: dict[str, Any]) -> str:
+    attributes = span.get("attributes") or {}
+    parts = [template.format(", ".join(map(str, value)) if isinstance(value, list) else value)
+             for key, template in SPAN_DETAILS if (value := attributes.get(key)) not in (None, "", [])]
+    if "gca.court_wait_seconds" in attributes:
+        parts.append(f"{_duration(timedelta(seconds=attributes['gca.court_wait_seconds']))} in court time")
+    return " · ".join(dict.fromkeys(parts))
+
+
+def _walk(span: dict[str, Any], depth: int, children: dict[str, list[dict[str, Any]]], everything: bool,
+          rows: list[tuple[dict[str, Any], int]]) -> None:
+    shown = everything or not span["name"].startswith(TRACE_NOISE)
+    if shown:
+        rows.append((span, depth))
+    for child in children.get(span["span_id"], []):
+        _walk(child, depth + 1 if shown else depth, children, everything, rows)
+
+
+def _trace_view(spans: list[dict[str, Any]], everything: bool = False) -> list[dict[str, Any]]:
+    """A case's spans grouped by run or wait, each laid out as a waterfall scaled to its own length."""
+    ids = {span["span_id"] for span in spans}
+    children: dict[str, list[dict[str, Any]]] = {}
+    roots = []
+    for span in spans:
+        if span["parent_id"] in ids:
+            children.setdefault(span["parent_id"], []).append(span)
+        else:
+            roots.append(span)
+    groups = []
+    for root in roots:
+        rows: list[tuple[dict[str, Any], int]] = []
+        _walk(root, 0, children, everything, rows)
+        start, end = root["start"], max(span["end"] for span, _ in rows)
+        total = max(end - start, 1)
+        groups.append({
+            "title": root["name"], "at": datetime.fromtimestamp(start / 1e9, UTC), "seconds": total / 1e9,
+            "rows": [{"name": span["name"], "depth": depth, "detail": _span_detail(span),
+                      "x": round((span["start"] - start) / total * 1000, 1),
+                      "width": max(round((span["end"] - span["start"]) / total * 1000, 1), 2),
+                      "seconds": (span["end"] - span["start"]) / 1e9, "error": span.get("status") == "ERROR",
+                      "kind": span["name"].split(" ", 1)[0]}
+                     for span, depth in rows]})
+    return groups
+
+
 def _least_certain_first(case: dict[str, Any]) -> float:
     """Queue order for reviews and approvals (ADR-013): the lowest per-case confidence first, unknown before all."""
     value = case.get("confidence")
@@ -503,10 +560,11 @@ def _check_case_id(case_id: str) -> None:
 
 
 def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | None = None,
-               client: Any = None, decider: Any = None) -> FastAPI:
+               client: Any = None, decider: Any = None, traces: Path | None = None) -> FastAPI:
     """Build the console. Matters run with `provider` ("scripted", "azure_openai" or "foundry").
 
     `decider` overrides the injection gate's decision model, which otherwise follows the provider.
+    `traces` is the spans file that telemetry.configure() writes; without it, the trace view says tracing is off.
     """
     worker = MatterWorker(state_dir, provider=provider, pack_dir=pack_dir, client=client, decider=decider)
     reader = Runtime.create(worker.state_dir, pack_dir=pack_dir)  # reads only; never calls a model
@@ -534,7 +592,8 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
     app.state.worker = worker
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     templates = Jinja2Templates(directory=HERE / "templates")
-    templates.env.filters.update(clock=_clock, date=_date, duration=_duration)
+    templates.env.filters.update(clock=_clock, date=_date, duration=_duration,
+                                 seconds=lambda value: "–" if value is None else _duration(timedelta(seconds=value)))
     court_clock = CourtClock(worker.state_dir / "clock.json")
     progress_from: dict[str, int] = {}  # audit events already shown before the current run of each case
 
@@ -1289,6 +1348,33 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
             "attempts": [verify_chain(forged), verify_chain(rehashed), verify_chain(rewritten)],
             "forged_head": rewritten[-1]["hash"],
         })
+
+    @app.get("/cases/{case_id}/trace", response_class=HTMLResponse)
+    def case_trace(request: Request, case_id: str, everything: int = 0) -> Response:
+        _check_case_id(case_id)
+        if not reader.store.exists(case_id):
+            raise HTTPException(404, "Unknown case")
+        if traces is not None:
+            telemetry.flush()
+        spans = telemetry.read_trace(traces, case_id) if traces is not None else []
+        return page(request, "trace.html", {
+            "case_id": case_id, "groups": _trace_view(spans, bool(everything)), "tracing": traces is not None,
+            "everything": bool(everything), "count": len(spans), "spans_file": str(traces or ""),
+            "trace_id": f"{telemetry.case_trace_id(case_id):032x}",
+            "otlp": os.environ.get("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT") or os.environ.get(
+                "OTEL_EXPORTER_OTLP_ENDPOINT")})
+
+    @app.get("/ops", response_class=HTMLResponse)
+    def ops(request: Request) -> Response:
+        cases = {case_id: (_read(lambda c=case_id: reader.store.get(c)),
+                           _read(lambda c=case_id: reader.audit.events(c)))
+                 for case_id in _read(reader.store.case_ids)}
+        summary = operations.summarize(cases, PRICES)
+        costs = sorted(({"case_id": case_id, "state": cases[case_id][0]["state"], **cost}
+                        for case_id, cost in summary["costs"].items()), key=lambda row: -row["eur"])
+        labels = {**operations.AGENT_PROPOSAL_GATES, "post_review": "Post-review"}
+        return page(request, "ops.html", {"ops": summary, "costs": costs, "labels": labels, "gates": GATE_LABELS,
+                                          "tracing": traces is not None})
 
     @app.get("/cases/{case_id}/audit.jsonl", response_class=PlainTextResponse)
     def audit_log(case_id: str) -> Response:

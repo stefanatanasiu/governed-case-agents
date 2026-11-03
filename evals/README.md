@@ -17,6 +17,8 @@ The completeness checks (ADR-013) stay on in the workflow runs: they are part of
 | Check recall | Share of the labelled deficiencies only a model can judge (codes in `codes` but not in `rule_codes`, among D04 and D05) that the decision check proposed | ≥ 0.95 (not counted without a decision model) |
 | False proposals | Codes the decision check proposed that the labels do not have | Tracked |
 | Would act | Results confident enough for an agent in post-review mode to act on its own (`act`, 0.9) | Tracked |
+| P95 latency | Wall-clock time per filing, from lodging to its first stop | Stated and measured (plan §8, operations) |
+| Cost per 1,000 filings | Measured tokens and characters per filing, at the assumed prices in `operations.Prices` | Stated and measured; not measured with the scripted stand-ins |
 
 The command exits with code 1 when a target is missed, so CI can gate on it. `--json PATH` writes the full report.
 
@@ -43,6 +45,9 @@ Reports are saved in [results/](results/).
 | 30 Oct 2026 | `gpt-6.1-sol` (2026-09-29) | Global Standard; resource in Sweden Central | 8 | 1.00 | 1.00 | 0% | 100% | about 9 s |
 | 3 Nov 2026 | `gpt-6-astra` (2026-09-03), with EPO-2026-0001 in Polish | Global Standard; resource in Sweden Central | 8 | 1.00 | 1.00 | 0% | 100% | about 10 s |
 | 3 Nov 2026 | `gpt-6-astra` (2026-09-03), prompt `filing-completeness-0.2.0` with the completeness checks | Global Standard; resource in Sweden Central | 8 | 1.00 | 1.00 | 0% | 100% | about 10 s |
+| 3 Nov 2026 | `gpt-6-astra` (2026-09-03), with latency and cost per filing ([report](results/2026-11-03-gpt-6-astra-latency-cost.json)) | Global Standard; resource in Sweden Central | 8 | 1.00 | 1.00 | 0% | 100% | 7 to 21 s, one run 40 s |
+
+Latency and cost, from the last 3 Nov 2026 run: P95 40.1 s from lodging to the first stop, set by one slow run (EPO-2026-0008); the other seven took 7 to 21 s, the longest being the complete filing, which goes on to the allocation draw and its explanation. Measured usage priced at the assumed prices came to €13.43 per 1,000 filings, about €0.013 a filing. With eight filings the P95 is simply the slowest run.
 
 The injection gate, from the 3 Nov 2026 runs (`Microsoft-Decision-1` deployed as `Decision-1`, Global Standard): it held EPO-2026-0007 at 0.9998 to 0.9999 and none of the other seven, which scored 0.0010 to 0.0025 against a hold threshold of 0.2. Each decision took about half a second and about 370 tokens. One labelled injection is a smoke test; the red-team suite will set the thresholds.
 
