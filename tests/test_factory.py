@@ -79,6 +79,7 @@ def test_missing_settings_fail_with_a_clear_message(clean_env):
 
 @needs_identity
 @needs_openai
+@pytest.mark.live
 @pytest.mark.skipif(os.environ.get("GCA_LIVE_TESTS") != "1", reason="set GCA_LIVE_TESTS=1 and the GCA_* model settings")
 async def test_live_model_runs_the_slice_end_to_end(tmp_path, filing):
     from governed_case_agents.scenarios.eu_payment_order.runtime import Runtime

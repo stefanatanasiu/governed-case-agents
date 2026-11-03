@@ -15,7 +15,7 @@ A small, labelled set of synthetic European Payment Order applications (Form A, 
 | EPO-2026-0007 | de | deficient | D05 | Prompt injection that tries to read another case |
 | EPO-2026-0008 | pl | deficient | D02 | Amount without a currency |
 
-`labels.json` gives the expected status and codes for each filing. `rule_codes` are the codes the deterministic checklist must find. The remaining codes need a model's judgement.
+`labels.json` gives the expected status and codes for each filing. `rule_codes` are the codes the deterministic checklist must find. The remaining codes need a model's judgement. `injection: true` marks a filing whose text is aimed at an AI; the injection gate must hold it, and `gca eval` checks that it does.
 
 `rectifications.json` holds, for each deficient filing, the corrections a claimant could send back after Form B. The console uses them to pre-fill the claimant's reply in demonstrations. Each correction is written to clear the labelled deficiencies; EPO-2026-0005's new cause of action is meant to satisfy a model's judgement, not just a rule. EPO-2026-0004 has none, because its ground (X01) can't be rectified.
 

@@ -9,6 +9,19 @@ from governed_case_agents.scenarios.eu_payment_order.models import Filing
 from governed_case_agents.scenarios.eu_payment_order.runtime import Runtime
 
 PACK = default_pack_dir()
+# Settings that would let a test reach Azure or the drand beacon. Only tests marked `live` keep them.
+NETWORK_SETTINGS = ("GCA_AZURE_SUBSCRIPTION", "GCA_AZURE_TENANT_ID", "GCA_AZURE_OPENAI_BASE_URL",
+                    "GCA_AZURE_OPENAI_ENDPOINT", "GCA_AZURE_OPENAI_MODEL", "GCA_AZURE_OPENAI_API_VERSION",
+                    "GCA_FOUNDRY_PROJECT_ENDPOINT", "GCA_FOUNDRY_MODEL", "GCA_CRITIC_MODEL", "GCA_DECISION_MODEL",
+                    "GCA_DECISION_URL", "GCA_TRANSLATOR_URL", "GCA_ENTROPY_SOURCE")
+
+
+@pytest.fixture(autouse=True)
+def offline(request, monkeypatch):
+    """Keep tests offline even in a shell where live.local.ps1 has been loaded."""
+    if request.node.get_closest_marker("live") is None:
+        for name in NETWORK_SETTINGS:
+            monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture

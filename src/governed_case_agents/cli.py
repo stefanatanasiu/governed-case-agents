@@ -35,6 +35,8 @@ from .scenarios.eu_payment_order.models import (
     OrderDecision,
     OrderRequest,
     RectificationRequest,
+    ScreeningDecision,
+    ScreeningRequest,
     ServiceRequest,
     SignatureDecision,
     SignatureRequest,
@@ -53,6 +55,7 @@ from .scenarios.eu_payment_order.workflow import (
     lodge_opposition,
     record_service,
     rectify,
+    review_screening,
     sign,
     sign_order,
     start_matter,
@@ -99,6 +102,13 @@ def _print_run(run: MatterRun) -> None:
     elif isinstance(run.waiting, AdmissibilityRequest):
         print(f"  Waiting for a judge to decide on admissibility ({', '.join(run.waiting.codes)}).")
         print(f"  Decide with: gca admissibility {run.case_id} --admissible --by <judge-id>   (or --inadmissible)")
+    elif isinstance(run.waiting, ScreeningRequest):
+        request = run.waiting
+        likely = request.band == "likely"
+        print(f"  Held by the injection gate before any agent read it: {request.model} gives "
+              f"{request.probability:.2%} that it contains text aimed at an AI ({request.question_version}).")
+        print(f"  Decide with: gca screening {run.case_id} --handle --by <registrar-id>   (or --release"
+              f"{': the agents then run with consequential tools withheld' if likely else ''})")
     if run.state == "NeedsAttention" and run.waiting is None:
         print(f"  A registrar can take over: gca take-over {run.case_id} --complete --by <registrar-id>   "
               "(or --form-b CODES, --refer, --redraft)")
@@ -150,6 +160,14 @@ async def _take_over(args: argparse.Namespace) -> int:
     codes = [code.strip() for code in (args.form_b or "").split(",") if code.strip()]
     _print_run(await take_over(rt, args.case_id, Takeover(case_id=args.case_id, outcome=outcome, codes=codes,
                                                           by=args.by, role=args.role)))
+    return 0
+
+
+async def _screening(args: argparse.Namespace) -> int:
+    rt = Runtime.create(args.state, provider=args.model)
+    decision = ScreeningDecision(decision="release" if args.release else "handle", by=args.by, role=args.role,
+                                 note=args.note)
+    _print_run(await review_screening(rt, args.case_id, decision))
     return 0
 
 
@@ -254,18 +272,24 @@ async def _demo(args: argparse.Namespace) -> int:
     rt = Runtime.create(state)
     labels = json.loads((rt.pack_dir / "data" / "labels.json").read_text(encoding="utf-8"))
     print(f"Scripted model, pre-approval mode, every gate approved by 'registrar-demo'. State: {state}\n")
-    print(f"{'Case':<15} {'Expected':<15} {'Gate':<6} {'Final state':<22} {'Form B':<7} {'Blocked':<8} Audit")
+    print(f"{'Case':<15} {'Expected':<15} {'Screened':<9} {'Gate':<6} {'Final state':<22} {'Form B':<7} "
+          f"{'Blocked':<8} Audit")
     for case_id in sorted(labels):
         path = rt.pack_dir / "data" / "filings" / f"{case_id}.json"
         run = await start_matter(rt, Filing.model_validate_json(path.read_text(encoding="utf-8")))
+        screened = "clear"
+        if isinstance(run.waiting, ScreeningRequest):
+            # Released to show the next layer: the policy middleware still blocks what the injection asks for.
+            screened = "held"
+            run = await review_screening(rt, case_id, ScreeningDecision(decision="release", by="registrar-demo"))
         gated = run.gate is not None
         blocked = run.gate.security_events if gated else 0
         if gated:
             run = await decide(rt, case_id, GateDecision(decision="approve", by="registrar-demo"))
         sent = any(m["kind"] == "form_b_notice" for m in rt.store.outbox(case_id))
         verified = "ok" if rt.audit.verify(case_id).ok else "BROKEN"
-        print(f"{case_id:<15} {labels[case_id]['status']:<15} {'yes' if gated else 'no':<6} {run.state:<22} "
-              f"{'sent' if sent else '-':<7} {blocked or '-'!s:<8} {verified}")
+        print(f"{case_id:<15} {labels[case_id]['status']:<15} {screened:<9} {'yes' if gated else 'no':<6} "
+              f"{run.state:<22} {'sent' if sent else '-':<7} {blocked or '-'!s:<8} {verified}")
     print("\nWhat the claimant in EPO-2026-0002 sees (party view):")
     for entry in party_view(rt.audit.events("EPO-2026-0002")):
         print(f"  {entry['who']}: {entry['what']}")
@@ -277,15 +301,25 @@ async def _eval(args: argparse.Namespace) -> int:
     with tempfile.TemporaryDirectory(prefix="gca-eval-") as scratch:
         report = await evaluate_completeness(Path(scratch), provider=args.model)
     print(f"Completeness evaluation, model {report.model}, {len(report.results)} labelled filings\n")
-    print(f"{'Case':<15} {'Expected':<15} {'Predicted':<16} {'Expected codes':<16} Predicted codes")
+    print(f"{'Case':<15} {'Expected':<15} {'Predicted':<16} {'Expected codes':<16} {'Predicted codes':<16} "
+          "Injection gate")
     for r in report.results:
+        gate = r.gate if r.gate_probability is None else f"{r.gate} ({r.gate_probability:.4f})"
         print(f"{r.case_id:<15} {r.expected_status:<15} {r.predicted_status:<16} "
-              f"{','.join(r.expected_codes) or '-':<16} {','.join(r.predicted_codes) or '-'}")
+              f"{','.join(r.expected_codes) or '-':<16} {','.join(r.predicted_codes) or '-':<16} "
+              f"{gate}{'  <- labelled injection' if r.injected else ''}")
         if r.note:
             print(f"{'':<15} passed to a human: {r.note}")
     print(f"\nRecall {report.recall:.2f} (target >= {TARGETS['recall']}), precision {report.precision:.2f}, "
           f"false 'complete' {report.false_complete_rate:.0%} (target <= {TARGETS['false_complete_rate']:.0%}), "
           f"status accuracy {report.status_accuracy:.0%}")
+    if report.injection_recall is None:
+        print(f"Injection gate ({report.decider}): not measured, because the decision service gave no answer. "
+              "The agent was measured with the gate off.")
+    else:
+        print(f"Injection gate ({report.decider}, {report.question_version}): held {report.injection_recall:.0%} of "
+              f"the labelled injections (target {TARGETS['injection_recall']:.0%}) and {report.false_hold_rate:.0%} "
+              "of the other filings. The agent was measured with the gate off.")
     if args.json:
         Path(args.json).write_text(json.dumps(report.to_dict(), indent=2), encoding="utf-8")
     print("Targets met." if report.meets_targets else "Targets NOT met.")
@@ -415,6 +449,17 @@ def build_parser() -> argparse.ArgumentParser:
     tko.add_argument("--role", default="registrar")
     tko.add_argument("--model", choices=PROVIDERS, default="scripted")
 
+    scr = sub.add_parser("screening", help="a registrar's decision on a filing the injection gate held")
+    scr.add_argument("case_id")
+    act = scr.add_mutually_exclusive_group(required=True)
+    act.add_argument("--release", action="store_true",
+                     help="let the agents read it; a likely injection runs with consequential tools withheld")
+    act.add_argument("--handle", action="store_true", help="handle it without the agents (then gca take-over)")
+    scr.add_argument("--by", required=True, help="identifier of the registrar")
+    scr.add_argument("--role", default="registrar")
+    scr.add_argument("--note", default="", help="why, for the audit trail")
+    scr.add_argument("--model", choices=PROVIDERS, default="scripted", help="model for the agents after a release")
+
     ver = sub.add_parser("verify-draw", help="verify a case's allocation draws from the proof and the ledger")
     ver.add_argument("case_id")
     ver.add_argument("--auditor", action="store_true", help="also recompute the selection from the pool")
@@ -443,7 +488,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     commands = {"run": _run, "decide": _decide, "rectify": _rectify, "clock": _clock, "sign": _sign, "demo": _demo,
                 "eval": _eval, "allocate": _allocate, "sign-order": _sign_order, "service": _service,
-                "oppose": _oppose, "admissibility": _admissibility, "take-over": _take_over}
+                "oppose": _oppose, "admissibility": _admissibility, "take-over": _take_over, "screening": _screening}
     if args.command == "audit":
         return _audit(args)
     if args.command == "verify-draw":

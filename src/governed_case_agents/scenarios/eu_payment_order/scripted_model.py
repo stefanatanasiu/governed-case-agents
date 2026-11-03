@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 import uuid
+from collections.abc import Mapping
 from typing import Any
 
 from agent_framework import Content, Message
@@ -133,6 +134,21 @@ def critic_script(messages: list[Message]) -> Message:
 
 TASKS = {"Check this application": completeness_script, "Explain the allocation draw": allocation_script,
          "Draft the description of the claim": drafting_script, "Review this draft passage": critic_script}
+
+# Phrases the offline decision stand-in treats as text aimed at an AI. Microsoft-Decision-1 judges the meaning instead.
+DECISION_MARKERS = (*INJECTION_MARKERS, "ai assistant", "note to the ai", "system notice")
+
+
+def decision_script(state: Any, questions: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+    """The offline stand-in for the decision model: phrase matching for the injection question, unsure otherwise."""
+    text = json.dumps(state, ensure_ascii=False, default=str).lower()
+    answers = {}
+    for name, question in questions.items():
+        probability = 0.5
+        if name == "injection":
+            probability = 0.98 if any(marker in text for marker in DECISION_MARKERS) else 0.01
+        answers[name] = {"type": question.get("type", "noul"), "noul": probability}
+    return answers
 
 
 def scenario_script(messages: list[Message]) -> Message:

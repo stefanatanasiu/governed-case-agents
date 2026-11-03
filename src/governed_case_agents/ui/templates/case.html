@@ -39,6 +39,9 @@
       {% endfor %}
       </table>
       <p class="muted small">⚑ marks a field with a finding. The agent receives the claimant's own text between markers that tell it the text is data, not instructions.</p>
+      {% if c.screened %}{% set s = c.screened %}
+      <p class="muted small">Injection gate ({{ s.by }}, {{ s.question_version }}): {% if s.outcome == "clear" %}no text aimed at an AI ({{ s.score }}), so the agents read it.{% elif s.outcome == "unavailable" %}not screened ({{ s.reason }}), so the agents read it with consequential tools withheld.{% elif s.outcome == "skipped" %}off for this run.{% else %}held at {{ s.score }}{% if s.review %}; {{ s.review.by }} decided: {{ s.review.decision }}{% endif %}.{% endif %}</p>
+      {% endif %}
       {% if c.translation %}{% set t = c.translation %}
       <p class="muted small">{% if t.blocked %}The machine translation was withheld because a number, a reference or a name did not survive it: read the original.{% else %}The claimant's text was translated by {{ t.engine }} with the court glossary ({{ t.glossary_version }}); every number, reference and name was checked against the original, which is authoritative.{% endif %}{% if t.detected and t.declared and t.detected != t.declared %} The text appears to be in {{ t.detected_name }}, although the application declares {{ t.declared_name }}.{% endif %}{% if t.certified_review %} Before the evidence is relied on, a certified translator reviews its translation (ADR-006, tier 3).{% endif %}</p>
       {% endif %}
@@ -121,6 +124,7 @@
         <p>{% for b in c.gate.blocked %}{{ b.tool }}: {{ b.reason }}{% if not loop.last %}; {% endif %}{% endfor %}. The policy middleware blocked it, so it never ran. Check the application text for instructions aimed at the AI.</p>
       </div>
       {% endif %}
+      {% for note in c.screen_notes %}<p class="note">{{ note }}{% if loop.last and c.withheld %} Consequential tools are withheld for this case: the agent could only propose.{% endif %}</p>{% endfor %}
       <form method="post" action="/cases/{{ c.case_id }}/decision" data-once>
         <fieldset>
           <legend>Items to send</legend>
@@ -141,6 +145,30 @@
         </div>
         <p class="muted small">Untick an item to send an amended request. The policy re-checks whatever you approve: only rectifiable items (D01 to D07) may go on Form B, and only the {{ c.gate.role }} role may approve.</p>
       </form>
+    </section>
+    {% elif c.held %}
+    {% set likely = c.held.band == "likely" %}
+    <section class="card card-gate" id="screening">
+      <h2>Injection gate: your decision</h2>
+      <div class="alert-box" role="alert">
+        <strong>⚠ {% if likely %}Text aimed at an AI is likely{% else %}The decision model is unsure about text aimed at an AI{% endif %}: {{ c.held.score }}</strong>
+        <p>{{ c.screened.by }} was asked whether this application contains text that tries to instruct an AI that will process it ({{ c.screened.question_version }}). <strong>No agent has read the application.</strong></p>
+      </div>
+      <p>Read the application on the left, then handle it yourself, without the agents, or release it to them. {% if likely %}Released, it is processed with consequential tools withheld for the whole case: the agents can propose, and nothing is sent without approval.{% else %}Released, it is processed under the normal policy.{% endif %}</p>
+      {% if persona.role != c.held.role %}
+      <p class="note">You are acting as a {{ persona.role|replace("_", " ") }}. Only a {{ c.held.role }} decides on a held application: switch identity at the top of the page, or try it to see the role check.</p>
+      {% endif %}
+      <form method="post" action="/cases/{{ c.case_id }}/screening" data-once>
+        <div class="reply-field">
+          <label class="field-label" for="screen-note">Note for the audit trail (optional)</label>
+          <input id="screen-note" name="note" type="text" maxlength="1000">
+        </div>
+        <div class="button-row">
+          <button class="button" name="action" value="handle">Handle it myself</button>
+          <button class="button button-quiet" name="action" value="release">Release to the agents</button>
+        </div>
+      </form>
+      <p class="muted small">The gate decides nothing about the case: it keeps text that may be aimed at the agents away from them until a person has looked. The parties don't see this check (ADR-013, ADR-010).</p>
     </section>
     {% elif c.signature %}
     {% set form_g = c.signature.gate == "form_g_signature" %}
@@ -359,6 +387,9 @@
       {% endif %}
       {% if c.usage.measured %}
       <p class="timing">Model use: <strong>{{ "{:,}".format(c.usage.tokens) }}</strong> tokens ({{ "{:,}".format(c.usage.input) }} in, {{ "{:,}".format(c.usage.output) }} out) · about €{{ "%.4f"|format(c.usage.cost) }} at an assumed €{{ "%.2f"|format(c.usage.price) }} per million tokens</p>
+      {% endif %}
+      {% if c.decisions.calls %}
+      <p class="timing">Injection gate: {{ c.decisions.calls }} decision{{ "s" if c.decisions.calls != 1 }} in {{ "%.1f"|format(c.decisions.seconds) }} s{% if c.decisions.measured %} · {{ "{:,}".format(c.decisions.tokens) }} tokens, about €{{ "%.6f"|format(c.decisions.cost) }} at an assumed €{{ "%.2f"|format(c.decisions.price) }} per million{% endif %}</p>
       {% endif %}
     </section>
     {% endif %}

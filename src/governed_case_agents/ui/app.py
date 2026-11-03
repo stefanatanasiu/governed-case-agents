@@ -46,12 +46,14 @@ from ..scenarios.eu_payment_order.models import (
     Filing,
     GateDecision,
     OrderDecision,
+    ScreeningDecision,
     SignatureDecision,
     Takeover,
     apply_corrections,
 )
 from ..scenarios.eu_payment_order.rules import render_form_b, run_checklist
 from ..scenarios.eu_payment_order.runtime import Runtime
+from ..scenarios.eu_payment_order.screening import percent, tools_withheld
 from ..scenarios.eu_payment_order.workflow import (
     ADMISSIBILITY,
     ALLOCATION_GATE,
@@ -61,6 +63,7 @@ from ..scenarios.eu_payment_order.workflow import (
     FORM_G_GATE,
     OPPOSITION,
     RECTIFICATION,
+    SCREENING,
     SERVICE,
     decide,
     decide_admissibility,
@@ -71,6 +74,7 @@ from ..scenarios.eu_payment_order.workflow import (
     record_review,
     record_service,
     rectify,
+    review_screening,
     sign,
     sign_order,
     start_matter,
@@ -117,6 +121,8 @@ MESSAGES = {
     "served": ("ok", "Service recorded. The defendant's time limit for an opposition is running."),
     "opposed": ("ok", "The statement of opposition was lodged."),
     "taken-over": ("ok", "Recorded. The matter goes on from the outcome of your check."),
+    "released": ("ok", "Released. The agents are reading the application now."),
+    "handled": ("ok", "Recorded. The matter is passed to you: take it over below."),
     "registrar-only": ("warn", "Only a registrar can take over a matter. Switch to the registrar at the top."),
     "failed": ("alert", "The operation failed. The error is shown below."),
     "lodged-all": ("ok", "The seed filings were lodged. The agent checks two at a time."),
@@ -155,14 +161,16 @@ WAITING = {
     OPPOSITION: ("Opposition period", "info"),
     FORM_G_GATE: ("Waiting for a judge", "judge"),
     ADMISSIBILITY: ("Waiting for a judge", "judge"),
+    SCREENING: ("Held by the injection gate", "alert"),
 }
 WORKING = {"run": "Agent working", "decision": "Applying the decision", "timer": "Applying the time limit",
            "review": "Recording the review", "drafting": "Agent drafting"}
 PROGRESS = {
     "run": ("The agents are working",
-            "The Filing Completeness agent reads the application, runs the Article 7 checklist and proposes what to "
-            "send. A complete application goes on to the allocation draw, which the Allocation agent explains. The "
-            "policy middleware checks every tool call first."),
+            "The injection gate screens the application first, before any agent reads it. Then the Filing "
+            "Completeness agent runs the Article 7 checklist and proposes what to send; a complete application goes "
+            "on to the allocation draw, which the Allocation agent explains. The policy middleware checks every tool "
+            "call."),
     "drafting": ("The Order Drafting agent is working",
                  "It writes only the description of the claim; the court system fills every other field and "
                  "calculates the interest. A deterministic verifier and a critic from another model family check the "
@@ -208,6 +216,8 @@ REPLY_FIELDS = {
             ("signed_on", "Date of signature", "date")],
 }
 PRICE_PER_MILLION = float(os.environ.get("GCA_PRICE_EUR_PER_MILLION_TOKENS", "3"))
+# Microsoft-Decision-1 costs far less than a generative model: USD 0.042 per million tokens (ADR-013).
+DECISION_PRICE_PER_MILLION = float(os.environ.get("GCA_PRICE_EUR_PER_MILLION_DECISION_TOKENS", "0.04"))
 
 
 def _read(read: Callable[[], T]) -> T:
@@ -312,6 +322,13 @@ def _steps(events: list[dict[str, Any]], record: dict[str, Any] | None) -> list[
             text, tone = data["summary"], "human"
         elif kind == "allocation.drawn":
             text, tone = data["summary"], "sent"
+        elif kind == "decision.made":
+            if data.get("decision") in ("uncertain", "likely"):
+                continue  # the hold that follows says the same, with what it means
+            text = data["summary"]
+            tone = {"clear": "done", "skipped": "done", "unavailable": "alert"}.get(data.get("decision"), "held")
+        elif kind == "security.held":
+            text, tone = data["summary"], "blocked"
         elif kind == "draft.reviewed":
             issues = details.get("issues") or []
             text = data["summary"] + (f" {issues[0]}" if issues else "")
@@ -353,6 +370,15 @@ def _timings(events: list[dict[str, Any]], record: dict[str, Any]) -> dict[str, 
     return {"agent": timedelta(seconds=sum(run["seconds"] for run in runs)), "runs": len(runs), "waits": waits,
             "elapsed": datetime.fromisoformat(events[-1]["time"]) - datetime.fromisoformat(events[0]["time"]),
             "pending_since": next(iter(opened.values()), None)}
+
+
+def _decision_usage(screenings: list[dict[str, Any]]) -> dict[str, Any]:
+    """The injection gate's decisions: how many, how long, and their tokens priced at the decision model's rate."""
+    made = [entry for entry in screenings if entry.get("outcome") != "skipped"]
+    tokens = sum((entry.get("input_tokens") or 0) + (entry.get("output_tokens") or 0) for entry in made)
+    return {"calls": len(made), "tokens": tokens, "seconds": sum(entry.get("seconds") or 0 for entry in made),
+            "measured": any(entry.get("input_tokens") is not None for entry in made),
+            "cost": tokens / 1_000_000 * DECISION_PRICE_PER_MILLION, "price": DECISION_PRICE_PER_MILLION}
 
 
 def _usage(runs: list[dict[str, Any]]) -> dict[str, Any]:
@@ -469,9 +495,12 @@ def _check_case_id(case_id: str) -> None:
 
 
 def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | None = None,
-               client: Any = None) -> FastAPI:
-    """Build the console. Matters run with `provider` ("scripted", "azure_openai" or "foundry")."""
-    worker = MatterWorker(state_dir, provider=provider, pack_dir=pack_dir, client=client)
+               client: Any = None, decider: Any = None) -> FastAPI:
+    """Build the console. Matters run with `provider` ("scripted", "azure_openai" or "foundry").
+
+    `decider` overrides the injection gate's decision model, which otherwise follows the provider.
+    """
+    worker = MatterWorker(state_dir, provider=provider, pack_dir=pack_dir, client=client, decider=decider)
     reader = Runtime.create(worker.state_dir, pack_dir=pack_dir)  # reads only; never calls a model
     manifest = yaml.safe_load((reader.pack_dir / "scenario.yaml").read_text(encoding="utf-8"))
     seed_dir = reader.pack_dir / manifest["data"]["filings"]
@@ -533,6 +562,7 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
         offset = court_clock.offset
         common = {
             "scenario_name": manifest.get("name", ""), "model": model_badge(), "model_id": worker.model_id,
+            "decider_id": worker.shared_decider().name,
             "versions": reader.versions(), "app_version": __version__, "state_dir": str(worker.state_dir),
             "message": MESSAGES.get(request.query_params.get("msg", "")),
             "rectification_days": reader.rules.rectification_days, "persona": acting_as(request),
@@ -543,8 +573,13 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
         return templates.TemplateResponse(request, name, {**common, **context}, status_code=status_code)
 
     def resume(case_id: str, kind: str, work: Callable[[Runtime], Any], *, wait: bool = True) -> Job | None:
-        """Act on a case through the worker, with the model its run used, so its audit versions stay truthful."""
-        scripted = _agent_model(_read(lambda: reader.audit.events(case_id))) == worker.scripted_model_id
+        """Act on a case through the worker, with the model its run used, so its audit versions stay truthful.
+
+        Before any agent has run (a filing the injection gate held), the model is the one it was lodged with.
+        """
+        events = _read(lambda: reader.audit.events(case_id))
+        model = _agent_model(events) or (events[0]["data"]["versions"].get("model") if events else None)
+        scripted = model == worker.scripted_model_id
         job = worker.submit(case_id, kind, work, scripted=scripted)
         if job is not None and wait and job.future is not None:
             job.future.result(timeout=DECISION_TIMEOUT_SECONDS)
@@ -596,6 +631,9 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
             "judge_task": JUDGE_TASKS.get(pending.get("gate"), "").format(
                 judge=judge_label(record.get("judge") or "the assigned judge")),
             "president_due": idle and pending.get("gate") == ALLOCATION_GATE,
+            "screening_due": idle and pending.get("gate") == SCREENING,
+            "held_score": percent(pending.get("probability")) if pending.get("gate") == SCREENING else "",
+            "screenings": record.get("screenings", []),
             "proposed_judge": judge_label(pending["judge_id"]) if pending.get("judge_id") else None,
             "proposed": _codes(record, pending.get("proposal_id")),
             "blocked": sum(event["type"] == "gca.security.denied" for event in events),
@@ -692,6 +730,23 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
         admissibility = None
         if pending.get("gate") == ADMISSIBILITY:
             admissibility = {"role": pending["role"], "codes": pending.get("codes", [])}
+        screenings = record.get("screenings", [])
+        screened = None
+        if screenings:
+            latest = screenings[-1]
+            screened = {**latest, "score": percent(latest.get("probability")),
+                        "by": latest.get("model") or latest.get("decider")}
+        held = None
+        if pending.get("gate") == SCREENING:
+            held = {"role": pending["role"], "band": pending.get("band"), "score": percent(pending.get("probability"))}
+        screen_notes = []
+        for entry in screenings:
+            review = entry.get("review") or {}
+            if entry.get("outcome") == "unavailable":
+                screen_notes.append(f"The injection gate could not screen the application ({entry.get('reason')}).")
+            elif review.get("decision") == "release":
+                screen_notes.append(f"The injection gate held the application ({percent(entry.get('probability'))}); "
+                                    f"{review.get('by')} released it to the agents.")
         takeover = None
         if record["state"] == reader.graph.exception_state and idle:
             takeover = {"allocated": any(a.get("status") == "approved" for a in record.get("allocations", [])),
@@ -714,6 +769,8 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
             "gate": gate, "signature": signature, "waiting_for_claimant": claimant,
             "allocation": allocation, "president": president, "order": order,
             "admissibility": admissibility, "takeover": takeover,
+            "screened": screened, "held": held, "screen_notes": screen_notes, "withheld": tools_withheld(record),
+            "decisions": _decision_usage(screenings),
             "service": {**(record.get("service") or {}), "pending": pending.get("gate") == SERVICE,
                         "opposition_open": pending.get("gate") == OPPOSITION},
             "opposition": record.get("opposition"), "issued": signed_orders.get("Form E"),
@@ -762,6 +819,8 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
             "waiting": [c for c in cases if c["waiting"]],
             "judge": [c for c in cases if c["judge_due"]],
             "president": [c for c in cases if c["president_due"]],
+            "held": [c for c in cases if c["screening_due"]],
+            "decisions": _decision_usage([entry for c in cases for entry in c["screenings"]]),
             "claimant": sorted((c for c in cases if c["claimant_due"]), key=lambda c: c["claimant_due"]),
             "parties": [c for c in cases if c["defendant_due"] or c["service_due"]],
             "attention": [c for c in cases if c["state"] == "NeedsAttention" and c["badge"] == "alert"],
@@ -921,6 +980,29 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
             return back_to(case_id, "busy")
         log.info("%s: order %s by %s (%s)", case_id, action, who["id"], who["role"])
         return back_to(case_id, "failed" if job.error else "signed")
+
+    @app.post("/cases/{case_id}/screening")
+    def screening_review(request: Request, case_id: str, action: Annotated[str, Form()],
+                         note: Annotated[str, Form()] = "") -> Response:
+        if action not in ("release", "handle") or len(note) > 1000:
+            raise HTTPException(400, "Unknown action")
+        pending = existing(case_id).get("pending_gate") or {}
+        if pending.get("gate") != SCREENING:
+            return back_to(case_id, "not-waiting")
+        who = acting_as(request)
+        verdict = ScreeningDecision(decision=action, by=who["id"], role=who["role"], note=note.strip())
+        agents_next = action == "release" and who["role"] == pending.get("role")
+        progress_from[case_id] = len(_read(lambda: reader.audit.events(case_id)))
+        job = resume(case_id, "run" if agents_next else "decision", lambda rt: review_screening(rt, case_id, verdict),
+                     wait=not agents_next)
+        if job is None:
+            return back_to(case_id, "busy")
+        log.info("%s: held application %s by %s (%s)", case_id, action, who["id"], who["role"])
+        if job.error:
+            return back_to(case_id, "failed")
+        if who["role"] != pending.get("role"):
+            return back_to(case_id, "decided")
+        return back_to(case_id, "released" if action == "release" else "handled")
 
     @app.post("/cases/{case_id}/admissibility")
     def admissibility(request: Request, case_id: str, decision: Annotated[str, Form()],

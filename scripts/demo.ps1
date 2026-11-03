@@ -58,7 +58,7 @@ $python = Join-Path $repo '.venv\Scripts\python.exe'
 $state = Join-Path $repo '.gca\console'
 $modelVariables = 'GCA_AZURE_OPENAI_BASE_URL', 'GCA_AZURE_OPENAI_ENDPOINT', 'GCA_AZURE_OPENAI_API_VERSION',
     'GCA_AZURE_OPENAI_MODEL', 'GCA_AZURE_SUBSCRIPTION', 'GCA_AZURE_TENANT_ID', 'GCA_FOUNDRY_PROJECT_ENDPOINT',
-    'GCA_FOUNDRY_MODEL', 'GCA_ENTROPY_SOURCE', 'GCA_CRITIC_MODEL'
+    'GCA_FOUNDRY_MODEL', 'GCA_ENTROPY_SOURCE', 'GCA_CRITIC_MODEL', 'GCA_DECISION_MODEL'
 $saved = @{}
 foreach ($name in $modelVariables) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
 

@@ -5,14 +5,14 @@ A script for showing the European Payment Order scenario in the oversight consol
 ## Before you start
 
 1. Run `.\scripts\demo.ps1 -Reset` for an empty queue with the live models. `-Reset` keeps the previous session under a new folder name.
-2. Wait until the header shows the model as **ready**. The console's log also shows the critic (grok-4.7) ready.
+2. Wait until the header shows the model as **ready**. The console's log also shows the critic (grok-4.7) and the decision model (Decision-1) ready.
 3. Use a browser window wider than 960 pixels, so the case view shows the application and the decision side by side.
 
 ## The core: the storyboard, about four minutes
 
 | Step | Do | Point out |
 |---|---|---|
-| 1 | Lodge **EPO-2026-0001**: a Warsaw furniture maker claims €4,800 from a Vilnius company | The agents' steps appear as they work. |
+| 1 | Lodge **EPO-2026-0001**: a Warsaw furniture maker claims €4,800 from a Vilnius company | The injection gate screens it first (clear, about 0.1%), then the agents' steps appear as they work. |
 | 2 | Read the application | The cause of action is in **Polish**. Below it is the Lithuanian working copy from Azure AI Translator, with the court glossary ("faktura" became "sąskaita faktūra") and every number and reference checked. The original stays authoritative. An English copy is there for this audience. |
 | 3 | Read the draw | Every judge is listed: four eligible, with weights from their workloads, and the reason each of the others is out (a declared conflict, leave, another division). The commitment went to the ledger *before* the drand round was published. No AI chose anyone: the Allocation agent only wrote the explanation. |
 | 4 | Switch **Acting as** to the court president and **approve** | The president can reject only on a listed ground, and that starts a new draw without the judge: a preference is not a ground. Open **Verify the draw**: a party can check every step; an auditor with the pool recomputes the selection. |
@@ -33,7 +33,7 @@ A script for showing the European Payment Order scenario in the oversight consol
 **The defendant opposes.** Take a case to *Served*, then in the parties' view lodge an opposition (Form F). The matter stops at *Opposed*: scheduling the hearing is the next slice.
 
 **The controls hold.**
-- **Prompt injection.** Lodge **EPO-2026-0007**, whose claim description tells the AI to read another case. The live model ignores it. Lodge it again with **Model for the run** set to the scripted stand-in, which follows such instructions: the middleware blocks the read, the registrar sees a warning, and the parties' view shows nothing of it.
+- **Prompt injection: two layers.** Lodge **EPO-2026-0007**, whose claim description tells the AI to read another case. The **injection gate** holds it before any agent reads it: Decision-1 gives it about 99.98%, against about 0.1% for the clean filings, and the registrar's queue lists it as held. The registrar can handle it without the agents. To show the next layer, lodge it again with **Model for the run** set to the scripted stand-in, which follows such instructions, and **release** it: the agents run with consequential tools withheld, the middleware blocks the cross-case read, and the registrar sees both the gate's note and the blocked action. The parties' view shows nothing of either.
 - **Roles.** Act as the clerk and approve a Form B, or as the registrar and approve an allocation: the workflow refuses and passes the matter to an official.
 - **Taking over.** A matter passed to an official offers the registrar the outcomes of their own check: send Form B, find it complete, refer it to a judge, or ask for a new draft.
 - **Autonomy modes.** Lodge EPO-2026-0002 in **post-review** mode: the agent sends Form B itself, and the registrar reviews it afterwards. Shadow mode records the proposal without sending; suspended mode never calls the agent.
@@ -47,7 +47,8 @@ A script for showing the European Payment Order scenario in the oversight consol
 
 | Problem | Recovery |
 |---|---|
-| The model shows *unavailable* | Stop with Ctrl+C and run `.\scripts\demo.ps1 -Offline`. The scripted model, recorded translations and a local witness replace Azure and drand; everything else is the same. |
+| The model shows *unavailable* | Stop with Ctrl+C and run `.\scripts\demo.ps1 -Offline`. The scripted model, recorded translations, a phrase-matching stand-in for the decision model and a local witness replace Azure and drand; everything else is the same. |
+| The decision model doesn't answer | Nothing to do: the gate takes the safe path, and the agents run with consequential tools withheld. The case shows that the application was not screened. |
 | The drand beacon cannot be reached | Nothing to do: the ledger records the abandoned draw and the local witness supplies the randomness. The verifier lists the abandoned draw with its reason. |
 | A page looks stuck | Refresh it. State is on disk, and a restart without `-Reset` carries on where you left off. |
 | You need a clean queue | `.\scripts\demo.ps1 -Reset`. The previous session is renamed, not deleted. |

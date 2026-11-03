@@ -65,6 +65,19 @@
     {% else %}
     <p class="empty">Nothing is waiting. Lodge an application below.</p>
     {% endif %}
+    <h3>Held by the injection gate <span class="count">{{ held|length }}</span></h3>
+    {% if held %}
+    <ul class="queue-list">
+      {% for c in held %}
+      <li><a class="queue-item" href="/cases/{{ c.case_id }}">
+        <span class="queue-main"><strong>{{ c.case_id }}</strong> {{ c.claimant }}</span>
+        <span class="queue-sub"><span class="flag">⚠ {{ c.held_score }}</span> that it contains text aimed at an AI. No agent has read it.</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">None. The gate screens every application before any agent reads it.</p>
+    {% endif %}
     <h3>Post-review <span class="count">{{ reviews|length }}</span></h3>
     {% if reviews %}
     <ul class="queue-list">
@@ -170,6 +183,9 @@
     {% endif %}
     {% else %}
     <p class="empty">No agent runs yet.</p>
+    {% endif %}
+    {% if decisions.calls %}
+    <p class="small">Injection gate: <strong>{{ decisions.calls }}</strong> decision{{ "s" if decisions.calls != 1 }} by {{ decider_id }}{% if decisions.measured %}, {{ "{:,}".format(decisions.tokens) }} tokens, about €{{ "%.4f"|format(decisions.cost) }} at an assumed €{{ "%.2f"|format(decisions.price) }} per million tokens{% endif %}.</p>
     {% endif %}
   </section>
 </div>

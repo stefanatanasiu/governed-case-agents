@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 GENESIS = "0" * 64
-INTERNAL_TYPE_PREFIXES = ("gca.policy.", "gca.security.", "gca.tool.")
+INTERNAL_TYPE_PREFIXES = ("gca.policy.", "gca.security.", "gca.tool.", "gca.decision.")
 
 
 def canonical_json(value: Any) -> bytes:
@@ -102,7 +102,7 @@ class AuditLog:
                 "decision": decision,
                 "approver": dict(approver) if approver else None,
                 "versions": dict(versions or {}),
-                "party_visible": party_visible and not event_type.startswith(("policy.", "security.", "tool.")),
+                "party_visible": party_visible and not f"gca.{event_type}".startswith(INTERNAL_TYPE_PREFIXES),
                 "summary": summary,
                 "details": dict(details or {}),
                 "ledger_receipt_ref": None,

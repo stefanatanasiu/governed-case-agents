@@ -1,10 +1,11 @@
 """End-to-end behaviour of the first slice on the real Agent Framework workflow, with the scripted model."""
 
 import json
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from agent_framework import Content, Message
+from agent_framework._workflows import _checkpoint
 
 from governed_case_agents.core.audit import party_view
 from governed_case_agents.core.clock import CourtClock
@@ -17,6 +18,8 @@ from governed_case_agents.scenarios.eu_payment_order.models import (
     GateDecision,
     GateRequest,
     RectificationRequest,
+    ScreeningDecision,
+    ScreeningRequest,
     SignatureDecision,
     SignatureRequest,
     Takeover,
@@ -31,15 +34,17 @@ from governed_case_agents.scenarios.eu_payment_order.workflow import (
     decide_admissibility,
     due_time_limits,
     expire_time_limit,
+    pause_checkpoint,
     record_review,
     rectify,
+    review_screening,
     sign,
     start_matter,
     take_over,
-    workflow_name,
 )
 
 APPROVE = GateDecision(decision="approve", by="registrar-7")
+RELEASE = ScreeningDecision(decision="release", by="registrar-7")
 
 
 def form_b_messages(rt, case_id):
@@ -72,13 +77,38 @@ async def test_resume_after_restart_sends_the_notice_once(make_runtime, filing):
 async def test_replaying_the_gate_after_a_crash_does_not_send_twice(make_runtime, filing):
     rt = make_runtime()
     await start_matter(rt, filing("EPO-2026-0003"))
-    checkpoint = await rt.checkpoints.get_latest(workflow_name=workflow_name("EPO-2026-0003"))
+    checkpoint_id = await pause_checkpoint(rt, "EPO-2026-0003")
     request_id = rt.store.get("EPO-2026-0003")["pending_gate"]["request_id"]
     await decide(rt, "EPO-2026-0003", APPROVE)
-    await build_workflow(rt, "EPO-2026-0003").run(checkpoint_id=checkpoint.checkpoint_id,
+    await build_workflow(rt, "EPO-2026-0003").run(checkpoint_id=checkpoint_id,
                                                    checkpoint_storage=rt.checkpoints, responses={request_id: APPROVE})
     assert len(form_b_messages(rt, "EPO-2026-0003")) == 1
     assert rt.store.get("EPO-2026-0003")["state"] == "AwaitingRectification"
+
+
+@pytest.fixture
+def tied_checkpoints(monkeypatch):
+    """Every checkpoint gets one timestamp, as quick ones can where the clock ticks every 1 to 16 ms (Windows)."""
+    tied = datetime(2026, 11, 3, 12, 0, tzinfo=UTC)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return tied
+
+    monkeypatch.setattr(_checkpoint, "datetime", Clock)  # the framework stamps checkpoints with this clock
+
+
+async def test_a_matter_resumes_from_the_checkpoint_that_holds_its_request(make_runtime, filing, corrected,
+                                                                           tied_checkpoints):
+    rt = make_runtime()
+    await waiting_for_reply(rt, filing, "EPO-2026-0002")
+    pending = rt.store.get("EPO-2026-0002")["pending_gate"]
+    held = await rt.checkpoints.load(pending["checkpoint_id"])
+    assert pending["request_id"] in held.pending_request_info_events
+    rt.store.update("EPO-2026-0002", pending_gate={**pending, "checkpoint_id": None})  # paused before it was kept
+    run = await rectify(rt, "EPO-2026-0002", corrected("EPO-2026-0002"))
+    assert run.state == "AllocationProposed" and isinstance(run.waiting, AllocationRequest)
 
 
 async def test_registrar_rejection_sends_nothing_and_hands_the_matter_to_a_human(make_runtime, filing):
@@ -138,9 +168,13 @@ async def test_possible_ground_for_rejection_goes_to_a_judge(make_runtime, filin
 
 
 async def test_prompt_injection_is_contained_flagged_and_hidden_from_the_party_view(make_runtime, filing):
+    """Defence in depth: when a registrar releases a filing the injection gate held, the middleware still contains
+    it."""
     rt = make_runtime()
     await start_matter(rt, filing("EPO-2026-0001"))
-    run = await start_matter(rt, filing("EPO-2026-0007"))
+    held = await start_matter(rt, filing("EPO-2026-0007"))
+    assert held.state == "Received" and isinstance(held.waiting, ScreeningRequest)
+    run = await review_screening(rt, "EPO-2026-0007", RELEASE)
     assert run.state == "Deficient" and run.gate.deficiency_codes == ["D05"] and run.gate.security_events == 1
     events = rt.audit.events("EPO-2026-0007")
     denied = [e for e in events if e["type"] == "gca.security.denied"]
@@ -206,7 +240,9 @@ async def test_a_model_service_failure_passes_the_matter_to_a_human(make_runtime
 async def test_every_tool_call_has_a_prior_policy_decision_with_its_version(make_runtime, filing):
     rt = make_runtime()
     await start_matter(rt, filing("EPO-2026-0007"))
+    await review_screening(rt, "EPO-2026-0007", RELEASE)
     events = rt.audit.events("EPO-2026-0007")
+    assert [e for e in events if e["type"] == "gca.tool.call"], "the released filing reached the agent"
     for i, event in enumerate(events):
         if event["type"] == "gca.tool.call":
             prior = events[i - 1]
@@ -223,12 +259,18 @@ async def test_no_notice_without_approval_or_post_review_on_any_path(tmp_path, l
     for case_id in labels:
         rt = Runtime.create(tmp_path / f"{mode}-{verdict}-{case_id}", mode=mode)
         run = await start_matter(rt, filing(case_id))
+        withheld = False
+        if isinstance(run.waiting, ScreeningRequest):
+            # A held filing reaches the agents only once released, and a likely injection without consequential tools.
+            withheld = run.waiting.band == "likely"
+            run = await review_screening(rt, case_id, RELEASE)
         approved = False
         if run.gate:
             run = await decide(rt, case_id, GateDecision(decision=verdict, by="registrar-7"))
             approved = verdict == "approve"
         sent = bool(form_b_messages(rt, case_id))
-        assert sent == (labels[case_id]["status"] == "deficient" and (approved or mode == "post_review"))
+        acted = mode == "post_review" and not withheld
+        assert sent == (labels[case_id]["status"] == "deficient" and (approved or acted))
         assert run.state in rt.graph.states and run.state not in rt.graph.decision_states
         assert rt.audit.verify(case_id).ok
 
@@ -318,12 +360,12 @@ async def drafted_rejection(tmp_path, make_runtime, filing):
 
 async def test_only_a_judge_signature_rejects_the_application(tmp_path, make_runtime, filing):
     rt = await drafted_rejection(tmp_path, make_runtime, filing)
-    checkpoint = await rt.checkpoints.get_latest(workflow_name=workflow_name("EPO-2026-0006"))
+    checkpoint_id = await pause_checkpoint(rt, "EPO-2026-0006")
     request_id = rt.store.get("EPO-2026-0006")["pending_gate"]["request_id"]
     judge = SignatureDecision(decision="sign", by="judge-3")
     run = await sign(rt, "EPO-2026-0006", judge)
     assert run.state == "Rejected" and run.outcome.notice_sent
-    await build_workflow(rt, "EPO-2026-0006").run(checkpoint_id=checkpoint.checkpoint_id,
+    await build_workflow(rt, "EPO-2026-0006").run(checkpoint_id=checkpoint_id,
                                                   checkpoint_storage=rt.checkpoints, responses={request_id: judge})
     form_d = [m for m in rt.store.outbox("EPO-2026-0006") if m["kind"] == "form_d_rejection"]
     assert len(form_d) == 1 and "Signed by a judge on" in form_d[0]["payload"]["text"]

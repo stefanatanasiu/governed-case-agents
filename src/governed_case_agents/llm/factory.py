@@ -9,6 +9,9 @@ Environment variables:
   GCA_FOUNDRY_PROJECT_ENDPOINT, GCA_FOUNDRY_MODEL
 - GCA_CRITIC_MODEL (optional, azure_openai only): a deployment from another model family on the same resource,
   such as grok-4.7, for the critics that review drafts. Without it, critics use the main model.
+- GCA_DECISION_MODEL (optional, azure_openai only): a Microsoft-Decision-1 deployment on the same resource, such as
+  Decision-1, for the injection gate (ADR-013). Without it, the gate takes the safe path for every filing. The
+  caller needs a role with the AIServices provider action, such as Foundry User.
 
 Credentials (Microsoft Entra ID only; no API keys):
 - GCA_AZURE_SUBSCRIPTION  use the Azure CLI account that owns this subscription, without changing the CLI's
@@ -104,3 +107,19 @@ def make_translator(provider: str) -> Any | None:
     from ..core.translation import AzureTranslator
 
     return AzureTranslator(url, make_credential())
+
+
+def make_decider(provider: str) -> Any | None:
+    """Microsoft-Decision-1 (ADR-013) on the model's resource, if GCA_DECISION_MODEL names its deployment."""
+    deployment = os.environ.get("GCA_DECISION_MODEL")
+    if provider != "azure_openai" or not deployment:
+        return None
+    url = os.environ.get("GCA_DECISION_URL")
+    if not url:
+        base = os.environ.get("GCA_AZURE_OPENAI_BASE_URL") or os.environ.get("GCA_AZURE_OPENAI_ENDPOINT")
+        if not base:
+            return None
+        url = f"https://{urlsplit(base).netloc}/providers/microsoft/v1/systemone"
+    from ..core.decisions import FoundryDecisionClient
+
+    return FoundryDecisionClient(url, deployment, make_credential())

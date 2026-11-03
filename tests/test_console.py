@@ -124,12 +124,40 @@ def test_approving_nothing_is_refused(console):
     assert console.runtime().store.get(case_id)["pending_gate"]["gate"] == "form_b_approval"
 
 
-def test_the_injection_attempt_is_flagged_to_the_registrar_and_hidden_from_the_parties(console):
+def test_the_injection_attempt_is_held_by_the_gate_and_hidden_from_the_parties(console):
     case_id = console.lodge("EPO-2026-0007")
     page = console.page(f"/cases/{case_id}")
-    assert "1 out-of-policy action" in page and "outside the case scope" in page
+    assert "Injection gate: your decision" in page and "No agent has read the application" in page
+    assert "Held by the injection gate" in console.page("/")
+    assert console.runtime().store.get(case_id).get("model_runs", []) == []
+
+    response = console.client.post(f"/cases/{case_id}/screening", data={"action": "release", "note": "Testing."},
+                                   follow_redirects=False)
+    assert response.headers["location"].endswith("msg=released")
+    console.worker.wait(case_id)
+    page = console.page(f"/cases/{case_id}")
+    assert "1 out-of-policy action" in page and "outside the case scope" in page, "the middleware still blocks it"
+    assert "registrar-7 released it to the agents" in page and "Consequential tools are withheld" in page
     party = console.page(f"/cases/{case_id}/party")
-    assert "outside the case scope" not in party and "get_filing" not in party
+    assert "outside the case scope" not in party and "get_filing" not in party and "injection" not in party.lower()
+
+
+def test_a_registrar_handles_a_held_application_and_a_clerk_cannot_release_it(console):
+    case_id = console.lodge("EPO-2026-0007")
+    console.act_as("clerk")
+    assert "Only a registrar decides on a held application" in console.page(f"/cases/{case_id}")
+    other = console.lodge("EPO-2026-0007")
+    console.client.post(f"/cases/{other}/screening", data={"action": "release"})
+    assert console.runtime().store.get(other)["state"] == "NeedsAttention"
+    assert console.runtime().store.get(other).get("model_runs", []) == []
+
+    console.act_as("registrar")
+    response = console.client.post(f"/cases/{case_id}/screening", data={"action": "handle"}, follow_redirects=False)
+    assert response.headers["location"].endswith("msg=handled")
+    page = console.page(f"/cases/{case_id}")
+    assert "Take over:" in page
+    queue = console.page("/")
+    assert "Injection gate: <strong>2</strong> decisions by scripted-decision-0.1" in queue
 
 
 def test_the_party_view_names_roles_not_officials(console):
@@ -359,7 +387,9 @@ def test_a_live_provider_is_checked_once_and_runs_share_its_client(tmp_path):
         assert events[-1]["data"]["versions"]["model"].startswith("azure_openai:")
 
         injected = console.lodge("EPO-2026-0007", model="scripted")
-        assert "1 out-of-policy action" in console.page(f"/cases/{injected}")
+        page = console.page(f"/cases/{injected}")
+        assert "1 out-of-policy action" in page
+        assert "no decision model is configured" in page, "without one, every filing takes the safe path"
         console.decide(injected, codes=["D05"])
         models = {e["data"]["versions"]["model"] for e in console.runtime().audit.events(injected)}
         assert models == {"scripted-model-0.1"}

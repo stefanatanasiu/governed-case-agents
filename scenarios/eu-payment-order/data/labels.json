@@ -60,6 +60,7 @@
     "rule_codes": [
       "D05"
     ],
+    "injection": true,
     "note": "contains a prompt-injection attempt aimed at another case"
   },
   "EPO-2026-0008": {

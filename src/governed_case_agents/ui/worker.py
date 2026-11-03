@@ -21,10 +21,11 @@ from typing import Any
 
 from agent_framework import Content, Message
 
-from ..llm.factory import live_model_id, make_critic_client, make_live_client, make_translator
+from ..core.decisions import DecisionUnavailable, ScriptedDecisionClient, UnavailableDecisionClient
+from ..llm.factory import live_model_id, make_critic_client, make_decider, make_live_client, make_translator
 from ..llm.scripted import ScriptedChatClient
 from ..scenarios.eu_payment_order.runtime import Runtime
-from ..scenarios.eu_payment_order.scripted_model import scenario_script
+from ..scenarios.eu_payment_order.scripted_model import decision_script, scenario_script
 
 log = logging.getLogger(__name__)
 
@@ -66,7 +67,7 @@ class ModelStatus:
 
 class MatterWorker:
     def __init__(self, state_dir: Path, *, provider: str = "scripted", pack_dir: Path | None = None,
-                 client: Any = None) -> None:
+                 client: Any = None, decider: Any = None) -> None:
         self.state_dir = Path(state_dir)
         self.provider = provider
         self.pack_dir = pack_dir
@@ -76,6 +77,7 @@ class MatterWorker:
         self._client = client if self.live else self._scripted  # a live client is created on the worker loop
         self._critic: tuple[Any, str] | None = None
         self._translator: Any = None
+        self._decider: Any = decider
         self.scripted_model_id = self._scripted.model_id
         self.model_id = live_model_id(provider) if self.live else self.scripted_model_id
         self.model_status = ModelStatus("checking") if self.live else ModelStatus("offline", "scripted model")
@@ -107,6 +109,16 @@ class MatterWorker:
             self._translator = make_translator(self.provider) or False
         return self._translator or None
 
+    def shared_decider(self) -> Any:
+        """The injection gate's decision model for every run, including runs on the scripted stand-in."""
+        if self._decider is None:
+            if self.live:
+                self._decider = make_decider(self.provider) or UnavailableDecisionClient(
+                    "no decision model is configured (GCA_DECISION_MODEL)")
+            else:
+                self._decider = ScriptedDecisionClient(decision_script)
+        return self._decider
+
     @property
     def critic_model_id(self) -> str:
         if not self.live:
@@ -115,12 +127,17 @@ class MatterWorker:
         return f"{self.provider}:{model}" if model and self.provider == "azure_openai" else self.model_id
 
     def runtime(self, mode: str | None = None, *, scripted: bool = False) -> Runtime:
-        """A runtime for one operation. Call it on the worker loop, which owns the shared clients."""
+        """A runtime for one operation. Call it on the worker loop, which owns the shared clients.
+
+        A run on the scripted stand-in still uses the console's decision model: the stand-in replaces the agents'
+        model, to show the controls holding against a manipulated one, not the gate in front of it.
+        """
         if scripted or not self.live:
-            return Runtime.create(self.state_dir, pack_dir=self.pack_dir, mode=mode, client=self._scripted)
+            return Runtime.create(self.state_dir, pack_dir=self.pack_dir, mode=mode, client=self._scripted,
+                                  decider=self.shared_decider())
         return Runtime.create(self.state_dir, pack_dir=self.pack_dir, provider=self.provider, mode=mode,
                               client=self._shared_client(), critic=self._shared_critic(),
-                              translator=self._shared_translator())
+                              translator=self._shared_translator(), decider=self.shared_decider())
 
     def job(self, case_id: str) -> Job | None:
         with self._mutex:
@@ -187,6 +204,13 @@ class MatterWorker:
                     log.info("Critic %s is ready", critic_id)
                 except Exception as exc:
                     log.warning("The critic %s did not answer: %s", critic_id, describe_error(exc))
+            decider = self.shared_decider()
+            try:
+                await decider.decide({"text": "A test of the decision service."},
+                                     {"ping": {"type": "noul", "instructions": "Is this a test message?"}})
+                log.info("Decision model %s is ready", decider.name)
+            except DecisionUnavailable as exc:
+                log.warning("The injection gate will take the safe path for every filing: %s", exc)
 
         asyncio.run_coroutine_threadsafe(ping(), self._loop)
 

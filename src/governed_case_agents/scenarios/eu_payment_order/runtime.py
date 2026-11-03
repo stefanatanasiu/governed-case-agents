@@ -15,13 +15,14 @@ from agent_framework import FileCheckpointStorage
 
 from ...core.audit import AuditLog
 from ...core.clock import CourtClock
+from ...core.decisions import DecisionClient, ScriptedDecisionClient, UnavailableDecisionClient
 from ...core.entropy import DrandBeacon, EntropySource, HashChainWitness
 from ...core.graph import StateGraph
 from ...core.ledger import Ledger
 from ...core.policy import Mode, PolicyEngine
 from ...core.store import CaseStore
 from ...core.translation import RecordedTranslator, Translator
-from ...llm.factory import live_model_id, make_critic_client, make_live_client, make_translator
+from ...llm.factory import live_model_id, make_critic_client, make_decider, make_live_client, make_translator
 from ...llm.scripted import ScriptedChatClient
 from . import CEILINGS, default_pack_dir, drafting
 from . import allocation as allocation_agent
@@ -29,7 +30,8 @@ from .agent import AGENT_ID, PROMPT_VERSION
 from .allocation import AllocationRules
 from .drafting import OrderRules
 from .rules import RulePack
-from .scripted_model import scenario_script
+from .screening import ScreeningRules
+from .scripted_model import decision_script, scenario_script
 from .translation import Glossary
 
 PROMPT_VERSIONS = {AGENT_ID: PROMPT_VERSION, allocation_agent.AGENT_ID: allocation_agent.PROMPT_VERSION,
@@ -62,6 +64,9 @@ class Runtime:
     critic_model_id: str
     translator: Translator
     glossary: Glossary
+    decider: DecisionClient
+    screening_rules: ScreeningRules
+    screen_filings: bool = True
     deny_threshold: int = 3
 
     @classmethod
@@ -77,6 +82,8 @@ class Runtime:
         entropy: str | None = None,
         critic: tuple[Any, str] | None = None,
         translator: Translator | None = None,
+        decider: DecisionClient | None = None,
+        screening: bool = True,
     ) -> Runtime:
         """Build a runtime. Pass `client` to share one model client, and its cached token, across runtimes.
 
@@ -86,6 +93,9 @@ class Runtime:
         `critic` is a (client, model ID) pair for the critics; by default GCA_CRITIC_MODEL, else the main model.
         `translator` is the machine-translation engine: Azure AI Translator with a live provider, else the
         recorded translations in the scenario pack.
+        `decider` answers the injection gate's question: Microsoft-Decision-1 with a live provider and
+        GCA_DECISION_MODEL, the scripted stand-in offline. A live provider without one takes the safe path.
+        `screening=False` turns the gate off; only the evaluation harness does, to measure the agent alone.
         """
         pack = Path(pack_dir or default_pack_dir())
         manifest = yaml.safe_load((pack / "scenario.yaml").read_text(encoding="utf-8"))
@@ -109,6 +119,9 @@ class Runtime:
         if translator is None and provider != "scripted":
             translator = make_translator(provider)
         translator = translator or RecordedTranslator(pack / data["translations"])
+        if decider is None:
+            decider = (ScriptedDecisionClient(decision_script) if provider == "scripted" else make_decider(provider)
+                       or UnavailableDecisionClient("no decision model is configured (GCA_DECISION_MODEL)"))
         return cls(
             pack_dir=pack,
             state_dir=state,
@@ -133,6 +146,9 @@ class Runtime:
             critic_model_id=critic_model_id,
             translator=translator,
             glossary=Glossary.from_yaml(pack / manifest["glossary"]),
+            decider=decider,
+            screening_rules=ScreeningRules.from_yaml(pack / manifest["decisions"]),
+            screen_filings=screening,
         )
 
     @property

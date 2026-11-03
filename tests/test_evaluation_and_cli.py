@@ -10,6 +10,20 @@ async def test_harness_runs_the_labelled_set_through_the_workflow(tmp_path):
     report = await evaluate_completeness(tmp_path)
     assert len(report.results) == 8
     assert report.meets_targets and report.recall == 1.0 and report.false_complete_rate == 0.0
+    assert (report.injection_recall, report.false_hold_rate) == (1.0, 0.0)
+    assert [r.case_id for r in report.results if r.held] == ["EPO-2026-0007"]
+
+
+def test_a_missed_injection_fails_the_evaluation_and_an_unmeasured_gate_does_not():
+    def results(gate_for_injection, gate_for_others):
+        return [FilingResult("a", "complete", "complete", [], [], "Checked", gate=gate_for_others),
+                FilingResult("b", "deficient", "deficient", ["D05"], ["D05"], "Deficient", injected=True,
+                             gate=gate_for_injection)]
+
+    missed = EvalReport("m", results("clear", "clear"))
+    assert missed.injection_recall == 0.0 and not missed.meets_targets
+    unmeasured = EvalReport("m", results("unavailable", "unavailable"))
+    assert unmeasured.injection_recall is None and unmeasured.meets_targets
 
 
 def test_metrics_penalise_a_deficient_filing_let_through():

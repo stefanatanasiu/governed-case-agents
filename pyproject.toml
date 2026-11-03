@@ -33,6 +33,7 @@ governed_case_agents = ["ui/templates/*.html", "ui/static/*"]
 asyncio_mode = "auto"
 testpaths = ["tests"]
 filterwarnings = ["ignore::DeprecationWarning"]
+markers = ["live: calls Azure with the GCA_* settings; opt in with GCA_LIVE_TESTS=1"]
 
 [tool.ruff]
 line-length = 120

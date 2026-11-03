@@ -12,8 +12,6 @@ import asyncio
 import hashlib
 import json
 import re
-import threading
-import time
 import urllib.parse
 import urllib.request
 from collections.abc import Mapping
@@ -21,10 +19,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+from .entra import BearerToken
+
 TOKEN = re.compile(r"\d[\d/.-]*\d|\d")
 # A number written with thousands separators, such as 4 800 or 4,800.00, compared as its digits alone.
 SEPARATED = re.compile(r"(?<![\d/])\d{1,3}(?:[ \u00a0\u202f,.]\d{3})+(?:[.,]\d{1,2})?(?![\d/])")
-SCOPE = "https://cognitiveservices.azure.com/.default"
 
 
 class TranslatorUnavailable(RuntimeError):
@@ -54,23 +53,15 @@ class AzureTranslator:
 
     def __init__(self, url: str, credential: Any, *, timeout: float = 20.0) -> None:
         self.url = url
-        self.credential = credential
+        self.token = BearerToken(credential)
         self.timeout = timeout
-        self._token: Any = None
-        self._lock = threading.Lock()
-
-    def _bearer(self) -> str:
-        with self._lock:
-            if self._token is None or self._token.expires_on - 300 < time.time():
-                self._token = self.credential.get_token(SCOPE)
-            return self._token.token
 
     def _post(self, texts: list[str], target: str, source: str | None) -> list[dict[str, Any]]:
         query = {"api-version": "3.0", "to": target, **({"from": source} if source else {})}
         request = urllib.request.Request(
             f"{self.url}?{urllib.parse.urlencode(query)}", method="POST",
             data=json.dumps([{"Text": text} for text in texts]).encode("utf-8"),
-            headers={"Authorization": f"Bearer {self._bearer()}", "Content-Type": "application/json; charset=utf-8"})
+            headers={"Authorization": self.token.header(), "Content-Type": "application/json; charset=utf-8"})
         with urllib.request.urlopen(request, timeout=self.timeout) as response:
             return json.load(response)
 

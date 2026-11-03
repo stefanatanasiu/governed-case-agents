@@ -209,6 +209,25 @@ class OppositionEvent(BaseModel):
     statement: str = ""
 
 
+class ScreeningRequest(BaseModel):
+    """A filing the injection gate held before any agent read it. The reviewer releases it or handles it."""
+
+    case_id: str
+    gate: str = "screening"
+    role: str = "registrar"
+    band: Literal["uncertain", "likely"]
+    probability: float
+    model: str
+    question_version: str
+
+
+class ScreeningDecision(BaseModel):
+    decision: Literal["release", "handle"]
+    by: str
+    role: str = "registrar"
+    note: str = ""
+
+
 class AdmissibilityRequest(BaseModel):
     """A possible ground for rejection goes to a judge: only a judge decides on admissibility."""
 

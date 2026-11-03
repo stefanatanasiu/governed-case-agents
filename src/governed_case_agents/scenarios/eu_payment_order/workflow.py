@@ -12,7 +12,7 @@ import re
 import time
 import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -36,7 +36,7 @@ from ...core.entropy import EntropyUnavailable
 from ...core.policy import Mode, Outcome, PolicyRequest
 from ...core.translation import TranslatorUnavailable
 from . import allocation as alloc
-from . import drafting, translation
+from . import drafting, screening, translation
 from .agent import AGENT_ACTOR, AGENT_ID, build_agent, parse_result, send_form_b
 from .models import (
     AdmissibilityDecision,
@@ -59,6 +59,8 @@ from .models import (
     Party,
     RectificationEvent,
     RectificationRequest,
+    ScreeningDecision,
+    ScreeningRequest,
     ServiceEvent,
     ServiceRequest,
     SignatureDecision,
@@ -72,7 +74,7 @@ for _type in (Filing, Party, Interest, MatterRef, GateRequest, GateDecision, Mat
               CompletenessStatus, Deficiency, RectificationRequest, RectificationEvent, SignatureRequest,
               SignatureDecision, AllocationRequest, AllocationDecision, OrderRequest, OrderDecision, ServiceRequest,
               ServiceEvent, OppositionRequest, OppositionEvent, AdmissibilityRequest, AdmissibilityDecision, Takeover,
-              Decimal):
+              ScreeningRequest, ScreeningDecision, Decimal):
     register_checkpoint_type(_type)
 
 SYSTEM = {"kind": "system", "id": "supervisor", "role": "case supervisor"}
@@ -84,6 +86,7 @@ ALLOCATION_GATE = "allocation_approval"
 FORM_E_GATE = "form_e_signature"
 FORM_G_GATE = "form_g_signature"
 ADMISSIBILITY = "admissibility"
+SCREENING = "screening"
 SERVICE = "service"
 OPPOSITION = "opposition"
 REGISTRAR_GATE_ID = "registrar_gate"
@@ -94,6 +97,7 @@ PRESIDENT_GATE_ID = "president_gate"
 DRAFTING_ID = "order_drafting"
 TRANSLATION_ID = "translation"
 ADMISSIBILITY_GATE_ID = "admissibility_gate"
+SCREENING_ID = screening.GATE_ID
 ORDER_GATE_ID = "order_gate"
 SERVICE_WAIT_ID = "service_wait"
 OPPOSITION_WAIT_ID = "opposition_wait"
@@ -195,7 +199,7 @@ class Intake(Executor):
         rt.audit.append(filing.filing_id, "transition", actor=SYSTEM, summary="The court received the application.",
                         to_state=rt.graph.initial, trigger="filing_received", inputs=document,
                         versions=rt.versions(), party_visible=True)
-        await ctx.send_message(MatterRef(case_id=filing.filing_id), target_id=TRANSLATION_ID)
+        await ctx.send_message(MatterRef(case_id=filing.filing_id), target_id=SCREENING_ID)
 
     @handler
     async def take_over(self, order: Takeover,
@@ -246,6 +250,81 @@ class Intake(Executor):
             rt.transition(case_id, "Allocated", actor=human, approver=human,
                           summary="A registrar took over the matter and asked for the order to be drafted again.")
             await ctx.send_message(MatterRef(case_id=case_id), target_id=DRAFTING_ID)
+
+
+def _update_screening(rt: Runtime, case_id: str, **fields: Any) -> None:
+    screenings = rt.store.get(case_id).get("screenings", [])
+    if screenings:
+        screenings[-1].update(fields)
+    rt.store.update(case_id, screenings=screenings)
+
+
+class Screening(Executor):
+    """The injection gate (ADR-013): a calibrated decision on every filing before any agent or engine reads it."""
+
+    def __init__(self, rt: Runtime) -> None:
+        super().__init__(SCREENING_ID)
+        self.rt = rt
+
+    @handler
+    async def screen(self, ref: MatterRef, ctx: WorkflowContext[MatterRef]) -> None:
+        rt, case_id, rules = self.rt, ref.case_id, self.rt.screening_rules
+        document = rt.store.get(case_id)["document"]
+        result = await screening.screen(rt, document)
+        _append(rt, case_id, "screenings", result)
+        outcome, probability = result["outcome"], result.get("probability")
+        score = screening.percent(probability)
+        summary = {
+            screening.CLEAR: f"The injection gate screened the application: no text aimed at an AI ({score}).",
+            screening.UNCERTAIN: f"The injection gate is unsure whether the application contains text aimed at an AI "
+                                 f"({score}).",
+            screening.LIKELY: f"The injection gate found text aimed at an AI in the application ({score}).",
+            screening.UNAVAILABLE: f"The injection gate could not screen the application: {result.get('reason')}. "
+                                   "The agents read it with consequential tools withheld.",
+            screening.SKIPPED: "The injection gate was off for this run (evaluation harness).",
+        }[outcome]
+        rt.audit.append(case_id, "decision.made", actor=screening.GATE_ACTOR, inputs=document, decision=outcome,
+                        versions=rt.versions(), summary=summary,
+                        details={"gate": SCREENING, "question_version": rules.version, "decider": result["decider"],
+                                 **{key: result.get(key) for key in ("model", "probability", "thresholds", "seconds",
+                                                                     "input_tokens", "output_tokens", "reason")}})
+        if outcome in (screening.CLEAR, screening.UNAVAILABLE, screening.SKIPPED):
+            await ctx.send_message(MatterRef(case_id=case_id), target_id=TRANSLATION_ID)
+            return
+        request = ScreeningRequest(case_id=case_id, role=rules.reviewer_role, band=outcome, probability=probability,
+                                   model=result.get("model") or result["decider"], question_version=rules.version)
+        rt.audit.append(case_id, "security.held", actor=screening.GATE_ACTOR, versions=rt.versions(), decision="hold",
+                        summary=f"The injection gate held the application before any agent read it ({score} that it "
+                                "contains text aimed at an AI).",
+                        details={"gate": SCREENING, "band": outcome, "probability": probability, "role": request.role})
+        await ctx.request_info(request, ScreeningDecision)
+
+    @response_handler
+    async def reviewed(self, request: ScreeningRequest, decision: ScreeningDecision,
+                       ctx: WorkflowContext[MatterRef, MatterOutcome]) -> None:
+        rt, case_id = self.rt, request.case_id
+        record = rt.store.get(case_id)
+        if record["state"] != "Received" or (record.get("screenings") or [{}])[-1].get("review"):
+            await ctx.yield_output(MatterOutcome(case_id=case_id, state=record["state"],
+                                                 detail="This decision was already applied."))
+            return
+        human = {"kind": "human", "id": decision.by, "role": decision.role}
+        rt.audit.append(case_id, "gate.decided", actor=human, approver=human, decision=decision.decision,
+                        inputs=decision.model_dump(), versions=rt.versions(),
+                        summary=f"A {decision.role} reviewed the application the injection gate held (decision: "
+                                f"{decision.decision}).",
+                        details={"gate": SCREENING, "band": request.band})
+        # A likely injection keeps consequential tools withheld for the rest of the case, whoever handles it now.
+        _update_screening(rt, case_id, withhold_tools=request.band == screening.LIKELY,
+                          review={"decision": decision.decision, "by": decision.by, "role": decision.role,
+                                  "at": rt.clock().isoformat(), "note": decision.note})
+        if decision.role != request.role:
+            await _needs_attention(rt, ctx, case_id, f"the decision came from '{decision.role}', not '{request.role}'")
+            return
+        if decision.decision == "handle":
+            await _needs_attention(rt, ctx, case_id, "a registrar is checking the application", actor=human)
+            return
+        await ctx.send_message(MatterRef(case_id=case_id), target_id=TRANSLATION_ID)
 
 
 class Translation(Executor):
@@ -316,6 +395,10 @@ class CompletenessCheck(Executor):
                                          MatterOutcome]) -> None:
         rt, case_id = self.rt, ref.case_id
         mode = rt.engine.mode_for(AGENT_ID)
+        if mode is Mode.POST_REVIEW and screening.tools_withheld(rt.store.get(case_id)):
+            # The injection gate withheld consequential tools for this case: the agent may propose, never act.
+            rt = replace(rt, engine=rt.engine.with_mode(AGENT_ID, Mode.PRE_APPROVAL))
+            mode = Mode.PRE_APPROVAL
         if mode is Mode.SUSPENDED:
             await _needs_attention(rt, ctx, case_id, "the Filing Completeness agent is suspended")
             return
@@ -496,7 +579,7 @@ class RectificationWait(Executor):
         rt.store.update(case_id, document=new, completeness=None)
         rt.transition(case_id, "Received", actor=INTAKE, outputs=new, details={"changed_fields": sorted(changes)},
                       summary="The court received the completed or rectified application.")
-        await ctx.send_message(MatterRef(case_id=case_id), target_id=TRANSLATION_ID)
+        await ctx.send_message(MatterRef(case_id=case_id), target_id=SCREENING_ID)
 
     async def _time_limit_passed(self, request: RectificationRequest, ctx: WorkflowContext) -> None:
         rt, case_id = self.rt, request.case_id
@@ -1093,13 +1176,14 @@ def build_workflow(rt: Runtime, case_id: str) -> Workflow:
     allocation, president = Allocation(rt), PresidentGate(rt)
     drafter, order_gate = OrderDrafting(rt), OrderGate(rt)
     service, opposition = ServiceWait(rt), OppositionWait(rt)
-    admissibility = AdmissibilityGate(rt)
+    admissibility, screen = AdmissibilityGate(rt), Screening(rt)
     return (WorkflowBuilder(name=workflow_name(case_id), start_executor=intake, checkpoint_storage=rt.checkpoints)
-            .add_edge(intake, translator)
+            .add_edge(intake, screen)
             .add_edge(intake, allocation)
             .add_edge(intake, wait)
             .add_edge(intake, admissibility)
             .add_edge(intake, drafter)
+            .add_edge(screen, translator)
             .add_edge(translator, check)
             .add_edge(check, gate)
             .add_edge(check, wait)
@@ -1108,7 +1192,7 @@ def build_workflow(rt: Runtime, case_id: str) -> Workflow:
             .add_edge(admissibility, allocation)
             .add_edge(admissibility, judge)
             .add_edge(gate, wait)
-            .add_edge(wait, translator)
+            .add_edge(wait, screen)
             .add_edge(wait, judge)
             .add_edge(allocation, president)
             .add_edge(president, allocation)
@@ -1129,7 +1213,7 @@ class MatterRun:
     waiting: BaseModel | None = None  # whatever the matter waits for: the registrar, the claimant or a judge
 
 
-def _collect(rt: Runtime, case_id: str, result: WorkflowRunResult) -> MatterRun:
+async def _collect(rt: Runtime, case_id: str, workflow: Workflow, result: WorkflowRunResult) -> MatterRun:
     if result.get_final_state() == WorkflowRunState.FAILED:
         errors = [getattr(e, "details", None) or getattr(e, "data", None) for e in result]
         raise RuntimeError(f"The workflow for {case_id} failed: {[e for e in errors if e]}")
@@ -1138,9 +1222,12 @@ def _collect(rt: Runtime, case_id: str, result: WorkflowRunResult) -> MatterRun:
     waiting = requests[-1].data if requests else None
     pending = None
     if waiting is not None:
-        pending = {"request_id": requests[-1].request_id, "gate": waiting.gate, "role": waiting.role}
+        request_id = requests[-1].request_id
+        checkpoint_id = await workflow.resolve_pause_checkpoint_id([request_id], checkpoint_storage=rt.checkpoints)
+        pending = {"request_id": request_id, "gate": waiting.gate, "role": waiting.role,
+                   "checkpoint_id": checkpoint_id}
         keys = ("proposal_id", "draft_id", "deadline", "sent_at", "codes", "sequence", "judge_id", "issued_at",
-                "served_at")
+                "served_at", "band", "probability")
         pending.update({key: getattr(waiting, key) for key in keys if getattr(waiting, key, None) is not None})
     rt.store.update(case_id, pending_gate=pending)
     gate = waiting if isinstance(waiting, GateRequest) else None
@@ -1150,23 +1237,42 @@ def _collect(rt: Runtime, case_id: str, result: WorkflowRunResult) -> MatterRun:
 async def start_matter(rt: Runtime, filing: Filing) -> MatterRun:
     if rt.store.exists(filing.filing_id):
         raise ValueError(f"Case {filing.filing_id} already exists in {rt.state_dir}")
-    result = await build_workflow(rt, filing.filing_id).run(filing)
-    return _collect(rt, filing.filing_id, result)
+    workflow = build_workflow(rt, filing.filing_id)
+    return await _collect(rt, filing.filing_id, workflow, await workflow.run(filing))
+
+
+async def pause_checkpoint(rt: Runtime, case_id: str) -> str:
+    """The checkpoint that holds the matter's pending request: the one to resume from.
+
+    Not the newest by timestamp. Python 3.12 on Windows reads a clock that ticks every 1 to 16 ms, so checkpoints
+    written in quick succession can share a timestamp, and the framework's get_latest then takes whichever it lists
+    first. That can be one from before the request, and the resume fails.
+    """
+    pending = rt.store.get(case_id).get("pending_gate")
+    if not pending:
+        raise ValueError(f"Case {case_id} is not waiting")
+    if pending.get("checkpoint_id"):
+        return pending["checkpoint_id"]
+    # Matters paused before the checkpoint was recorded: search the lineage for the request.
+    checkpoints = await rt.checkpoints.list_checkpoints(workflow_name=workflow_name(case_id))
+    holding = [c for c in checkpoints if pending["request_id"] in c.pending_request_info_events]
+    parents = {c.previous_checkpoint_id for c in holding}
+    leaves = [c for c in holding if c.checkpoint_id not in parents]
+    if not leaves:
+        raise RuntimeError(f"No checkpoint holds the pending request for case {case_id}")
+    return max(leaves, key=lambda c: datetime.fromisoformat(c.timestamp)).checkpoint_id
 
 
 async def _resume(rt: Runtime, case_id: str, gate: str, response: BaseModel) -> MatterRun:
-    """Resume a waiting matter from its latest checkpoint with a decision or an event."""
+    """Resume a waiting matter from its pause checkpoint with a decision or an event."""
     pending = rt.store.get(case_id).get("pending_gate")
     if not pending or pending.get("gate") != gate:
         waiting = f"waits at '{pending['gate']}'" if pending else "is not waiting"
         raise ValueError(f"Case {case_id} {waiting}, not at '{gate}'")
-    checkpoint = await rt.checkpoints.get_latest(workflow_name=workflow_name(case_id))
-    if checkpoint is None:
-        raise RuntimeError(f"No checkpoint found for case {case_id}")
-    result = await build_workflow(rt, case_id).run(checkpoint_id=checkpoint.checkpoint_id,
-                                                   checkpoint_storage=rt.checkpoints,
-                                                   responses={pending["request_id"]: response})
-    return _collect(rt, case_id, result)
+    workflow = build_workflow(rt, case_id)
+    result = await workflow.run(checkpoint_id=await pause_checkpoint(rt, case_id), checkpoint_storage=rt.checkpoints,
+                                responses={pending["request_id"]: response})
+    return await _collect(rt, case_id, workflow, result)
 
 
 async def decide(rt: Runtime, case_id: str, decision: GateDecision) -> MatterRun:
@@ -1216,6 +1322,11 @@ async def lodge_opposition(rt: Runtime, case_id: str, statement: str = "") -> Ma
     return await _resume(rt, case_id, OPPOSITION, OppositionEvent(kind="opposed", statement=statement))
 
 
+async def review_screening(rt: Runtime, case_id: str, decision: ScreeningDecision) -> MatterRun:
+    """The reviewer's decision on a filing the injection gate held: release it to the agents, or handle it."""
+    return await _resume(rt, case_id, SCREENING, decision)
+
+
 async def decide_admissibility(rt: Runtime, case_id: str, decision: AdmissibilityDecision) -> MatterRun:
     """A judge's decision on a referred application: admissible goes on to allocation, inadmissible to Form D."""
     return await _resume(rt, case_id, ADMISSIBILITY, decision)
@@ -1225,8 +1336,8 @@ async def take_over(rt: Runtime, case_id: str, order: Takeover) -> MatterRun:
     """A registrar takes over a matter passed to an official. Its workflow had ended, so a new run starts."""
     if order.case_id != case_id:
         raise ValueError(f"The takeover is for case {order.case_id}, not {case_id}")
-    result = await build_workflow(rt, case_id).run(order)
-    return _collect(rt, case_id, result)
+    workflow = build_workflow(rt, case_id)
+    return await _collect(rt, case_id, workflow, await workflow.run(order))
 
 
 def due_time_limits(rt: Runtime) -> list[str]:

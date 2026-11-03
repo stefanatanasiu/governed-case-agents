@@ -4,7 +4,7 @@ This page describes how the slices are built and which Agent Framework behaviour
 
 ## Sequence of the completeness check and the deficiency branch
 
-Before the check, a filing in another language passes through the Translation node, which adds a Lithuanian working copy of the free text (ADR-006); a filing in Lithuanian skips it.
+Before the check, every filing, and every corrected filing the claimant sends, passes the injection gate (ADR-013): a calibrated decision on the whole Form A document, made before any agent or engine reads it. A filing held by the gate waits for a registrar like any other gate, at a checkpoint. A filing that passes, or that a registrar releases, then goes through the Translation node if it is in another language, which adds a Lithuanian working copy of the free text (ADR-006); a filing in Lithuanian skips it.
 
 ```mermaid
 sequenceDiagram
@@ -105,6 +105,7 @@ Verified against `agent-framework-core` 1.23.0 with spikes and the test suite (3
 | `Agent.run(function_invocation_kwargs=...)` reaches every tool call as `FunctionInvocationContext.kwargs` | The supervisor, not the model, binds the case | `test_reading_another_case_is_denied`, injection test |
 | A `FunctionMiddleware` that sets `context.result` and returns without calling `call_next()` stops the tool. The model receives the substituted result | Pre-approval, shadow and deny | `test_deficient_filing_waits_at_the_registrar_gate_and_sends_nothing` |
 | `ctx.request_info(request, ResponseType)` with an `@response_handler` stops the run in `IDLE_WITH_PENDING_REQUESTS`. A new workflow instance resumes with `run(checkpoint_id=..., responses={request_id: ...})` | Human gates and resume after a restart | `test_resume_after_restart_sends_the_notice_once` |
+| `FileCheckpointStorage.get_latest` orders checkpoints by timestamp. Python 3.12 on Windows reads a clock that ticks every 1 to 16 ms, so checkpoints written in quick succession can tie, and `get_latest` can return one from before the pause; the resume then fails with "No pending requests found". `Workflow.resolve_pause_checkpoint_id(request_ids)` returns the checkpoint that holds the pending requests | Each matter records its pause checkpoint with the pending request and resumes from that one, not from the latest | `test_a_matter_resumes_from_the_checkpoint_that_holds_its_request` |
 | Checkpoint deserialization is restricted to registered types (`register_checkpoint_type`) | Message types are registered explicitly | `workflow.py` |
 
 Also found in the 1.23 packages and relevant to open ADR questions:
@@ -114,7 +115,7 @@ Also found in the 1.23 packages and relevant to open ADR questions:
 
 ## Live model authentication: what we learned
 
-Connecting the first live models (30 October 2026) surfaced six behaviours worth knowing, and the console (2 November 2026) a seventh:
+Connecting the first live models (30 October 2026) surfaced six behaviours worth knowing, the console (2 November 2026) a seventh, and the decision API (3 November 2026) an eighth:
 
 | Behaviour | Consequence in the code |
 |---|---|
@@ -125,6 +126,7 @@ Connecting the first live models (30 October 2026) surfaced six behaviours worth
 | The v1 endpoint works through `OpenAIChatClient(base_url=".../openai/v1", credential=...)` | `GCA_AZURE_OPENAI_BASE_URL` |
 | Non-OpenAI models are different again. `grok-4.7` offers chat completions but not the Responses API. The decision API (`/providers/microsoft/v1/systemone`, for `Microsoft-Decision-1`) needs the data action `Microsoft.CognitiveServices/accounts/AIServices/providers/action`, which *Cognitive Services OpenAI User* lacks; *Foundry User* includes it | Chat-completions models need Agent Framework's `OpenAIChatCompletionClient`. Assign *Foundry User* on the resource before calling the decision API, and expect the same propagation delay |
 | With a synchronous credential such as `AzureCliCredential`, the OpenAI client calls the token provider inside its async wrapper. Fetching a token runs `az`, which blocks the calling event loop for several seconds. Each new client fetches its own token | The console runs matters on its own background event loop, so the web server stays responsive. All runs share one client, which caches and refreshes the token: the first tool call came about 2 seconds after intake instead of about 9 |
+| The decision API answers a `noul` question as `{"answers": {"<name>": {"type": "noul", "noul": 0.9998}}, "usage": {"input_tokens": 369, "output_tokens": 1}}`, with the underlying model (`microsoft-decision-1`) in `model`. The documentation shows the request but not this field | `core/decisions.py` reads the answer strictly: a missing answer, another type or a value outside 0 to 1 is a failure, and the gate takes the safe path. The REST clients for decisions and translation share one cached-token helper (`core/entra.py`) and call the service from a worker thread |
 
 ## The console
 
@@ -148,5 +150,8 @@ Connecting the first live models (30 October 2026) surfaced six behaviours worth
 - **Model runs are recorded.** Each agent run stores its model, duration and token counts in the case record and in the audit event for the check. The console sums them per case and per session.
 - **The critic is another model family.** `GCA_CRITIC_MODEL` names a second deployment on the same resource; grok-4.7 is served only through chat completions, so the critic uses Agent Framework's chat-completions client while the agents use the Responses client. The critic has no tools at all.
 - **Translations are working copies, never inputs to decisions.** The completeness check reads the original; the drafter may read the English copy but must cite the originals, and the verifier checks numbers against the originals. A translation that loses a number, a reference or a name is withheld rather than shown.
+- **The injection gate only ever withholds.** Its probability can hold a filing for a person, or withhold consequential tools by lowering post-review to pre-approval for the case; it never grants anything, and it decides nothing about the case (ADR-013). The lowered mode is applied as a per-case policy engine, so the audit trail records the overridden policy version. Once a case has had tools withheld, it keeps that for its whole life, even if a later filing screens clear.
+- **The gate is evaluated, not bypassed.** `gca eval` turns the gate off for the workflow runs, so the agent is still measured on the injection attempt, and asks the gate about every labelled filing separately. Only the evaluation harness can turn the gate off; the console and the CLI's run commands cannot.
+- **A held filing keeps the model it was lodged with.** No agent has run when the gate holds a filing, so the console resumes a release with the model recorded at intake. A filing lodged on the scripted stand-in is still screened by the console's decision model.
 - **The judge persona acts as the assigned judge.** Only the judge allocated to a case can sign its order, so *Acting as: Judge* signs as that judge; before allocation, as the duty judge. The workflow checks the identity, not the console.
 - **Waiting for a party does not block the page.** A decision that starts agent work (an approval followed by drafting, a reply followed by a new check) returns at once, and the case page shows the agents' steps as they happen.
