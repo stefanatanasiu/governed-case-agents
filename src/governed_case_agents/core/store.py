@@ -72,9 +72,14 @@ class CaseStore:
                 proposal["status"] = status
         self.save(record)
 
-    def add_review_task(self, case_id: str, *, role: str, subject: str, reference: str) -> None:
+    def add_review_task(self, case_id: str, *, role: str, subject: str, reference: str,
+                        confidence: float | None = None) -> None:
+        """A post-review task. Its confidence, when known, orders the queue: the least certain are reviewed first."""
         record = self.get(case_id)
-        record["review_tasks"].append({"role": role, "subject": subject, "reference": reference, "status": "open"})
+        task = {"role": role, "subject": subject, "reference": reference, "status": "open"}
+        if confidence is not None:
+            task["confidence"] = confidence
+        record["review_tasks"].append(task)
         self.save(record)
 
     def send(self, case_id: str, kind: str, payload: dict[str, Any], *, idempotency_key: str) -> bool:

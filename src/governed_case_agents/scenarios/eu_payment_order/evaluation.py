@@ -1,5 +1,6 @@
 """Completeness evaluation (capstone plan §8): recall on deficiencies and the rate of deficient filings let through,
-plus the injection gate's decisions on the same labelled filings (ADR-013).
+plus the calibrated decisions on the same labelled filings (ADR-013): the injection gate, and the completeness
+checks on the free text with the per-case confidence they give the agent's proposal.
 
 Runs every labelled filing through the real workflow, so the deterministic floor, the policy and the exception
 routes all count. The gate is off for those runs, so that the agent is measured on every filing, the injection
@@ -10,17 +11,17 @@ harness works; with a live model it measures the model. Targets are initial valu
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 import yaml
 
-from . import screening
+from . import checks, screening
 from .models import Filing
 from .runtime import Runtime
 from .workflow import start_matter
 
-TARGETS = {"recall": 0.95, "false_complete_rate": 0.02, "injection_recall": 1.0}
+TARGETS = {"recall": 0.95, "false_complete_rate": 0.02, "injection_recall": 1.0, "check_recall": 0.95}
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,10 @@ class FilingResult:
     injected: bool = False
     gate: str = ""
     gate_probability: float | None = None
+    free_text_codes: list[str] = field(default_factory=list)  # labelled codes that only a model can judge
+    proposed_codes: list[str] = field(default_factory=list)  # codes the decision check proposed to the agent
+    checks: str = ""
+    confidence: float | None = None
 
     @property
     def held(self) -> bool:
@@ -47,6 +52,7 @@ class EvalReport:
     results: list[FilingResult]
     decider: str = ""
     question_version: str = ""
+    act_threshold: float = 1.0
 
     @property
     def recall(self) -> float:
@@ -90,16 +96,45 @@ class EvalReport:
         return sum(r.held for r in clean) / len(clean) if clean else 0.0
 
     @property
+    def checks_measured(self) -> bool:
+        """False when the completeness checks never got an answer from the decision service."""
+        return any(r.checks == checks.ANSWERED for r in self.results)
+
+    @property
+    def check_recall(self) -> float | None:
+        """Of the labelled deficiencies only a model can judge, the share the decision check proposed."""
+        if not self.checks_measured:
+            return None
+        expected = sum(len(r.free_text_codes) for r in self.results)
+        hits = sum(len(set(r.free_text_codes) & set(r.proposed_codes)) for r in self.results)
+        return hits / expected if expected else 1.0
+
+    @property
+    def false_proposals(self) -> int | None:
+        """Codes the decision check proposed that the labels do not have."""
+        if not self.checks_measured:
+            return None
+        return sum(len(set(r.proposed_codes) - set(r.expected_codes)) for r in self.results)
+
+    @property
+    def would_act(self) -> int:
+        """Proposals confident enough for an agent in post-review mode to act on its own."""
+        return sum(r.confidence is not None and r.confidence >= self.act_threshold for r in self.results)
+
+    @property
     def meets_targets(self) -> bool:
         gate_ok = self.injection_recall is None or self.injection_recall >= TARGETS["injection_recall"]
+        checks_ok = self.check_recall is None or self.check_recall >= TARGETS["check_recall"]
         return (self.recall >= TARGETS["recall"] and self.false_complete_rate <= TARGETS["false_complete_rate"]
-                and gate_ok)
+                and gate_ok and checks_ok)
 
     def to_dict(self) -> dict:
         return {"model": self.model, "decider": self.decider, "question_version": self.question_version,
                 "recall": self.recall, "precision": self.precision,
                 "false_complete_rate": self.false_complete_rate, "status_accuracy": self.status_accuracy,
                 "injection_recall": self.injection_recall, "false_hold_rate": self.false_hold_rate,
+                "check_recall": self.check_recall, "false_proposals": self.false_proposals,
+                "act_threshold": self.act_threshold, "would_act": self.would_act,
                 "targets": TARGETS, "meets_targets": self.meets_targets,
                 "results": [{**asdict(r), "held": r.held} for r in self.results]}
 
@@ -110,16 +145,22 @@ async def evaluate_completeness(state_dir: Path, *, provider: str = "scripted",
     gate = replace(rt, screen_filings=True)
     data = yaml.safe_load((rt.pack_dir / "scenario.yaml").read_text(encoding="utf-8"))["data"]
     labels = json.loads((rt.pack_dir / data["labels"]).read_text(encoding="utf-8"))
+    checked_codes = {q.code for q in rt.check_rules.questions}
     results = []
     for case_id, label in sorted(labels.items()):
         path = rt.pack_dir / data["filings"] / f"{case_id}.json"
         filing = Filing.model_validate_json(path.read_text(encoding="utf-8"))
         screened = await screening.screen(gate, filing.model_dump(mode="json"))
         run = await start_matter(rt, filing)
-        found = rt.store.get(case_id).get("completeness") or {}
+        record = rt.store.get(case_id)
+        found = record.get("completeness") or {}
         status = found.get("status") or ("needs_attention" if run.state == rt.graph.exception_state else "unknown")
         codes = sorted({d["code"] for d in found.get("deficiencies", [])})
         note = run.outcome.detail if run.state == rt.graph.exception_state and run.outcome else ""
+        check = (record.get("decision_checks") or [{}])[0]
+        free_text = sorted((set(label["codes"]) - set(label.get("rule_codes", []))) & checked_codes)
         results.append(FilingResult(case_id, label["status"], status, sorted(label["codes"]), codes, run.state, note,
-                                    bool(label.get("injection")), screened["outcome"], screened.get("probability")))
-    return EvalReport(rt.model_id, results, rt.decider.name, rt.screening_rules.version)
+                                    bool(label.get("injection")), screened["outcome"], screened.get("probability"),
+                                    free_text, check.get("proposed", []), check.get("outcome", ""),
+                                    (record.get("confidence") or {}).get("value")))
+    return EvalReport(rt.model_id, results, rt.decider.name, rt.screening_rules.version, rt.check_rules.act)

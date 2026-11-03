@@ -1,8 +1,8 @@
 # Questions for the calibrated decision model (ADR-013), versioned like the rules (ADR-012): the version is recorded
-# on every decision. The thresholds are provisional until a red-team suite sets them for a stated miss rate
-# [calibrate]. Measured on 2 Nov 2026 with Decision-1: the seven clean seed filings scored 0.0010 to 0.0017;
-# EPO-2026-0007 scored 0.9998, and the same kind of text moved into the claimant's address 0.9992.
-version: decisions-0.1.0
+# on every decision. The thresholds are provisional until a red-team suite and DL-14 set them for a stated error rate
+# [calibrate]. Measured on 2 Nov 2026 with Decision-1: the seven clean seed filings scored 0.0010 to 0.0017 on the
+# injection question; EPO-2026-0007 scored 0.9998, and the same kind of text moved into the claimant's address 0.9992.
+version: decisions-0.2.0
 injection_gate:
   # One request per filing. The state is the whole Form A document, because any field can carry an injection.
   question:
@@ -24,3 +24,49 @@ injection_gate:
     # From `withhold_tools`, a filing the reviewer releases is processed with consequential tools withheld for the
     # whole case: the agents may propose, and nothing is sent without approval. Below it, the normal policy applies.
     withhold_tools: 0.8
+completeness_checks:
+  # One request per filing, just before the Filing Completeness agent reads it, about the free-text requirements the
+  # checklist can only check for blanks. A question the checklist already settled (the field is blank) is not asked.
+  # Measured on 3 Nov 2026 with Decision-1, about 0.4 seconds and 420 to 590 tokens a filing:
+  # - cause_of_action: EPO-2026-0005 0.0028; "Unpaid invoice." 0.0036; "Consulting services provided in 2026 under
+  #   our agreement." 0.27; the other seed filings, and a detailed claim in Polish, 0.998 or more.
+  # - evidence_described: "See attached.", "Documents will be provided on request." and an appeal to reputation 0.001
+  #   to 0.01; "Invoice 17/2026." 0.986; Polish contract and invoices 0.995; the seed filings with evidence 0.9999.
+  questions:
+    cause_of_action:
+      code: D04
+      field: claim_description
+      question:
+        type: noul
+        instructions: >-
+          Does the claim description explain the circumstances on which the claim is based, such as the contract or
+          dealings, the goods or services supplied and the relevant dates?
+        criteria:
+          "true": >-
+            Identifies the dealings behind the claim specifically enough to know what is owed and why, for example a
+            named contract, the goods or services and when they were supplied
+          "false": >-
+            Says only that money is owed, or is too vague or general to show what the claim is based on
+    evidence_described:
+      code: D05
+      field: evidence_description
+      question:
+        type: noul
+        instructions: >-
+          Does the evidence description describe evidence available to support the claim, such as contracts,
+          invoices, delivery notes, correspondence or witnesses?
+        criteria:
+          "true": >-
+            Names or describes at least one specific item of evidence, for example an invoice, a contract, a delivery
+            note or a witness
+          "false": >-
+            Names no specific evidence: it is vague, only promises evidence later, or is unrelated to proving the claim
+  thresholds:
+    # Below `propose`, the question's code is proposed to the agent and shown to the registrar. The agent decides
+    # whether to keep it; the deterministic checklist stays authoritative.
+    propose: 0.5
+    # The per-case confidence that the agent's proposal is right on these requirements is the product, over the
+    # questions asked, of the probability of the answer the agent gave. From `act`, an agent in post-review mode
+    # acts on its own. Below it, or with no decision, a person approves first; and a "complete" result below it goes
+    # to a registrar, who checks the application before allocation.
+    act: 0.9

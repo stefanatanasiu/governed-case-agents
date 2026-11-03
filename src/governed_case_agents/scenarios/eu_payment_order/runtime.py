@@ -28,6 +28,7 @@ from . import CEILINGS, default_pack_dir, drafting
 from . import allocation as allocation_agent
 from .agent import AGENT_ID, PROMPT_VERSION
 from .allocation import AllocationRules
+from .checks import CheckRules
 from .drafting import OrderRules
 from .rules import RulePack
 from .screening import ScreeningRules
@@ -66,6 +67,7 @@ class Runtime:
     glossary: Glossary
     decider: DecisionClient
     screening_rules: ScreeningRules
+    check_rules: CheckRules
     screen_filings: bool = True
     deny_threshold: int = 3
 
@@ -93,8 +95,9 @@ class Runtime:
         `critic` is a (client, model ID) pair for the critics; by default GCA_CRITIC_MODEL, else the main model.
         `translator` is the machine-translation engine: Azure AI Translator with a live provider, else the
         recorded translations in the scenario pack.
-        `decider` answers the injection gate's question: Microsoft-Decision-1 with a live provider and
-        GCA_DECISION_MODEL, the scripted stand-in offline. A live provider without one takes the safe path.
+        `decider` answers the calibrated questions: the injection gate's, and the completeness checks' on the free
+        text. Microsoft-Decision-1 with a live provider and GCA_DECISION_MODEL, the scripted stand-in offline. A live
+        provider without one takes the safe path.
         `screening=False` turns the gate off; only the evaluation harness does, to measure the agent alone.
         """
         pack = Path(pack_dir or default_pack_dir())
@@ -148,6 +151,7 @@ class Runtime:
             glossary=Glossary.from_yaml(pack / manifest["glossary"]),
             decider=decider,
             screening_rules=ScreeningRules.from_yaml(pack / manifest["decisions"]),
+            check_rules=CheckRules.from_yaml(pack / manifest["decisions"]),
             screen_filings=screening,
         )
 

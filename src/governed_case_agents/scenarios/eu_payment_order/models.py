@@ -77,6 +77,7 @@ class GateRequest(BaseModel):
     notice_preview: str
     summary: str
     security_events: int = 0
+    confidence: float | None = None  # per-case confidence that the proposal is right (ADR-013); None if unknown
 
 
 class GateDecision(BaseModel):

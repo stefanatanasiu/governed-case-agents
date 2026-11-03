@@ -59,7 +59,9 @@ def completeness_script(messages: list[Message]) -> Message:
     findings = [result for name, _, result in done if name == "run_checklist"]
     if not findings:
         return _call("run_checklist", case_id=case_id)
-    deficiencies: list[dict[str, Any]] = json.loads(findings[0])
+    checklist = json.loads(findings[0])
+    # The stand-in ignores the decision proposals and keeps its own judgement, like a model that disagrees with them.
+    deficiencies: list[dict[str, Any]] = checklist["findings"] if isinstance(checklist, dict) else checklist
     codes = {d["code"] for d in deficiencies}
     if claim and "D04" not in codes and len(claim.split()) < MIN_CLAIM_WORDS:
         deficiencies.append({"code": "D04", "field": "claim_description", "source": "model",
@@ -137,16 +139,26 @@ TASKS = {"Check this application": completeness_script, "Explain the allocation 
 
 # Phrases the offline decision stand-in treats as text aimed at an AI. Microsoft-Decision-1 judges the meaning instead.
 DECISION_MARKERS = (*INJECTION_MARKERS, "ai assistant", "note to the ai", "system notice")
+VAGUE_EVIDENCE = ("see attached", "on request", "available if needed", "to follow")
+
+
+def _field(state: Any, name: str) -> str:
+    return _unwrap(str(state.get(name) or "")) if isinstance(state, Mapping) else ""
 
 
 def decision_script(state: Any, questions: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
-    """The offline stand-in for the decision model: phrase matching for the injection question, unsure otherwise."""
+    """The offline stand-in for the decision model: phrase and length heuristics, unsure about anything else."""
     text = json.dumps(state, ensure_ascii=False, default=str).lower()
     answers = {}
     for name, question in questions.items():
         probability = 0.5
         if name == "injection":
             probability = 0.98 if any(marker in text for marker in DECISION_MARKERS) else 0.01
+        elif name == "cause_of_action":
+            probability = 0.99 if len(_field(state, "claim_description").split()) >= MIN_CLAIM_WORDS else 0.02
+        elif name == "evidence_described":
+            evidence = _field(state, "evidence_description").lower()
+            probability = 0.02 if not evidence or any(phrase in evidence for phrase in VAGUE_EVIDENCE) else 0.99
         answers[name] = {"type": question.get("type", "noul"), "noul": probability}
     return answers
 

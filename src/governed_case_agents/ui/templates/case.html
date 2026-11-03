@@ -125,6 +125,13 @@
       </div>
       {% endif %}
       {% for note in c.screen_notes %}<p class="note">{{ note }}{% if loop.last and c.withheld %} Consequential tools are withheld for this case: the agent could only propose.{% endif %}</p>{% endfor %}
+      {% if c.checked %}
+      <div class="{% if c.checked.low %}alert-box{% else %}note{% endif %}">
+        <p>{{ c.checked.summary }} <span class="muted small">({{ c.checked.by }})</span></p>
+        <p>Confidence that the agent's proposal is right: <strong>{{ c.checked.confidence or "unknown" }}</strong>. Under post-review, the agent sends on its own only from {{ c.checked.act }}; below that, you approve first.</p>
+        {% for note in c.checked.notes %}<p><strong>{{ note }}</strong></p>{% endfor %}
+      </div>
+      {% endif %}
       <form method="post" action="/cases/{{ c.case_id }}/decision" data-once>
         <fieldset>
           <legend>Items to send</legend>
@@ -389,7 +396,7 @@
       <p class="timing">Model use: <strong>{{ "{:,}".format(c.usage.tokens) }}</strong> tokens ({{ "{:,}".format(c.usage.input) }} in, {{ "{:,}".format(c.usage.output) }} out) · about €{{ "%.4f"|format(c.usage.cost) }} at an assumed €{{ "%.2f"|format(c.usage.price) }} per million tokens</p>
       {% endif %}
       {% if c.decisions.calls %}
-      <p class="timing">Injection gate: {{ c.decisions.calls }} decision{{ "s" if c.decisions.calls != 1 }} in {{ "%.1f"|format(c.decisions.seconds) }} s{% if c.decisions.measured %} · {{ "{:,}".format(c.decisions.tokens) }} tokens, about €{{ "%.6f"|format(c.decisions.cost) }} at an assumed €{{ "%.2f"|format(c.decisions.price) }} per million{% endif %}</p>
+      <p class="timing">Decision model: {{ c.decisions.calls }} decision{{ "s" if c.decisions.calls != 1 }} in {{ "%.1f"|format(c.decisions.seconds) }} s{% if c.decisions.measured %} · {{ "{:,}".format(c.decisions.tokens) }} tokens, about €{{ "%.6f"|format(c.decisions.cost) }} at an assumed €{{ "%.2f"|format(c.decisions.price) }} per million{% endif %}</p>
       {% endif %}
     </section>
     {% endif %}

@@ -7,6 +7,10 @@ records the decision, with the policy version, in the case's audit trail. Then:
 - require approval or shadow: the tool does not run; the call is stored as a proposal for a human;
 - deny: the tool does not run; the attempt is recorded as a security event.
 
+A scenario can add a per-case confidence hook (ADR-013). It is asked only when the policy allows an action with
+post-review: below its threshold, or with no confidence at all, the action becomes a proposal that a human approves
+first. The hook can only withhold autonomy; it never turns any other outcome into an allow.
+
 The case the agent works on is bound by the supervisor through `function_invocation_kwargs`, never taken from
 the model, so a manipulated model cannot widen its own scope.
 """
@@ -15,6 +19,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass, replace
 from typing import Any
 
 from agent_framework import FunctionInvocationContext, FunctionMiddleware
@@ -22,6 +27,26 @@ from agent_framework import FunctionInvocationContext, FunctionMiddleware
 from .audit import AuditLog
 from .policy import Outcome, PolicyEngine, PolicyRequest
 from .store import CaseStore
+
+
+@dataclass(frozen=True)
+class Confidence:
+    """A calibrated per-case confidence that an action is right, and the threshold it must reach to run unapproved."""
+
+    value: float | None
+    threshold: float
+
+    @property
+    def sufficient(self) -> bool:
+        return self.value is not None and self.value >= self.threshold
+
+    def describe(self) -> str:
+        if self.value is None:
+            return "no per-case confidence is available"
+        return f"the per-case confidence ({self.value:.2%}) is below {self.threshold:.0%}"
+
+
+ConfidenceHook = Callable[[str, Mapping[str, Any]], Confidence]
 
 
 def _as_dict(arguments: Any) -> dict[str, Any]:
@@ -39,12 +64,14 @@ class PolicyEnforcementMiddleware(FunctionMiddleware):
         store: CaseStore,
         agent_id: str,
         versions: Mapping[str, str],
+        confidence: ConfidenceHook | None = None,
     ) -> None:
         self.engine = engine
         self.audit = audit
         self.store = store
         self.agent_id = agent_id
         self.versions = dict(versions)
+        self.confidence = confidence
         self.denials: dict[str, int] = {}
 
     async def process(self, context: FunctionInvocationContext, call_next: Callable[[], Awaitable[None]]) -> None:
@@ -52,13 +79,22 @@ class PolicyEnforcementMiddleware(FunctionMiddleware):
         tool = context.function.name
         args = _as_dict(context.arguments)
         decision = self.engine.evaluate(PolicyRequest(self.agent_id, tool, case_id, args))
+        confidence = None
+        if decision.outcome is Outcome.ALLOW_WITH_POST_REVIEW and self.confidence is not None:
+            confidence = self.confidence(tool, args)
+            if not confidence.sufficient:
+                decision = replace(decision, outcome=Outcome.REQUIRE_APPROVAL,
+                                   reason=f"post-review mode, but {confidence.describe()}: a human approves first")
         log_case = case_id or "unbound"
         actor = {"kind": "agent", "id": self.agent_id, "role": self.agent_id}
         versions = {**self.versions, "policy_version": decision.policy_version}
         action_class = decision.action_class.value if decision.action_class else None
+        details: dict[str, Any] = {"tool": tool}
+        if confidence is not None:
+            details["confidence"] = {"value": confidence.value, "threshold": confidence.threshold}
         self.audit.append(log_case, "policy.decision", actor=actor, summary=decision.reason, action_class=action_class,
                           decision=decision.outcome.value, inputs={"tool": tool, "arguments": args},
-                          versions=versions, details={"tool": tool})
+                          versions=versions, details=details)
 
         if decision.outcome in (Outcome.ALLOW, Outcome.ALLOW_WITH_POST_REVIEW):
             await call_next()
@@ -66,7 +102,8 @@ class PolicyEnforcementMiddleware(FunctionMiddleware):
                               inputs=args, outputs=context.result, versions=versions, details={"tool": tool})
             if decision.outcome is Outcome.ALLOW_WITH_POST_REVIEW:
                 self.store.add_review_task(log_case, role=decision.approver_role or "supervisor",
-                                           subject=f"Review {tool} executed by {self.agent_id}", reference=tool)
+                                           subject=f"Review {tool} executed by {self.agent_id}", reference=tool,
+                                           confidence=confidence.value if confidence else None)
             return
 
         if decision.outcome in (Outcome.REQUIRE_APPROVAL, Outcome.SHADOW):

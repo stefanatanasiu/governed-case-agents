@@ -33,10 +33,11 @@ from pydantic import BaseModel
 from ...core.audit import sha256_of
 from ...core.draw import draw, next_sequence
 from ...core.entropy import EntropyUnavailable
+from ...core.middleware import Confidence
 from ...core.policy import Mode, Outcome, PolicyRequest
 from ...core.translation import TranslatorUnavailable
 from . import allocation as alloc
-from . import drafting, screening, translation
+from . import checks, drafting, screening, translation
 from .agent import AGENT_ACTOR, AGENT_ID, build_agent, parse_result, send_form_b
 from .models import (
     AdmissibilityDecision,
@@ -403,7 +404,24 @@ class CompletenessCheck(Executor):
             await _needs_attention(rt, ctx, case_id, "the Filing Completeness agent is suspended")
             return
 
-        agent, guard = build_agent(rt)
+        document = rt.store.get(case_id)["document"]
+        rule_codes = {d.code for d in run_checklist(Filing.model_validate(document))}
+        check = await checks.run_checks(rt, document, rule_codes)
+        _append(rt, case_id, "decision_checks", check)
+        if check["outcome"] != checks.SETTLED:
+            decision = check["outcome"] if check["outcome"] == checks.UNAVAILABLE else (
+                "proposed" if check["proposed"] else "met")
+            rt.audit.append(case_id, "decision.made", actor=checks.CHECK_ACTOR, decision=decision,
+                            versions=rt.versions(), summary=checks.summary(check),
+                            details={key: check.get(key) for key in (
+                                "question_version", "decider", "model", "answers", "codes", "proposed",
+                                "thresholds", "seconds", "input_tokens", "output_tokens", "reason")}
+                            | {"check": checks.CHECK_ID})
+
+        def confidence_of(tool: str, arguments: Mapping[str, Any]) -> Confidence:
+            return Confidence(checks.confidence(check, arguments.get("deficiency_codes") or []), rt.check_rules.act)
+
+        agent, guard = build_agent(rt, confidence=confidence_of)
         notices_before = sum(m["kind"] == "form_b_notice" for m in rt.store.outbox(case_id))
         started = time.perf_counter()
         try:
@@ -426,17 +444,25 @@ class CompletenessCheck(Executor):
             return
 
         reported = {d.code for d in result.deficiencies}
-        rule_codes = {d.code for d in run_checklist(Filing.model_validate(rt.store.get(case_id)["document"]))}
         problem = _inconsistency(result, reported, rule_codes, rt)
         if problem:
             await _needs_attention(rt, ctx, case_id, problem)
             return
 
-        rt.store.update(case_id, completeness=result.model_dump(mode="json"))
+        value = checks.confidence(check, reported)
+        assessment = {"value": value, "act": rt.check_rules.act, "codes": sorted(reported),
+                      "notes": checks.disagreements(check, reported)}
+        rt.store.update(case_id, completeness=result.model_dump(mode="json"), confidence=assessment)
         rt.transition(case_id, "Checked", actor=AGENT_ACTOR, outputs=result.model_dump(mode="json"),
                       summary="An AI agent checked the application for completeness.",
-                      details={"model_run": model_run})
+                      details={"model_run": model_run, "confidence": assessment})
         if result.status is CompletenessStatus.COMPLETE:
+            if value is not None and value < rt.check_rules.act:
+                # A false "complete" is the error that matters most (§8): the least certain go to a person first.
+                await _needs_attention(rt, ctx, case_id, f"the agent found the application complete, but the decision "
+                                                         f"check doubts it (confidence {screening.percent(value)}); a "
+                                                         "registrar checks the application")
+                return
             await ctx.send_message(MatterRef(case_id=case_id), target_id=ALLOCATION_ID)
             return
         if result.status is CompletenessStatus.REFER_TO_JUDGE:
@@ -454,20 +480,22 @@ class CompletenessCheck(Executor):
             return
         if mode is Mode.POST_REVIEW:
             sent = [m for m in rt.store.outbox(case_id) if m["kind"] == "form_b_notice"]
-            if len(sent) <= notices_before:
+            if len(sent) > notices_before:
+                rt.transition(case_id, "AwaitingRectification", actor=AGENT_ACTOR,
+                              summary="An AI agent sent a request to complete or rectify the application (Form B). "
+                                      "A registrar will review it.")
+                wait = _rectification_request(rt, case_id, sent[-1]["payload"]["codes"])
+                await ctx.yield_output(MatterOutcome(case_id=case_id, state="AwaitingRectification", notice_sent=True,
+                                                     detail=f"Form B sent for {', '.join(codes)}; registrar review "
+                                                            "pending.",
+                                                     next_step=f"The claimant has until {day(wait.deadline)} to "
+                                                               "complete or rectify the application"))
+                await ctx.send_message(wait, target_id=WAIT_ID)
+                return
+            if not rt.store.proposals(case_id, tool="send_form_b_notice", status="pending_approval"):
                 await _needs_attention(rt, ctx, case_id, "the agent found deficiencies but sent no Form B")
                 return
-            rt.transition(case_id, "AwaitingRectification", actor=AGENT_ACTOR,
-                          summary="An AI agent sent a request to complete or rectify the application (Form B). "
-                                  "A registrar will review it.")
-            wait = _rectification_request(rt, case_id, sent[-1]["payload"]["codes"])
-            await ctx.yield_output(MatterOutcome(case_id=case_id, state="AwaitingRectification", notice_sent=True,
-                                                 detail=f"Form B sent for {', '.join(codes)}; registrar review "
-                                                        "pending.",
-                                                 next_step=f"The claimant has until {day(wait.deadline)} to complete "
-                                                           "or rectify the application"))
-            await ctx.send_message(wait, target_id=WAIT_ID)
-            return
+            # The per-case confidence withheld the send: the proposal waits for a registrar, as in pre-approval.
 
         pending = rt.store.proposals(case_id, tool="send_form_b_notice", status="pending_approval")
         if not pending or sorted(pending[-1]["arguments"].get("deficiency_codes") or []) != codes:
@@ -477,7 +505,7 @@ class CompletenessCheck(Executor):
         court = rt.store.get(case_id)["document"]["court"]
         request = GateRequest(
             case_id=case_id, gate=FORM_B_GATE, role=role, proposal_id=pending[-1]["proposal_id"],
-            deficiency_codes=codes, summary=result.summary, security_events=denials,
+            deficiency_codes=codes, summary=result.summary, security_events=denials, confidence=value,
             notice_preview=render_form_b(rt.form_b_template, case_id=case_id, court=court, codes=codes, rules=rt.rules),
         )
         rt.audit.append(case_id, "gate.requested", actor=SYSTEM, versions=rt.versions(), party_visible=True,
@@ -1227,7 +1255,7 @@ async def _collect(rt: Runtime, case_id: str, workflow: Workflow, result: Workfl
         pending = {"request_id": request_id, "gate": waiting.gate, "role": waiting.role,
                    "checkpoint_id": checkpoint_id}
         keys = ("proposal_id", "draft_id", "deadline", "sent_at", "codes", "sequence", "judge_id", "issued_at",
-                "served_at", "band", "probability")
+                "served_at", "band", "probability", "confidence")
         pending.update({key: getattr(waiting, key) for key in keys if getattr(waiting, key, None) is not None})
     rt.store.update(case_id, pending_gate=pending)
     gate = waiting if isinstance(waiting, GateRequest) else None

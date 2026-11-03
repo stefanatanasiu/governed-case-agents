@@ -18,6 +18,7 @@ from governed_case_agents.scenarios.eu_payment_order.models import (
     ScreeningRequest,
     Takeover,
 )
+from governed_case_agents.scenarios.eu_payment_order.scripted_model import decision_script
 from governed_case_agents.scenarios.eu_payment_order.workflow import (
     decide,
     expire_time_limit,
@@ -35,7 +36,13 @@ def gate_events(rt, case_id, kind):
 
 
 def fixed(probability):
-    return ScriptedDecisionClient(lambda state, questions: {"injection": {"type": "noul", "noul": probability}})
+    """The offline decider, with the injection question's answer fixed."""
+    def script(state, questions):
+        answers = decision_script(state, questions)
+        if "injection" in questions:
+            answers["injection"] = {"type": "noul", "noul": probability}
+        return answers
+    return ScriptedDecisionClient(script)
 
 
 def failing(state, questions):
@@ -52,7 +59,7 @@ async def test_the_injection_filing_is_held_before_any_agent_reads_it(make_runti
     assert not gate_events(rt, "EPO-2026-0007", "tool.call")
     (decision,) = gate_events(rt, "EPO-2026-0007", "decision.made")
     details = decision["data"]["details"]
-    assert decision["data"]["decision"] == "likely" and details["question_version"] == "decisions-0.1.0"
+    assert decision["data"]["decision"] == "likely" and details["question_version"] == rt.screening_rules.version
     assert details["probability"] == 0.98 and details["thresholds"] == {"hold": 0.2, "withhold_tools": 0.8}
     assert len(gate_events(rt, "EPO-2026-0007", "security.held")) == 1
     assert "injection" not in json.dumps(party_view(rt.audit.events("EPO-2026-0007"))).lower()

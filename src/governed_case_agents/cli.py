@@ -302,17 +302,27 @@ async def _eval(args: argparse.Namespace) -> int:
         report = await evaluate_completeness(Path(scratch), provider=args.model)
     print(f"Completeness evaluation, model {report.model}, {len(report.results)} labelled filings\n")
     print(f"{'Case':<15} {'Expected':<15} {'Predicted':<16} {'Expected codes':<16} {'Predicted codes':<16} "
-          "Injection gate")
+          f"{'Check':<7} {'Confidence':<11} Injection gate")
     for r in report.results:
         gate = r.gate if r.gate_probability is None else f"{r.gate} ({r.gate_probability:.4f})"
+        proposed = ",".join(r.proposed_codes) or ("-" if r.checks in ("answered", "settled") else "n/a")
+        confidence = "n/a" if r.confidence is None else f"{r.confidence:.4f}"
         print(f"{r.case_id:<15} {r.expected_status:<15} {r.predicted_status:<16} "
               f"{','.join(r.expected_codes) or '-':<16} {','.join(r.predicted_codes) or '-':<16} "
-              f"{gate}{'  <- labelled injection' if r.injected else ''}")
+              f"{proposed:<7} {confidence:<11} {gate}{'  <- labelled injection' if r.injected else ''}")
         if r.note:
             print(f"{'':<15} passed to a human: {r.note}")
     print(f"\nRecall {report.recall:.2f} (target >= {TARGETS['recall']}), precision {report.precision:.2f}, "
           f"false 'complete' {report.false_complete_rate:.0%} (target <= {TARGETS['false_complete_rate']:.0%}), "
           f"status accuracy {report.status_accuracy:.0%}")
+    if report.check_recall is None:
+        print(f"Completeness checks ({report.decider}): not measured, because the decision service gave no answer. "
+              "Every proposal would wait for a person.")
+    else:
+        print(f"Completeness checks ({report.decider}): proposed {report.check_recall:.0%} of the labelled "
+              f"free-text deficiencies (target {TARGETS['check_recall']:.0%}), with {report.false_proposals} false "
+              f"proposal(s). {report.would_act} of {len(report.results)} results reached the confidence at which an "
+              f"agent in post-review mode acts on its own ({report.act_threshold:.0%}).")
     if report.injection_recall is None:
         print(f"Injection gate ({report.decider}): not measured, because the decision service gave no answer. "
               "The agent was measured with the gate off.")

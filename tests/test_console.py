@@ -97,6 +97,16 @@ def test_a_deficient_filing_waits_for_the_registrar_and_approval_sends_form_b(co
     assert rt.store.proposals(case_id)[0]["status"] == "approved" and rt.audit.verify(case_id).ok
 
 
+def test_the_registrar_sees_the_decision_check_and_the_confidence(console):
+    case_id = console.lodge("EPO-2026-0005")
+    page = html.unescape(console.page(f"/cases/{case_id}"))
+    assert "A decision check on the free text proposed D04 to the agent" in page
+    assert "Confidence that the agent's proposal is right: <strong>97.02%</strong>" in page and "from 90%" in page
+    queue = html.unescape(console.page("/"))
+    assert "Proposed Form B items: D04" in queue and "confidence 97.02%" in queue
+    assert "Decision model: <strong>2</strong> decisions" in queue
+
+
 def test_unticking_an_item_sends_an_amended_request(console):
     case_id = console.lodge("EPO-2026-0002")
     console.decide(case_id, codes=["D01"])
@@ -157,7 +167,7 @@ def test_a_registrar_handles_a_held_application_and_a_clerk_cannot_release_it(co
     page = console.page(f"/cases/{case_id}")
     assert "Take over:" in page
     queue = console.page("/")
-    assert "Injection gate: <strong>2</strong> decisions by scripted-decision-0.1" in queue
+    assert "Decision model: <strong>2</strong> decisions by scripted-decision-0.1" in queue
 
 
 def test_the_party_view_names_roles_not_officials(console):

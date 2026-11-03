@@ -58,7 +58,7 @@
       {% for c in waiting %}
       <li><a class="queue-item" href="/cases/{{ c.case_id }}">
         <span class="queue-main"><strong>{{ c.case_id }}</strong> {{ c.claimant }} v. {{ c.defendant }}</span>
-        <span class="queue-sub">Proposed Form B items: {{ c.proposed|join(", ") }} · {{ c.amount }}{% if c.blocked %} · <span class="flag">⚠ {{ c.blocked }} blocked action{{ "s" if c.blocked > 1 }}</span>{% endif %}</span>
+        <span class="queue-sub">Proposed Form B items: {{ c.proposed|join(", ") }} · {{ c.amount }} · confidence {{ c.confidence_text }}{% if c.blocked %} · <span class="flag">⚠ {{ c.blocked }} blocked action{{ "s" if c.blocked > 1 }}</span>{% endif %}</span>
       </a></li>
       {% endfor %}
     </ul>
@@ -84,7 +84,7 @@
       {% for c in reviews %}
       <li><a class="queue-item" href="/cases/{{ c.case_id }}">
         <span class="queue-main"><strong>{{ c.case_id }}</strong> {{ c.claimant }}</span>
-        <span class="queue-sub">The agent sent Form B itself; review it afterwards.</span>
+        <span class="queue-sub">The agent sent Form B itself, at a confidence of {{ c.confidence_text }}; review it afterwards. The least certain come first.</span>
       </a></li>
       {% endfor %}
     </ul>
@@ -185,7 +185,7 @@
     <p class="empty">No agent runs yet.</p>
     {% endif %}
     {% if decisions.calls %}
-    <p class="small">Injection gate: <strong>{{ decisions.calls }}</strong> decision{{ "s" if decisions.calls != 1 }} by {{ decider_id }}{% if decisions.measured %}, {{ "{:,}".format(decisions.tokens) }} tokens, about €{{ "%.4f"|format(decisions.cost) }} at an assumed €{{ "%.2f"|format(decisions.price) }} per million tokens{% endif %}.</p>
+    <p class="small">Decision model: <strong>{{ decisions.calls }}</strong> decision{{ "s" if decisions.calls != 1 }} by {{ decider_id }} (injection gate and completeness checks){% if decisions.measured %}, {{ "{:,}".format(decisions.tokens) }} tokens, about €{{ "%.4f"|format(decisions.cost) }} at an assumed €{{ "%.2f"|format(decisions.price) }} per million tokens{% endif %}.</p>
     {% endif %}
   </section>
 </div>

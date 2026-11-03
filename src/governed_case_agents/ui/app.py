@@ -40,6 +40,7 @@ from ..core.draw import audit_draws, verify
 from ..core.policy import Mode
 from ..scenarios.eu_payment_order.agent import AGENT_ID
 from ..scenarios.eu_payment_order.allocation import judge_label
+from ..scenarios.eu_payment_order.checks import summary as check_summary
 from ..scenarios.eu_payment_order.models import (
     AdmissibilityDecision,
     AllocationDecision,
@@ -326,7 +327,8 @@ def _steps(events: list[dict[str, Any]], record: dict[str, Any] | None) -> list[
             if data.get("decision") in ("uncertain", "likely"):
                 continue  # the hold that follows says the same, with what it means
             text = data["summary"]
-            tone = {"clear": "done", "skipped": "done", "unavailable": "alert"}.get(data.get("decision"), "held")
+            tone = {"clear": "done", "skipped": "done", "met": "done", "unavailable": "alert"}.get(
+                data.get("decision"), "held")
         elif kind == "security.held":
             text, tone = data["summary"], "blocked"
         elif kind == "draft.reviewed":
@@ -372,9 +374,15 @@ def _timings(events: list[dict[str, Any]], record: dict[str, Any]) -> dict[str, 
             "pending_since": next(iter(opened.values()), None)}
 
 
-def _decision_usage(screenings: list[dict[str, Any]]) -> dict[str, Any]:
-    """The injection gate's decisions: how many, how long, and their tokens priced at the decision model's rate."""
-    made = [entry for entry in screenings if entry.get("outcome") != "skipped"]
+def _least_certain_first(case: dict[str, Any]) -> float:
+    """Queue order for reviews and approvals (ADR-013): the lowest per-case confidence first, unknown before all."""
+    value = case.get("confidence")
+    return -1.0 if value is None else value
+
+
+def _decision_usage(entries: list[dict[str, Any]]) -> dict[str, Any]:
+    """Calibrated decisions (injection gate, completeness checks): how many, how long, and their tokens, priced."""
+    made = [entry for entry in entries if entry.get("outcome") not in ("skipped", "settled")]
     tokens = sum((entry.get("input_tokens") or 0) + (entry.get("output_tokens") or 0) for entry in made)
     return {"calls": len(made), "tokens": tokens, "seconds": sum(entry.get("seconds") or 0 for entry in made),
             "measured": any(entry.get("input_tokens") is not None for entry in made),
@@ -634,6 +642,10 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
             "screening_due": idle and pending.get("gate") == SCREENING,
             "held_score": percent(pending.get("probability")) if pending.get("gate") == SCREENING else "",
             "screenings": record.get("screenings", []),
+            "decision_checks": record.get("decision_checks", []),
+            "confidence": (record.get("confidence") or {}).get("value"),
+            "confidence_text": percent((record.get("confidence") or {}).get("value"))
+                               if (record.get("confidence") or {}).get("value") is not None else "unknown",
             "proposed_judge": judge_label(pending["judge_id"]) if pending.get("judge_id") else None,
             "proposed": _codes(record, pending.get("proposal_id")),
             "blocked": sum(event["type"] == "gca.security.denied" for event in events),
@@ -752,6 +764,17 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
             takeover = {"allocated": any(a.get("status") == "approved" for a in record.get("allocations", [])),
                         "choices": [{"code": code, "title": rules.codes[code].title}
                                     for code in sorted(rules.rectifiable)]}
+        decision_checks = record.get("decision_checks", [])
+        assessment = record.get("confidence") or {}
+        checked = None
+        if decision_checks and decision_checks[-1].get("outcome") != "settled":
+            latest = decision_checks[-1]
+            value = assessment.get("value")
+            checked = {"summary": check_summary(latest), "by": latest.get("model") or latest.get("decider"),
+                       "proposed": latest.get("proposed", []), "notes": assessment.get("notes", []),
+                       "confidence": percent(value) if value is not None else None,
+                       "act": f"{assessment.get('act', 0):.0%}",
+                       "low": value is None or value < assessment.get("act", 1)}
         return {
             "case_id": case_id, "state": record["state"], "label": label, "badge": badge,
             "claimant": _party(document, "claimant"), "defendant": _party(document, "defendant"),
@@ -770,7 +793,8 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
             "allocation": allocation, "president": president, "order": order,
             "admissibility": admissibility, "takeover": takeover,
             "screened": screened, "held": held, "screen_notes": screen_notes, "withheld": tools_withheld(record),
-            "decisions": _decision_usage(screenings),
+            "checked": checked,
+            "decisions": _decision_usage(screenings + decision_checks),
             "service": {**(record.get("service") or {}), "pending": pending.get("gate") == SERVICE,
                         "opposition_open": pending.get("gate") == OPPOSITION},
             "opposition": record.get("opposition"), "issued": signed_orders.get("Form E"),
@@ -816,15 +840,15 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
             })
         return page(request, "queue.html", {
             "cases": cases, "starting": starting, "seeds": seed_rows, "modes": modes, "models": models,
-            "waiting": [c for c in cases if c["waiting"]],
+            "waiting": sorted((c for c in cases if c["waiting"]), key=_least_certain_first),
             "judge": [c for c in cases if c["judge_due"]],
             "president": [c for c in cases if c["president_due"]],
             "held": [c for c in cases if c["screening_due"]],
-            "decisions": _decision_usage([entry for c in cases for entry in c["screenings"]]),
+            "decisions": _decision_usage([entry for c in cases for entry in c["screenings"] + c["decision_checks"]]),
             "claimant": sorted((c for c in cases if c["claimant_due"]), key=lambda c: c["claimant_due"]),
             "parties": [c for c in cases if c["defendant_due"] or c["service_due"]],
             "attention": [c for c in cases if c["state"] == "NeedsAttention" and c["badge"] == "alert"],
-            "reviews": [c for c in cases if c["reviews"]],
+            "reviews": sorted((c for c in cases if c["reviews"]), key=_least_certain_first),
             "usage": _usage([run for c in cases for run in c["runs"]]),
             "checked": sum(1 for c in cases if c["runs"]),
             "priced": sum(1 for c in cases if any(run.get("total_tokens") is not None for run in c["runs"])),
