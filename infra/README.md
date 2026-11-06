@@ -103,6 +103,18 @@ The same day, from inside the console's container:
   moved past the deadline without its own sweep and the time limit placed for at once: the console received it within
   seconds and the matter moved to *Form D drafted*.
 
+**Acceptance (WP-10), 6 Nov 2026:** `azd up` from nothing, the happy path, and `azd down`, in new azd environments:
+- **First run.** `azd up` into a new resource group built every resource in 12 min 24 s, but the console never became
+  ready: its ingress still targeted the placeholder image's port. The post-deploy hook now fixes that.
+- **The happy path, on that environment.** EPO-2026-0001 ran to *Enforceable*: the rule pack checked against
+  deployment configuration, a drand draw with its BLS signature verified, Form E drafted and signed, the opposition
+  time limit scheduled on Service Bus, and Form G signed. The audit chain verified, with 37 events.
+- **Removal.** `azd down --purge` took 29 min 41 s. It deleted the group and purged the Key Vault, the AI account and
+  the workspace, the pre-down hook deleted the app registration, and the model quota was released.
+- **Second run.** `azd up` into another new environment took 13 min 6 s, with the hook. The console was ready with no
+  manual step, sent a browser to Entra sign-in, and lodged a matter through to its draw. It was then removed the same
+  way.
+
 ## Remove
 
 ```powershell
