@@ -58,3 +58,17 @@ def test_a_path_outside_any_mounted_directory_stays_local(tmp_path):
         assert statefs.glob(tmp_path / "mounted", "*.txt") == [tmp_path / "mounted" / "b.txt"]
     finally:
         statefs.unmount(tmp_path / "mounted")
+
+
+def test_the_command_line_mounts_the_state_before_a_command_touches_it(tmp_path, monkeypatch):
+    from governed_case_agents.cli import main
+
+    state, backend = tmp_path / "state", statefs.MemoryBackend()
+    monkeypatch.setenv("GCA_STATE_BLOB_URL", "https://account.blob.core.windows.net/")
+    monkeypatch.setattr(statefs, "BlobBackend", lambda url, prefix="": backend)
+    try:
+        assert main(["--state", str(state), "clock", "--advance", "31"]) == 0
+        assert "clock.json" in backend.files, "the court clock moved in the backend, where every process reads it"
+        assert not [path for path in tmp_path.rglob("*") if path.is_file()]
+    finally:
+        statefs.unmount(state)

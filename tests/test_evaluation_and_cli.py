@@ -50,10 +50,27 @@ def test_cli_runs_a_matter_through_the_gate(tmp_path, pack_dir: Path, capsys):
     filing = str(pack_dir / "data" / "filings" / "EPO-2026-0006.json")
     assert main(["--state", state, "run", filing]) == 0
     assert "Waiting for a registrar" in capsys.readouterr().out
+    assert main(["--state", state, "sign", "EPO-2026-0006", "--by", "judge-3"]) == 1
+    assert "Refused: Case EPO-2026-0006 waits at 'form_b_approval'" in capsys.readouterr().err
     assert main(["--state", state, "decide", "EPO-2026-0006", "--approve", "--by", "registrar-7"]) == 0
     assert "AwaitingRectification" in capsys.readouterr().out
     assert main(["--state", state, "audit", "EPO-2026-0006", "--party-view"]) == 0
     assert "verified" in capsys.readouterr().out
+
+
+def test_cli_traces_whenever_application_insights_is_configured(tmp_path, pack_dir: Path, monkeypatch):
+    from governed_case_agents import cli
+
+    configured = []
+    monkeypatch.setattr(cli.telemetry, "configure", configured.append)
+    monkeypatch.setattr(cli.telemetry, "flush", lambda: None)
+    filing = str(pack_dir / "data" / "filings" / "EPO-2026-0006.json")
+    monkeypatch.delenv("APPLICATIONINSIGHTS_CONNECTION_STRING", raising=False)
+    assert main(["--state", str(tmp_path / "off"), "run", filing]) == 0
+    assert configured == []
+    monkeypatch.setenv("APPLICATIONINSIGHTS_CONNECTION_STRING", "InstrumentationKey=not-a-real-key")
+    assert main(["--state", str(tmp_path / "on"), "run", filing]) == 0
+    assert configured == [tmp_path / "on"]
 
 
 def test_cli_negotiates_books_adjourns_and_holds_a_hearing(tmp_path, filing, capsys):

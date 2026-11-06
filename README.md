@@ -196,6 +196,7 @@ gca redteam --agents
 # Operations from local state: cost per case, latency per step, waits at gates, overrides, time in each stage.
 gca ops
 # A case's OpenTelemetry trace, written by the console or by any command run with --trace (the "telemetry" extra).
+# With APPLICATIONINSIGHTS_CONNECTION_STRING set, every command traces and the spans also go to Application Insights.
 gca --trace run scenarios/eu-payment-order/data/filings/EPO-2026-0001.json
 gca trace EPO-2026-0001
 
@@ -320,7 +321,8 @@ scenarios/eu-payment-order/
   data/          seed filings, labels, corrections, roster, calendars and law firms, the red-team suite, recorded
                  translations, perturbations of the decision questions, datasheet, and DL-14 (dl14/)
 scripts/         demo.ps1 starts the console with the live models; record_translations.py refreshes the recordings;
-                 generate_dl14.py builds DL-14; bakeoff.py runs the model bake-off
+                 generate_dl14.py builds DL-14; bakeoff.py runs the model bake-off; azure_inventory.ps1 records
+                 a deployment's regions, network settings and policy compliance as evidence
 tests/           ADR confirmation tests, end-to-end workflow tests, evaluation, CLI and console tests
 docs/            architecture, ADR index, adapting to your domain, demo walkthrough
 evals/           how evaluation works and how to run it against a live model

@@ -39,6 +39,22 @@ def mount(root: Path, backend: Backend) -> None:
     _MOUNTS[Path(root).resolve()] = backend
 
 
+def mount_from_environment(root: Path) -> bool:
+    """Mount `root` on Blob Storage when GCA_STATE_BLOB_URL is set, as in Azure. True if `root` is mounted.
+
+    GCA_STATE_BLOB_PREFIX keeps several deployments apart in one account. Mount before anything reads or writes the
+    state directory, or what was written first lands on the local disk, where no other process sees it.
+    """
+    url = os.environ.get("GCA_STATE_BLOB_URL")
+    if url and not is_mounted(root):
+        mount(root, BlobBackend(url, prefix=os.environ.get("GCA_STATE_BLOB_PREFIX", "")))
+    return is_mounted(root)
+
+
+def is_mounted(root: Path) -> bool:
+    return Path(root).resolve() in _MOUNTS
+
+
 def unmount(root: Path) -> None:
     _MOUNTS.pop(Path(root).resolve(), None)
 

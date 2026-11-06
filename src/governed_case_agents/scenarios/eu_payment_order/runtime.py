@@ -140,9 +140,7 @@ class Runtime:
         if model_id is None:
             model_id = getattr(client, "model_id", provider) if provider == "scripted" else live_model_id(provider)
         state = Path(state_dir)
-        if os.environ.get("GCA_STATE_BLOB_URL"):
-            statefs.mount(state, statefs.BlobBackend(os.environ["GCA_STATE_BLOB_URL"],
-                                                     prefix=os.environ.get("GCA_STATE_BLOB_PREFIX", "")))
+        statefs.mount_from_environment(state)
         clock = clock or CourtClock(state / "clock.json").now
         rules = AutonomyRules.from_yaml(pack / manifest["autonomy"],
                                         autonomy_profile or os.environ.get("GCA_AUTONOMY_PROFILE"))

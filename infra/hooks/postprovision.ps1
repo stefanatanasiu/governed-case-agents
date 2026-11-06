@@ -39,5 +39,5 @@ if ($assigned -eq '0') {
 az containerapp auth microsoft update -g $rg -n $app --client-id $appId `
     --issuer "https://login.microsoftonline.com/$tenant/v2.0" --yes --output none
 az containerapp auth update -g $rg -n $app --enabled true --unauthenticated-client-action RedirectToLoginPage `
-    --excluded-paths '/healthz' --output none
+    --redirect-provider azureactivedirectory --excluded-paths '/healthz' --output none
 Write-Host "Sign-in is on: https://$fqdn/ (Microsoft Entra ID, assigned users only)"

@@ -1,6 +1,7 @@
 # One image for the oversight console and the supervisor workflow (WP-03, ADR-002).
-# Case state lives in /data: a mounted Azure Files share in Azure. The models are reached with a managed identity,
-# so the image holds no secrets.
+# Case state lives under /data. In Azure, GCA_STATE_BLOB_URL maps that directory to Blob Storage (core/statefs.py),
+# with the audit trails and the ledger as append blobs. The models, the storage account and Key Vault are reached
+# with a managed identity, so the image holds no secrets.
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

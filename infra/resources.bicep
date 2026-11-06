@@ -238,9 +238,9 @@ resource vnet 'Microsoft.Network/virtualNetworks@2024-05-01' = {
     }
     subnets: [
       {
-        name: 'apps'
+        name: 'apps-env'
         properties: {
-          addressPrefix: '10.60.0.0/23'
+          addressPrefix: '10.60.4.0/23'
           delegations: [
             {
               name: 'apps'
@@ -406,7 +406,8 @@ resource blobAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
-// Secrets (WP-10): the console reads them from Key Vault with its managed identity, never from its configuration.
+// Secrets (WP-10): the console reads them from Key Vault with its managed identity when it starts, never from its
+// configuration.
 resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
   name: 'kv-${token}'
   location: location
@@ -484,7 +485,7 @@ resource secretsUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 
 // The Container Apps environment joins the virtual network, so the console resolves the private endpoints.
 resource appEnvironment 'Microsoft.App/managedEnvironments@2025-07-01' = {
-  name: 'cae-net-${token}'
+  name: 'cae-vnet-${token}'
   location: location
   tags: tags
   dependsOn: [
@@ -493,7 +494,7 @@ resource appEnvironment 'Microsoft.App/managedEnvironments@2025-07-01' = {
   ]
   properties: {
     vnetConfiguration: {
-      infrastructureSubnetId: '${vnet.id}/subnets/apps'
+      infrastructureSubnetId: '${vnet.id}/subnets/apps-env'
       internal: false
     }
     appLogsConfiguration: {
@@ -530,6 +531,7 @@ resource console 'Microsoft.App/containerApps@2025-07-01' = {
     critic
     blobAccess
     blobEndpointDns
+    insightsSecret
     secretsUser
     vaultEndpointDns
     euOnly
@@ -548,13 +550,6 @@ resource console 'Microsoft.App/containerApps@2025-07-01' = {
       registries: [
         {
           server: registry.properties.loginServer
-          identity: identity.id
-        }
-      ]
-      secrets: [
-        {
-          name: 'appinsights'
-          keyVaultUrl: insightsSecret.properties.secretUri
           identity: identity.id
         }
       ]
@@ -578,7 +573,9 @@ resource console 'Microsoft.App/containerApps@2025-07-01' = {
             { name: 'GCA_AUTONOMY_PROFILE', value: 'demonstration' }
             { name: 'GCA_SIGN_IN', value: 'easyauth' }
             { name: 'GCA_TELEMETRY_ENTRA', value: '1' }
-            { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', secretRef: 'appinsights' }
+            // The app reads its secrets from Key Vault at start, over the private endpoint (core/vault.py): the
+            // platform's Key Vault references cannot reach a vault that accepts no public traffic.
+            { name: 'GCA_KEY_VAULT_URL', value: vault.properties.vaultUri }
             { name: 'GCA_STATE_BLOB_URL', value: storage.properties.primaryEndpoints.blob }
             // The rule authority's key from deployment configuration, not from the image (ADR-012).
             { name: 'GCA_RULES_AUTHORITY', value: trim(loadTextContent('../scenarios/eu-payment-order/rules.authority.pub')) }

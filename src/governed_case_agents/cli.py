@@ -20,7 +20,7 @@ import webbrowser
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from .core import telemetry
+from .core import statefs, telemetry
 from .core.audit import party_view
 from .core.clock import CourtClock
 from .core.draw import audit_draws, verify
@@ -955,7 +955,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--state", default=".gca",
                         help="directory for local case records, audit trails and checkpoints")
     parser.add_argument("--trace", action="store_true",
-                        help='write OpenTelemetry traces of the cases this command runs (needs the "telemetry" extra)')
+                        help='write OpenTelemetry traces of the cases this command runs (needs the "telemetry" extra);'
+                             " always on when APPLICATIONINSIGHTS_CONNECTION_STRING is set")
     sub = parser.add_subparsers(dest="command", required=True)
 
     run = sub.add_parser("run", help="lodge a filing and run its matter until it finishes or waits at a gate")
@@ -987,7 +988,8 @@ def build_parser() -> argparse.ArgumentParser:
     clk.add_argument("--model", choices=PROVIDERS, default="scripted",
                      help="model for agents that run when a time limit passes, e.g. after a hearing offer's window")
 
-    sig = sub.add_parser("sign", help="a judge's decision on a drafted rejection (Form D)")
+    sig = sub.add_parser("sign", help="a judge's decision on a drafted rejection (Form D) or declaration of "
+                                      "enforceability (Form G)")
     sig.add_argument("case_id")
     sig.add_argument("--by", required=True, help="identifier of the judge")
     sig.add_argument("--role", default="judge")
@@ -1216,6 +1218,12 @@ def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     args = build_parser().parse_args(argv)
+    if os.environ.get("GCA_KEY_VAULT_URL"):
+        from .core import vault
+
+        for note in vault.load_into_environment():
+            print(f"Key Vault: {note}", file=sys.stderr)
+    statefs.mount_from_environment(Path(args.state))  # before any command reads or writes the state, as `clock` does
     commands = {"run": _run, "decide": _decide, "rectify": _rectify, "clock": _clock, "sign": _sign, "demo": _demo,
                 "eval": _eval, "allocate": _allocate, "sign-order": _sign_order, "service": _service,
                 "oppose": _oppose, "admissibility": _admissibility, "take-over": _take_over, "screening": _screening,
@@ -1223,7 +1231,9 @@ def main(argv: list[str] | None = None) -> int:
                 "sign-adjournment": _sign_adjournment, "hearing-held": _hearing_held, "redteam": _redteam,
                 "eval-agents": _eval_agents, "eval-translation": _eval_translation, "recover": _recover,
                 "perturb": _perturb, "calibrate": _calibrate}
-    if args.trace and args.command not in ("serve", "demo"):
+    # In Azure every command traces, so a case moved from the command line keeps one complete trace (WP-03).
+    tracing = args.trace or bool(os.environ.get("APPLICATIONINSIGHTS_CONNECTION_STRING"))
+    if tracing and args.command not in ("serve", "demo"):
         telemetry.configure(Path(args.state))
     if args.command == "audit":
         return _audit(args)
@@ -1238,6 +1248,9 @@ def main(argv: list[str] | None = None) -> int:
         return synchronous[args.command](args)
     try:
         return asyncio.run(commands[args.command](args))
+    except (PermissionError, ValueError) as exc:  # the workflow refusing an event, such as one for another wait
+        print(f"Refused: {exc}", file=sys.stderr)
+        return 1
     finally:
         telemetry.flush()
 
