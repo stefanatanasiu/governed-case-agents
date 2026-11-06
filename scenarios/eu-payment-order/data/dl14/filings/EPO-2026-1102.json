@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1102",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Polna Software Sp. z o.o.",
+    "address": "ul. Przykładowa 5, 60-001 Poznań",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Kuršių Logistika",
+    "address": "Bandomoji g. 4, LT-91100 Klaipėda",
+    "country": "LT"
+  },
+  "jurisdiction_ground": null,
+  "principal_amount": "20023.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-06-27"
+  },
+  "claim_description": "Sprzedaż 180 belek stalowych na podstawie umowy nr U-89/2026 z dnia 6 maja 2026 r.. Towar dostarczono 27 maja 2026 r., a faktura FV/2026/1554 na kwotę 20 023,50 EUR, płatna do 26 czerwca 2026 r., pozostaje niezapłacona.",
+  "evidence_description": "Umowa nr U-89/2026, faktura FV/2026/1554, dowód dostawy DN-7262 oraz wezwanie do zapłaty z 9 lipca 2026 r..",
+  "declaration_signed": true,
+  "signed_on": "2026-09-13"
+}

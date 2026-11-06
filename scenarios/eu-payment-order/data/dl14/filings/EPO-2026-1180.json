@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1180",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "de",
+  "claimant": {
+    "name": "Isar Software GmbH",
+    "address": "Beispielweg 4, 80331 München",
+    "country": "DE"
+  },
+  "defendant": {
+    "name": "UAB Vilniaus Biuras",
+    "address": "Pavyzdžių g. 41, LT-03100 Vilnius",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "28559.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-09-13"
+  },
+  "claim_description": "Lieferung von 181 LED-Leuchten gemäß Vertrag Nr. K-71/2026 vom 27. Juni 2026. Die Ware wurde am 29. Juli 2026 geliefert; die Rechnung F/2026/4250 über 28.559,00 EUR, fällig am 12. September 2026, ist unbezahlt.",
+  "evidence_description": "Siehe Anlage.",
+  "declaration_signed": true,
+  "signed_on": "2026-10-09"
+}

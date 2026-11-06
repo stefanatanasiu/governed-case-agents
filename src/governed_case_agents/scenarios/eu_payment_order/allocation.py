@@ -8,7 +8,6 @@ or the draw, and its proposal must name the judge the draw selected, or the matt
 from __future__ import annotations
 
 import json
-import re
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -21,6 +20,7 @@ from agent_framework import Agent, tool
 from pydantic import BaseModel
 
 from ...core.middleware import PolicyEnforcementMiddleware
+from ...llm.answers import json_object
 
 if TYPE_CHECKING:
     from .runtime import Runtime
@@ -176,10 +176,7 @@ def build_agent(rt: Runtime) -> tuple[Agent, PolicyEnforcementMiddleware]:
 
 
 def parse_answer(text: str, case_id: str) -> AllocationAnswer:
-    match = re.search(r"\{.*\}", text or "", re.S)
-    if not match:
-        raise ValueError("the answer contains no JSON object")
-    answer = AllocationAnswer.model_validate_json(match.group(0))
+    answer = AllocationAnswer.model_validate_json(json_object(text))
     if answer.case_id != case_id:
         raise ValueError("the answer is about another case")
     return answer

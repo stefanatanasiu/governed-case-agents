@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1186",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "en",
+  "claimant": {
+    "name": "Liffey Freight Ltd",
+    "address": "14 Example Quay, Dublin 1, D01 X000",
+    "country": "IE"
+  },
+  "defendant": {
+    "name": "UAB Žemaitijos Transportas",
+    "address": "Pavyzdžių g. 30, LT-76100 Šiauliai",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "46173.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "8",
+    "basis": null,
+    "from_date": "2026-07-07"
+  },
+  "claim_description": "Supply of 340 laptops under contract K-74/2026 of 13 April 2026. The goods were delivered on 6 June 2026; invoice F/2026/0757 for EUR 46,173.00, due on 6 July 2026, remains unpaid.",
+  "evidence_description": "Contract K-74/2026, invoice F/2026/0757, delivery note LS-5737 and the reminder of 2 August 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-08-25"
+}

@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1105",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "de",
+  "claimant": {
+    "name": "Hansestadt Handel GmbH",
+    "address": "Musterallee 20, 20095 Hamburg",
+    "country": "DE"
+  },
+  "defendant": {
+    "name": "UAB Kuršių Logistika",
+    "address": "Bandomoji g. 4, LT-91100 Klaipėda",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": null,
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-08-15"
+  },
+  "claim_description": "Vergütung für Softwareentwicklung für das Lagersystem des Beklagten gemäß Vertrag Nr. K-79/2026 vom 24. April 2026, abgeschlossen am 15. Juni 2026 und vom Beklagten abgenommen. Die Rechnung FA/2026/5844 über 16.289,50 EUR, fällig am 14. August 2026, ist unbezahlt.",
+  "evidence_description": "Vertrag Nr. K-79/2026, Rechnung FA/2026/5844, Lieferschein LS-8762 und Mahnung vom 4. September 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-10-01"
+}

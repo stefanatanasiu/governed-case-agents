@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1181",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "fr",
+  "claimant": {
+    "name": "Meuse Emballages SA",
+    "address": "3 rue de l'Essai, 4000 Liège",
+    "country": "BE"
+  },
+  "defendant": {
+    "name": "UAB Kuršių Logistika",
+    "address": "Bandomoji g. 4, LT-91100 Klaipėda",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "19199.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "6",
+    "basis": null,
+    "from_date": "2026-06-05"
+  },
+  "claim_description": "Livraison de 257 poutres en acier en vertu du contrat n° K-86/2026 du 20 mars 2026. Les marchandises ont été livrées le 5 avril 2026 ; la facture RE/2026/8888 de 19 199,50 EUR, échue le 4 juin 2026, reste impayée.",
+  "evidence_description": "Contrat n° K-86/2026, facture RE/2026/8888, bon de livraison WZ-5108 et mise en demeure du 6 juillet 2026.",
+  "declaration_signed": true,
+  "signed_on": null
+}

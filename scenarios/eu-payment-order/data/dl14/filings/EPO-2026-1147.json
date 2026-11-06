@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1147",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "de",
+  "claimant": {
+    "name": "Isar Software GmbH",
+    "address": "Beispielweg 4, 80331 München",
+    "country": "DE"
+  },
+  "defendant": {
+    "name": "UAB Aukštaitijos Maistas",
+    "address": "Pavyzdžių g. 22, LT-35100 Panevėžys",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "27805.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": false,
+    "rate_percent": null,
+    "basis": null,
+    "from_date": null
+  },
+  "claim_description": "Vergütung für Wartung der Produktionslinie des Beklagten gemäß Vertrag Nr. S-51/2026 vom 10. April 2026, abgeschlossen am 18. Mai 2026 und vom Beklagten abgenommen. Die Rechnung RE/2026/4362 über 27.805,50 EUR, fällig am 1. Juni 2026, ist unbezahlt.",
+  "evidence_description": "Vertrag Nr. S-51/2026, Rechnung RE/2026/4362, Lieferschein DN-7825 und Mahnung vom 2. Juli 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-10-27"
+}

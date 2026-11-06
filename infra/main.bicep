@@ -1,0 +1,53 @@
+// Azure deployment of the accelerator (WP-03): `azd up` creates everything in one resource group, and `azd down`
+// removes it. One Container App runs the oversight console and the supervisor workflow under a user-assigned managed
+// identity. The models are EU Data Zone deployments in an AI Services account of its own, with local keys disabled.
+// Traces go to Application Insights. Nothing uses a key: every service is reached with Microsoft Entra ID.
+targetScope = 'subscription'
+
+@minLength(1)
+@maxLength(40)
+@description('The azd environment name. It names the resource group.')
+param environmentName string
+
+@description('Region for every resource. Sweden Central offers EU Data Zone deployments of the models (ADR-009).')
+param location string = 'swedencentral'
+
+@description('Object ID of the person deploying. They get access to the models, so they can verify the deployment.')
+param principalId string = ''
+
+@description('The console image. azd sets it after the first deploy, so that provisioning again keeps it.')
+param consoleImageName string = ''
+
+var tags = {
+  'azd-env-name': environmentName
+  workload: 'governed-case-agents'
+}
+
+resource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
+  name: 'rg-${environmentName}'
+  location: location
+  tags: tags
+}
+
+module resources 'resources.bicep' = {
+  name: 'resources'
+  scope: rg
+  params: {
+    location: location
+    tags: tags
+    principalId: principalId
+    consoleImageName: consoleImageName
+  }
+}
+
+output AZURE_LOCATION string = location
+output AZURE_RESOURCE_GROUP string = rg.name
+output AZURE_CONTAINER_REGISTRY_ENDPOINT string = resources.outputs.registryLoginServer
+output CONSOLE_APP_NAME string = resources.outputs.consoleName
+output CONSOLE_FQDN string = resources.outputs.consoleFqdn
+output CONSOLE_URL string = 'https://${resources.outputs.consoleFqdn}/'
+output GCA_AZURE_OPENAI_BASE_URL string = resources.outputs.openAiBaseUrl
+output GCA_AZURE_OPENAI_MODEL string = resources.outputs.generativeDeployment
+output GCA_CRITIC_MODEL string = resources.outputs.criticDeployment
+output GCA_DECISION_MODEL string = resources.outputs.decisionDeployment
+output APPLICATIONINSIGHTS_NAME string = resources.outputs.insightsName

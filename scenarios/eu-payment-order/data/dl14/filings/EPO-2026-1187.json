@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1187",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Mazury Logistyka Sp. z o.o.",
+    "address": "ul. Testowa 8, 10-001 Olsztyn",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Dzūkijos Medis",
+    "address": "Bandomoji g. 7, LT-62100 Alytus",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "27722.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-06-03"
+  },
+  "claim_description": "Sprzedaż 97 krzeseł biurowych na podstawie umowy nr C-76/2026 z dnia 8 kwietnia 2026 r.. Towar dostarczono 3 maja 2026 r., a faktura INV/2026/1728 na kwotę 27 722,00 EUR, płatna do 2 czerwca 2026 r., pozostaje niezapłacona.",
+  "evidence_description": "Umowa nr C-76/2026, faktura INV/2026/1728, dowód dostawy WZ-8929 oraz wezwanie do zapłaty z 13 czerwca 2026 r..",
+  "declaration_signed": true,
+  "signed_on": "2026-09-08"
+}

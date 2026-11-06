@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1112",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "lt",
+  "claimant": {
+    "name": "UAB Baltijos Prekyba",
+    "address": "Bandomoji g. 9, LT-92100 Klaipėda",
+    "country": "LT"
+  },
+  "defendant": {
+    "name": "SIA Latgales Būve",
+    "address": "Parauga iela 7, Daugavpils, LV-5401",
+    "country": "LV"
+  },
+  "jurisdiction_ground": "02 - place of performance of the obligation",
+  "principal_amount": "10302.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-05-12"
+  },
+  "claim_description": "136 nešiojamųjų kompiuterių pardavimas pagal 2026 m. vasario 27 d. sutartį Nr. U-82/2026. Prekės pristatytos 2026 m. balandžio 27 d.; sąskaita faktūra INV/2026/0762 už 10 302,50 EUR, kurią reikėjo apmokėti iki 2026 m. gegužės 11 d., neapmokėta.",
+  "evidence_description": "Sutartis Nr. U-82/2026, sąskaita faktūra INV/2026/0762, važtaraštis DN-6220 ir 2026 m. birželio 14 d. raginimas sumokėti.",
+  "declaration_signed": true,
+  "signed_on": "2026-09-25"
+}

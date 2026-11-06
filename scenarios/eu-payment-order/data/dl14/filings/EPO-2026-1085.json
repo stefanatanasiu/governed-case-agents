@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1085",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "en",
+  "claimant": {
+    "name": "Cork Analytics Ltd",
+    "address": "22 Model Street, Cork, T12 X000",
+    "country": "IE"
+  },
+  "defendant": {
+    "name": "UAB Dzūkijos Medis",
+    "address": "Bandomoji g. 7, LT-62100 Alytus",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "12301.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": false,
+    "rate_percent": null,
+    "basis": null,
+    "from_date": null
+  },
+  "claim_description": "Fees for maintenance of the defendant's production line under contract U-49/2026 of 7 May 2026, completed on 14 June 2026 and accepted by the defendant. Invoice INV/2026/5004 for EUR 12,301.00, due on 14 July 2026, remains unpaid.",
+  "evidence_description": "Contract U-49/2026, invoice INV/2026/5004, delivery note DN-9178 and the reminder of 31 July 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-09-19"
+}

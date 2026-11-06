@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1194",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "lv",
+  "claimant": {
+    "name": "SIA Rīgas Tehnika",
+    "address": "Piemēra iela 4, Rīga, LV-1010",
+    "country": "LV"
+  },
+  "defendant": {
+    "name": "UAB Dzūkijos Medis",
+    "address": "Bandomoji g. 7, LT-62100 Alytus",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "17885.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "8",
+    "basis": null,
+    "from_date": "2026-04-04"
+  },
+  "claim_description": "Parāds par pakalpojumiem.",
+  "evidence_description": "Līgums Nr. C-75/2026, rēķins F/2026/9878, pavadzīme DN-9030 un atgādinājums par maksājumu 2026. gada 9. maijā.",
+  "declaration_signed": true,
+  "signed_on": "2026-08-11"
+}

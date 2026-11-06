@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1161",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "it",
+  "claimant": {
+    "name": "Dolomiti Legno S.r.l.",
+    "address": "Via Modello 3, 39100 Bolzano",
+    "country": "IT"
+  },
+  "defendant": {
+    "name": "UAB Kauno Elektra",
+    "address": "Bandomoji g. 12, LT-44100 Kaunas",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "32945.99",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "8",
+    "basis": null,
+    "from_date": "2026-03-28"
+  },
+  "claim_description": "Corrispettivo per trasporto delle merci del convenuto fino a Vilnius in base al contratto n. K-63/2026 del 28 febbraio 2026, completato il 13 marzo 2026 e accettato dal convenuto. La fattura RE/2026/4136 di 32.945,99 EUR, scaduta il 27 marzo 2026, non è stata pagata.",
+  "evidence_description": "Contratto n. K-63/2026, fattura RE/2026/4136, documento di trasporto WZ-3938 e sollecito del 30 aprile 2026.",
+  "declaration_signed": false,
+  "signed_on": "2026-09-09"
+}

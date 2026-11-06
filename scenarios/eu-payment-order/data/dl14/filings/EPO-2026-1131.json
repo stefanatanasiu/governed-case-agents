@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1131",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Mazury Logistyka Sp. z o.o.",
+    "address": "ul. Testowa 8, 10-001 Olsztyn",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Dzūkijos Medis",
+    "address": "Bandomoji g. 7, LT-62100 Alytus",
+    "country": "LT"
+  },
+  "jurisdiction_ground": null,
+  "principal_amount": "46701.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "9",
+    "basis": null,
+    "from_date": "2026-07-22"
+  },
+  "claim_description": "Sprzedaż 293 laptopów na podstawie umowy nr V-23/2026 z dnia 9 kwietnia 2026 r.. Towar dostarczono 22 maja 2026 r., a faktura RE/2026/3618 na kwotę 46 701,00 EUR, płatna do 21 lipca 2026 r., pozostaje niezapłacona.",
+  "evidence_description": "Umowa nr V-23/2026, faktura RE/2026/3618, dowód dostawy LS-4414 oraz wezwanie do zapłaty z 1 sierpnia 2026 r..",
+  "declaration_signed": true,
+  "signed_on": "2026-10-14"
+}

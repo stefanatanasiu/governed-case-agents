@@ -26,7 +26,8 @@ AGENT_ACTOR = {"kind": "agent", "id": AGENT_ID, "role": "translation"}
 COURT_LANGUAGE = "lt"
 DEMO_LANGUAGE = "en"
 FIELDS = ("claim_description", "evidence_description")
-LANGUAGE_NAMES = {"de": "German", "en": "English", "lt": "Lithuanian", "lv": "Latvian", "pl": "Polish"}
+LANGUAGE_NAMES = {"de": "German", "en": "English", "es": "Spanish", "fr": "French", "it": "Italian",
+                  "lt": "Lithuanian", "lv": "Latvian", "pl": "Polish"}
 
 
 @dataclass(frozen=True)

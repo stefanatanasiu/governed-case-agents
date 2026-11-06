@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1101",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "lv",
+  "claimant": {
+    "name": "SIA Daugava Koks",
+    "address": "Parauga iela 10, Rīga, LV-1050",
+    "country": "LV"
+  },
+  "defendant": {
+    "name": "UAB Neries Statyba",
+    "address": "Pavyzdžių g. 15, LT-01100 Vilnius",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "06 - choice of court agreed by the parties",
+  "principal_amount": "39407.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": null,
+    "from_date": "2026-04-24"
+  },
+  "claim_description": "Parāds par pakalpojumiem.",
+  "evidence_description": "Līgums Nr. S-38/2026, rēķins INV/2026/0381, pavadzīme BL-7328 un atgādinājums par maksājumu 2026. gada 26. maijā.",
+  "declaration_signed": true,
+  "signed_on": "2026-08-15"
+}

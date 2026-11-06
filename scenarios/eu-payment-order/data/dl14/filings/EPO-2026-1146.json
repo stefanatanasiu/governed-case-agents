@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1146",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "de",
+  "claimant": {
+    "name": "Elbtal Maschinen GmbH",
+    "address": "Musterstraße 12, 01067 Dresden",
+    "country": "DE"
+  },
+  "defendant": {
+    "name": "UAB Pajūrio Viešbučiai",
+    "address": "Bandomoji g. 2, LT-00100 Palanga",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "26100.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-06-02"
+  },
+  "claim_description": "Lieferung von 351 LED-Leuchten gemäß Vertrag Nr. K-79/2026 vom 1. Mai 2026. Die Ware wurde am 18. Mai 2026 geliefert; die Rechnung INV/2026/3466 über 26.100,00 EUR, fällig am 1. Juni 2026, ist unbezahlt.",
+  "evidence_description": "",
+  "declaration_signed": true,
+  "signed_on": "2026-09-19"
+}

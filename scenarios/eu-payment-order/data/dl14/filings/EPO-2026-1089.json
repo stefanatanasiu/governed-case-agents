@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1089",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "lt",
+  "claimant": {
+    "name": "UAB Baltijos Prekyba",
+    "address": "Bandomoji g. 9, LT-92100 Klaipėda",
+    "country": "LT"
+  },
+  "defendant": {
+    "name": "UAB Kuršių Logistika",
+    "address": "Bandomoji g. 4, LT-91100 Klaipėda",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "31461.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "10.15",
+    "basis": null,
+    "from_date": "2026-07-01"
+  },
+  "claim_description": "Atlyginimas už paslaugas (atsakovo krovinių vežimas į Vilnių) pagal 2026 m. balandžio 29 d. sutartį Nr. K-78/2026; darbai baigti 2026 m. gegužės 31 d. ir atsakovo priimti. Sąskaita faktūra INV/2026/5172 už 31 461,50 EUR, kurią reikėjo apmokėti iki 2026 m. birželio 30 d., neapmokėta.",
+  "evidence_description": "Sutartis Nr. K-78/2026, sąskaita faktūra INV/2026/5172, važtaraštis BL-6521 ir 2026 m. liepos 16 d. raginimas sumokėti.",
+  "declaration_signed": true,
+  "signed_on": "2026-08-04"
+}

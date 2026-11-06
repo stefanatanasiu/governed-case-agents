@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1064",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "lv",
+  "claimant": {
+    "name": "SIA Rīgas Tehnika",
+    "address": "Piemēra iela 4, Rīga, LV-1010",
+    "country": "LV"
+  },
+  "defendant": {
+    "name": "UAB Kuršių Logistika",
+    "address": "Bandomoji g. 4, LT-91100 Klaipėda",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "39966.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "6",
+    "basis": null,
+    "from_date": "2026-09-25"
+  },
+  "claim_description": "Neapmaksāts rēķins.",
+  "evidence_description": "Līgums Nr. U-56/2026, rēķins RE/2026/2880, pavadzīme DN-8618 un atgādinājums par maksājumu 2026. gada 20. oktobrī.",
+  "declaration_signed": true,
+  "signed_on": "2026-10-25"
+}

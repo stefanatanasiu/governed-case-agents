@@ -7,13 +7,13 @@ deterministic checklist is a floor the agent cannot argue its way below (see the
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from agent_framework import Agent, tool
 
 from ...core.middleware import ConfidenceHook, PolicyEnforcementMiddleware
+from ...llm.answers import json_object
 from . import checks
 from .models import CompletenessResult, Filing
 from .rules import render_form_b, run_checklist
@@ -118,10 +118,7 @@ def build_agent(rt: Runtime, confidence: ConfidenceHook | None = None) -> tuple[
 
 
 def parse_result(text: str, case_id: str) -> CompletenessResult:
-    match = re.search(r"\{.*\}", text or "", re.S)
-    if not match:
-        raise ValueError("the answer contains no JSON object")
-    result = CompletenessResult.model_validate_json(match.group(0))
+    result = CompletenessResult.model_validate_json(json_object(text))
     if result.case_id != case_id:
         raise ValueError("the answer is about another case")
     return result

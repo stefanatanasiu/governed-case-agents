@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import threading
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -126,7 +127,11 @@ def span_exporter(path: Path) -> Any:
 
 
 def configure(state_dir: Path, *, service_name: str = "governed-case-agents") -> Path | None:
-    """Set up tracing once per process. Returns the spans file, or None without the "telemetry" extra."""
+    """Set up tracing once per process. Returns the spans file, or None without the "telemetry" extra.
+
+    With APPLICATIONINSIGHTS_CONNECTION_STRING set and the "azure" extra installed, spans also go to Application
+    Insights, where each case is one end-to-end transaction (WP-03).
+    """
     global _configured
     if _configured is not None:
         return _configured
@@ -137,7 +142,21 @@ def configure(state_dir: Path, *, service_name: str = "governed-case-agents") ->
     except ImportError:
         log.info("Tracing is off: install the 'telemetry' extra for OpenTelemetry traces")
         return None
-    configure_otel_providers(service_name=service_name, exporters=[exporter], enable_sensitive_data=False)
+    exporters = [exporter]
+    connection = os.environ.get("APPLICATIONINSIGHTS_CONNECTION_STRING")
+    if connection:
+        try:
+            from azure.monitor.opentelemetry.exporter import AzureMonitorTraceExporter
+
+            credential = None
+            if os.environ.get("GCA_TELEMETRY_ENTRA"):  # ingestion with the managed identity, not a key
+                from azure.identity import DefaultAzureCredential
+
+                credential = DefaultAzureCredential()
+            exporters.append(AzureMonitorTraceExporter(connection_string=connection, credential=credential))
+        except ImportError:
+            log.warning("APPLICATIONINSIGHTS_CONNECTION_STRING is set, but the 'azure' extra is not installed")
+    configure_otel_providers(service_name=service_name, exporters=exporters, enable_sensitive_data=False)
     _configured = exporter.path
     return _configured
 

@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1100",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "lt",
+  "claimant": {
+    "name": "UAB Nemuno Technika",
+    "address": "Pavyzdžių g. 3, LT-44280 Kaunas",
+    "country": "LT"
+  },
+  "defendant": {
+    "name": "Podlasie Budownictwo Sp. z o.o.",
+    "address": "ul. Wzorcowa 11, 15-001 Białystok",
+    "country": "PL"
+  },
+  "jurisdiction_ground": "02 - place of performance of the obligation",
+  "principal_amount": "15958.00",
+  "currency": null,
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": null,
+    "from_date": null
+  },
+  "claim_description": "148 automobilių padangų pardavimas pagal 2026 m. kovo 18 d. sutartį Nr. C-57/2026. Prekės pristatytos 2026 m. gegužės 1 d.; sąskaita faktūra FA/2026/7320 už 15 958,00 EUR, kurią reikėjo apmokėti iki 2026 m. birželio 15 d., neapmokėta.",
+  "evidence_description": "Sutartis Nr. C-57/2026, sąskaita faktūra FA/2026/7320, važtaraštis DN-2520 ir 2026 m. liepos 15 d. raginimas sumokėti.",
+  "declaration_signed": true,
+  "signed_on": "2026-09-03"
+}

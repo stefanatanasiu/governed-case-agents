@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1034",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Polna Software Sp. z o.o.",
+    "address": "ul. Przykładowa 5, 60-001 Poznań",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Vilniaus Biuras",
+    "address": "Pavyzdžių g. 41, LT-03100 Vilnius",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "42630.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "8",
+    "basis": null,
+    "from_date": "2026-05-04"
+  },
+  "claim_description": "Sprzedaż 214 opon samochodowych na podstawie umowy nr S-40/2026 z dnia 4 kwietnia 2026 r.. Towar dostarczono 19 kwietnia 2026 r., a faktura FV/2026/1172 na kwotę 42 630,50 EUR, płatna do 3 maja 2026 r., pozostaje niezapłacona.",
+  "evidence_description": "Umowa nr S-40/2026, faktura FV/2026/1172, dowód dostawy DN-9088 oraz wezwanie do zapłaty z 7 czerwca 2026 r..",
+  "declaration_signed": true,
+  "signed_on": "2026-08-06"
+}

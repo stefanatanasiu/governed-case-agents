@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1138",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "lt",
+  "claimant": {
+    "name": "UAB Baltijos Prekyba",
+    "address": "Bandomoji g. 9, LT-92100 Klaipėda",
+    "country": "LT"
+  },
+  "defendant": {
+    "name": "Podlasie Budownictwo Sp. z o.o.",
+    "address": "ul. Wzorcowa 11, 15-001 Białystok",
+    "country": "PL"
+  },
+  "jurisdiction_ground": "02 - place of performance of the obligation",
+  "principal_amount": "27660.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "9",
+    "basis": null,
+    "from_date": "2026-06-20"
+  },
+  "claim_description": "Neapmokėta sąskaita.",
+  "evidence_description": "Sutartis Nr. S-24/2026, sąskaita faktūra FA/2026/7791, važtaraštis LS-8900 ir 2026 m. liepos 27 d. raginimas sumokėti.",
+  "declaration_signed": true,
+  "signed_on": "2026-09-21"
+}

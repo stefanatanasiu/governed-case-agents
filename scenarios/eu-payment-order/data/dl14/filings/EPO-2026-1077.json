@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1077",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Odra Chemia S.A.",
+    "address": "ul. Wzorcowa 3, 50-001 Wrocław",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Dzūkijos Medis",
+    "address": "Bandomoji g. 7, LT-62100 Alytus",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "06 - choice of court agreed by the parties",
+  "principal_amount": "23469.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "8",
+    "basis": null,
+    "from_date": "2026-06-11"
+  },
+  "claim_description": "Wynagrodzenie za konserwacja linii produkcyjnej pozwanego na podstawie umowy nr K-26/2026 z dnia 26 lutego 2026 r., wykonane 26 kwietnia 2026 r. i odebrane przez pozwanego. Faktura RE/2026/9458 na kwotę 23 469,00 EUR, płatna do 10 czerwca 2026 r., pozostaje niezapłacona.",
+  "evidence_description": "Umowa nr K-26/2026, faktura RE/2026/9458, dowód dostawy WZ-6014 oraz wezwanie do zapłaty z 10 lipca 2026 r..",
+  "declaration_signed": true,
+  "signed_on": "2026-08-17"
+}

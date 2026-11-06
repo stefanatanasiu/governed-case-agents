@@ -9,7 +9,6 @@ the booking before it takes effect.
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
@@ -17,6 +16,7 @@ from agent_framework import Agent, tool
 from pydantic import BaseModel
 
 from ...core.middleware import PolicyEnforcementMiddleware, Validator
+from ...llm.answers import json_object
 
 if TYPE_CHECKING:
     from .runtime import Runtime
@@ -90,10 +90,7 @@ def build_agent(rt: Runtime, *, validators: Mapping[str, Validator],
 
 
 def parse_answer(text: str, case_id: str) -> SchedulingAnswer:
-    match = re.search(r"\{.*\}", text or "", re.S)
-    if not match:
-        raise ValueError("the answer contains no JSON object")
-    answer = SchedulingAnswer.model_validate_json(match.group(0))
+    answer = SchedulingAnswer.model_validate_json(json_object(text))
     if answer.case_id != case_id:
         raise ValueError("the answer is about another case")
     return answer

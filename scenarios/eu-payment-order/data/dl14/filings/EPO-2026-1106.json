@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1106",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "fr",
+  "claimant": {
+    "name": "Atelier Garonne SAS",
+    "address": "8 avenue du Modèle, 31000 Toulouse",
+    "country": "FR"
+  },
+  "defendant": {
+    "name": "UAB Aukštaitijos Maistas",
+    "address": "Pavyzdžių g. 22, LT-35100 Panevėžys",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "40800.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": false,
+    "rate_percent": null,
+    "basis": null,
+    "from_date": null
+  },
+  "claim_description": "Livraison de 68 poutres en acier en vertu du contrat n° U-34/2026 du 8 janvier 2026. Les marchandises ont été livrées le 5 mars 2026 ; la facture FA/2026/7189 de 40 800,00 EUR, échue le 4 mai 2026, reste impayée.",
+  "evidence_description": "Contrat n° U-34/2026, facture FA/2026/7189, bon de livraison DN-5653 et mise en demeure du 30 mai 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-08-20"
+}

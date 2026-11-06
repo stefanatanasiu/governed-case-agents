@@ -29,6 +29,7 @@ from urllib.parse import urlsplit
 
 PROVIDERS = ("scripted", "azure_openai", "foundry")
 CLI_TIMEOUT_SECONDS = 60
+CHAT_COMPLETIONS_FAMILIES = ("grok", "gpt-oss", "mistral", "deepseek", "llama")
 
 
 def _require(name: str) -> str:
@@ -50,22 +51,28 @@ def make_credential() -> Any:
     return DefaultAzureCredential()
 
 
-def make_live_client(provider: str) -> Any:
-    if provider == "azure_openai":
-        from agent_framework.openai import OpenAIChatClient
+def _uses_chat_completions(model: str) -> bool:
+    """Families served on Azure through chat completions only, not the Responses API."""
+    return model.lower().startswith(CHAT_COMPLETIONS_FAMILIES)
 
-        model = _require("GCA_AZURE_OPENAI_MODEL")
+
+def make_live_client(provider: str, model: str | None = None) -> Any:
+    """The generative model's client. `model` names another deployment on the same resource, for the bake-off."""
+    if provider == "azure_openai":
+        from agent_framework.openai import OpenAIChatClient, OpenAIChatCompletionClient
+
+        model = model or _require("GCA_AZURE_OPENAI_MODEL")
+        kind = OpenAIChatCompletionClient if _uses_chat_completions(model) else OpenAIChatClient
         base_url = os.environ.get("GCA_AZURE_OPENAI_BASE_URL")
         if base_url:
-            return OpenAIChatClient(model=model, base_url=base_url, credential=make_credential())
-        return OpenAIChatClient(model=model, azure_endpoint=_require("GCA_AZURE_OPENAI_ENDPOINT"),
-                                api_version=os.environ.get("GCA_AZURE_OPENAI_API_VERSION"),
-                                credential=make_credential())
+            return kind(model=model, base_url=base_url, credential=make_credential())
+        return kind(model=model, azure_endpoint=_require("GCA_AZURE_OPENAI_ENDPOINT"),
+                    api_version=os.environ.get("GCA_AZURE_OPENAI_API_VERSION"), credential=make_credential())
     if provider == "foundry":
         from agent_framework.foundry import FoundryChatClient
 
         return FoundryChatClient(project_endpoint=_require("GCA_FOUNDRY_PROJECT_ENDPOINT"),
-                                 model=_require("GCA_FOUNDRY_MODEL"), credential=make_credential())
+                                 model=model or _require("GCA_FOUNDRY_MODEL"), credential=make_credential())
     raise ValueError(f"Unknown live provider '{provider}'. Choose one of {PROVIDERS[1:]}")
 
 

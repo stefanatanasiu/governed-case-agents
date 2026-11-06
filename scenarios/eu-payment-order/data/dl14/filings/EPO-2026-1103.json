@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1103",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "es",
+  "claimant": {
+    "name": "Ebro Componentes S.L.",
+    "address": "Calle Ejemplo 12, 50001 Zaragoza",
+    "country": "ES"
+  },
+  "defendant": {
+    "name": "UAB Dzūkijos Medis",
+    "address": "Bandomoji g. 7, LT-62100 Alytus",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "47478.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": false,
+    "rate_percent": null,
+    "basis": null,
+    "from_date": null
+  },
+  "claim_description": "Honorarios por mantenimiento de la línea de producción del demandado conforme al contrato n.º C-94/2026 de 30 de marzo de 2026, finalizado el 21 de abril de 2026 y aceptado por el demandado. La factura FA/2026/5571 por 47.478,00 EUR, con vencimiento el 21 de mayo de 2026, sigue impagada.",
+  "evidence_description": "Contrato n.º C-94/2026, factura FA/2026/5571, albarán BL-2542 y requerimiento de pago de 6 de junio de 2026.",
+  "declaration_signed": true,
+  "signed_on": null
+}

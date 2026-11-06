@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1026",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Odra Chemia S.A.",
+    "address": "ul. Wzorcowa 3, 50-001 Wrocław",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Dzūkijos Medis",
+    "address": "Bandomoji g. 7, LT-62100 Alytus",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "937.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-07-22"
+  },
+  "claim_description": "Sprzedaż 205 opon samochodowych na podstawie umowy nr S-68/2026 z dnia 13 kwietnia 2026 r.. Towar dostarczono 6 czerwca 2026 r., a faktura RE/2026/8115 na kwotę 937,00 EUR, płatna do 21 lipca 2026 r., pozostaje niezapłacona.",
+  "evidence_description": "Umowa nr S-68/2026, faktura RE/2026/8115, dowód dostawy LS-3757 oraz wezwanie do zapłaty z 20 sierpnia 2026 r..",
+  "declaration_signed": true,
+  "signed_on": "2026-09-06"
+}

@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1015",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "fr",
+  "claimant": {
+    "name": "Atelier Garonne SAS",
+    "address": "8 avenue du Modèle, 31000 Toulouse",
+    "country": "FR"
+  },
+  "defendant": {
+    "name": "UAB Pajūrio Viešbučiai",
+    "address": "Bandomoji g. 2, LT-00100 Palanga",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "26987.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-07-19"
+  },
+  "claim_description": "Livraison de 15 poutres en acier en vertu du contrat n° C-51/2026 du 22 mai 2026. Les marchandises ont été livrées le 4 juillet 2026 ; la facture F/2026/1182 de 26 987,00 EUR, échue le 18 juillet 2026, reste impayée.",
+  "evidence_description": "Contrat n° C-51/2026, facture F/2026/1182, bon de livraison DN-8613 et mise en demeure du 24 août 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-09-06"
+}

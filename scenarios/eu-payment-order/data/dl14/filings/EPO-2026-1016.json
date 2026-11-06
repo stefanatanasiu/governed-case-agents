@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1016",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "fr",
+  "claimant": {
+    "name": "Meuse Emballages SA",
+    "address": "",
+    "country": "BE"
+  },
+  "defendant": {
+    "name": "UAB Kauno Elektra",
+    "address": "Bandomoji g. 12, LT-44100 Kaunas",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "29507.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "6",
+    "basis": null,
+    "from_date": "2026-06-16"
+  },
+  "claim_description": "Livraison de 228 pneus de voiture en vertu du contrat n° K-90/2026 du 20 avril 2026. Les marchandises ont été livrées le 1 mai 2026 ; la facture FV/2026/6754 de 29 507,50 EUR, échue le 15 juin 2026, reste impayée.",
+  "evidence_description": "Contrat n° K-90/2026, facture FV/2026/6754, bon de livraison WZ-5592 et mise en demeure du 6 juillet 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-08-21"
+}

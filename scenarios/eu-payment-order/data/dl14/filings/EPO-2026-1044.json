@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1044",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "en",
+  "claimant": {
+    "name": "UAB Nemuno Technika",
+    "address": "Pavyzdžių g. 3, LT-44280 Kaunas",
+    "country": "LT"
+  },
+  "defendant": {
+    "name": "UAB Aukštaitijos Maistas",
+    "address": "Pavyzdžių g. 22, LT-35100 Panevėžys",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "28214.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "6",
+    "basis": null,
+    "from_date": "2026-06-03"
+  },
+  "claim_description": "Supply of 379 laptops under contract S-66/2026 of 3 April 2026. The goods were delivered on 3 May 2026; invoice INV/2026/3467 for EUR 28,214.50, due on 2 June 2026, remains unpaid.",
+  "evidence_description": "Contract S-66/2026, invoice INV/2026/3467, delivery note LS-7152 and the reminder of 21 June 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-10-18"
+}

@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1118",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "de",
+  "claimant": {
+    "name": "Donau Holz GmbH",
+    "address": "Beispielgasse 7, 1010 Wien",
+    "country": "AT"
+  },
+  "defendant": {
+    "name": "UAB Neries Statyba",
+    "address": "Pavyzdžių g. 15, LT-01100 Vilnius",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "26897.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "6",
+    "basis": null,
+    "from_date": "2026-07-08"
+  },
+  "claim_description": "Lieferung von 143 Autoreifen gemäß Vertrag Nr. C-49/2026 vom 6. Juni 2026. Die Ware wurde am 23. Juni 2026 geliefert; die Rechnung FA/2026/8951 über 26.897,00 EUR, fällig am 7. Juli 2026, ist unbezahlt.",
+  "evidence_description": "Vertrag Nr. C-49/2026, Rechnung FA/2026/8951, Lieferschein DN-3202 und Mahnung vom 28. Juli 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-09-16"
+}

@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1191",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "de",
+  "claimant": {
+    "name": "Isar Software GmbH",
+    "address": "Beispielweg 4, 80331 München",
+    "country": "DE"
+  },
+  "defendant": {
+    "name": "UAB Aukštaitijos Maistas",
+    "address": "Pavyzdžių g. 22, LT-35100 Panevėžys",
+    "country": "LT"
+  },
+  "jurisdiction_ground": null,
+  "principal_amount": "11318.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-05-28"
+  },
+  "claim_description": "Lieferung von 329 Bürostühlen gemäß Vertrag Nr. C-32/2026 vom 26. April 2026. Die Ware wurde am 13. Mai 2026 geliefert; die Rechnung F/2026/5097 über 11.318,00 EUR, fällig am 27. Mai 2026, ist unbezahlt.",
+  "evidence_description": "Vertrag Nr. C-32/2026, Rechnung F/2026/5097, Lieferschein WZ-2150 und Mahnung vom 25. Juni 2026.",
+  "declaration_signed": true,
+  "signed_on": null
+}

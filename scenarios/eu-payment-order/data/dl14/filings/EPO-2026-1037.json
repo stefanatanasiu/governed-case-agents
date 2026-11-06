@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1037",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "de",
+  "claimant": {
+    "name": "Donau Holz GmbH",
+    "address": "Beispielgasse 7, 1010 Wien",
+    "country": "AT"
+  },
+  "defendant": {
+    "name": "UAB Dzūkijos Medis",
+    "address": "Bandomoji g. 7, LT-62100 Alytus",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "06 - choice of court agreed by the parties",
+  "principal_amount": "34829.99",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "10.15",
+    "basis": null,
+    "from_date": "2026-07-04"
+  },
+  "claim_description": "Der Beklagte schuldet uns Geld.",
+  "evidence_description": "Vertrag Nr. V-66/2026, Rechnung F/2026/8985, Lieferschein BL-5926 und Mahnung vom 9. August 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-10-28"
+}

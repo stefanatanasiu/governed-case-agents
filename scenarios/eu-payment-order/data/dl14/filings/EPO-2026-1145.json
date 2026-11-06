@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1145",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Wisła Trade Sp. z o.o.",
+    "address": "ul. Przykładowa 31, 31-147 Kraków",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Pajūrio Viešbučiai",
+    "address": "Bandomoji g. 2, LT-00100 Palanga",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "06 - choice of court agreed by the parties",
+  "principal_amount": "19108.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-08-24"
+  },
+  "claim_description": "Sprzedaż 22 palet drewna sosnowego na podstawie umowy nr C-55/2026 z dnia 18 czerwca 2026 r.. Towar dostarczono 9 lipca 2026 r., a faktura FV/2026/9504 na kwotę 19 108,00 EUR, płatna do 23 sierpnia 2026 r., pozostaje niezapłacona.",
+  "evidence_description": "W załączeniu.",
+  "declaration_signed": true,
+  "signed_on": "2026-09-10"
+}

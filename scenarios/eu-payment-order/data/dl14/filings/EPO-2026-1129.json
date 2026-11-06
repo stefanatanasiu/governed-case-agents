@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1129",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "fr",
+  "claimant": {
+    "name": "Loire Équipements SARL",
+    "address": "12 rue de l'Exemple, 44000 Nantes",
+    "country": "FR"
+  },
+  "defendant": {
+    "name": "UAB Žemaitijos Transportas",
+    "address": "Pavyzdžių g. 30, LT-76100 Šiauliai",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "38456.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": null,
+    "from_date": "2026-03-29"
+  },
+  "claim_description": "Honoraires pour maintenance de la ligne de production du défendeur en vertu du contrat n° K-58/2026 du 15 janvier 2026, achevé le 26 février 2026 et accepté par le défendeur. La facture FA/2026/3241 de 38 456,50 EUR, échue le 28 mars 2026, reste impayée.",
+  "evidence_description": "Contrat n° K-58/2026, facture FA/2026/3241, bon de livraison WZ-1391 et mise en demeure du 29 avril 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-08-30"
+}

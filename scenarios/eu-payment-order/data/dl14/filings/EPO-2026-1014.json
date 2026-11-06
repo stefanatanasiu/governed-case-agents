@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1014",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Wisła Trade Sp. z o.o.",
+    "address": "ul. Przykładowa 31, 31-147 Kraków",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Aukštaitijos Maistas",
+    "address": "Pavyzdžių g. 22, LT-35100 Panevėžys",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": null,
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "10.15",
+    "basis": null,
+    "from_date": "2026-07-10"
+  },
+  "claim_description": "Wynagrodzenie za konserwacja linii produkcyjnej pozwanego na podstawie umowy nr U-91/2026 z dnia 11 maja 2026 r., wykonane 25 maja 2026 r. i odebrane przez pozwanego. Faktura RE/2026/5996 na kwotę 22 572,00 EUR, płatna do 9 lipca 2026 r., pozostaje niezapłacona.",
+  "evidence_description": "Umowa nr U-91/2026, faktura RE/2026/5996, dowód dostawy LS-7498 oraz wezwanie do zapłaty z 31 lipca 2026 r..",
+  "declaration_signed": true,
+  "signed_on": "2026-10-16"
+}

@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1082",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Odra Chemia S.A.",
+    "address": "ul. Wzorcowa 3, 50-001 Wrocław",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Vilniaus Biuras",
+    "address": "Pavyzdžių g. 41, LT-03100 Vilnius",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "06 - choice of court agreed by the parties",
+  "principal_amount": "29116.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "9",
+    "basis": null,
+    "from_date": "2026-05-19"
+  },
+  "claim_description": "Sprzedaż 278 belek stalowych na podstawie umowy nr C-85/2026 z dnia 13 marca 2026 r.. Towar dostarczono 18 kwietnia 2026 r., a faktura FV/2026/5667 na kwotę 29 116,00 EUR, płatna do 18 maja 2026 r., pozostaje niezapłacona.",
+  "evidence_description": "",
+  "declaration_signed": true,
+  "signed_on": "2026-08-10"
+}

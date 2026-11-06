@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1179",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "de",
+  "claimant": {
+    "name": "Isar Software GmbH",
+    "address": "",
+    "country": "DE"
+  },
+  "defendant": {
+    "name": "UAB Kuršių Logistika",
+    "address": "Bandomoji g. 4, LT-91100 Klaipėda",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "14553.99",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "10.15",
+    "basis": null,
+    "from_date": "2026-05-31"
+  },
+  "claim_description": "Vergütung für Gütertransport der Waren des Beklagten nach Vilnius gemäß Vertrag Nr. K-42/2026 vom 29. April 2026, abgeschlossen am 16. Mai 2026 und vom Beklagten abgenommen. Die Rechnung FV/2026/7788 über 14.553,99 EUR, fällig am 30. Mai 2026, ist unbezahlt.",
+  "evidence_description": "Vertrag Nr. K-42/2026, Rechnung FV/2026/7788, Lieferschein DN-3321 und Mahnung vom 19. Juni 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-10-07"
+}

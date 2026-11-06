@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1043",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Odra Chemia S.A.",
+    "address": "ul. Wzorcowa 3, 50-001 Wrocław",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Kauno Elektra",
+    "address": "Bandomoji g. 12, LT-44100 Kaunas",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "32466.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": false,
+    "rate_percent": null,
+    "basis": null,
+    "from_date": null
+  },
+  "claim_description": "Wynagrodzenie za transport towarów pozwanego do Wilna na podstawie umowy nr K-16/2026 z dnia 17 lipca 2026 r., wykonane 19 sierpnia 2026 r. i odebrane przez pozwanego. Faktura INV/2026/4522 na kwotę 32 466,50 EUR, płatna do 2 września 2026 r., pozostaje niezapłacona.",
+  "evidence_description": "Umowa nr K-16/2026, faktura INV/2026/4522, dowód dostawy WZ-1761 oraz wezwanie do zapłaty z 23 września 2026 r..",
+  "declaration_signed": true,
+  "signed_on": "2026-10-23"
+}

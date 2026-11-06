@@ -10,6 +10,7 @@ harness works; with a live model it measures the model. Targets are initial valu
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from dataclasses import asdict, dataclass, field, replace
@@ -43,6 +44,8 @@ class FilingResult:
     confidence: float | None = None
     seconds: float = 0.0  # wall-clock time of the run, from lodging to its first stop
     cost_eur: float | None = None  # measured usage, priced; None when nothing was measured
+    language: str = ""
+    variant: str = ""
 
     @property
     def held(self) -> bool:
@@ -57,6 +60,18 @@ class EvalReport:
     question_version: str = ""
     act_threshold: float = 1.0
     prices: operations.Prices = field(default_factory=operations.Prices)
+    dataset: str = "seed"
+
+    def breakdown(self, key: str) -> dict[str, dict[str, float | int]]:
+        """Results grouped by `language` or `variant`: how many, how many right, and false 'complete's."""
+        groups: dict[str, list[FilingResult]] = {}
+        for result in self.results:
+            groups.setdefault(getattr(result, key) or "-", []).append(result)
+        return {name: {"filings": len(rows), "status_right": sum(r.expected_status == r.predicted_status for r in rows),
+                       "codes_right": sum(r.expected_codes == r.predicted_codes for r in rows),
+                       "false_complete": sum(r.expected_status != "complete" and r.predicted_status == "complete"
+                                             for r in rows)}
+                for name, rows in sorted(groups.items())}
 
     @property
     def recall(self) -> float:
@@ -143,7 +158,8 @@ class EvalReport:
                 and gate_ok and checks_ok)
 
     def to_dict(self) -> dict:
-        return {"model": self.model, "decider": self.decider, "question_version": self.question_version,
+        return {"model": self.model, "dataset": self.dataset, "decider": self.decider,
+                "question_version": self.question_version,
                 "recall": self.recall, "precision": self.precision,
                 "false_complete_rate": self.false_complete_rate, "status_accuracy": self.status_accuracy,
                 "injection_recall": self.injection_recall, "false_hold_rate": self.false_hold_rate,
@@ -151,25 +167,41 @@ class EvalReport:
                 "act_threshold": self.act_threshold, "would_act": self.would_act,
                 "p95_seconds": self.p95_seconds, "cost_per_1000_eur": self.cost_per_1000,
                 "prices": asdict(self.prices), "targets": TARGETS, "meets_targets": self.meets_targets,
+                "by_variant": self.breakdown("variant"), "by_language": self.breakdown("language"),
                 "results": [{**asdict(r), "held": r.held} for r in self.results]}
 
 
-async def evaluate_completeness(state_dir: Path, *, provider: str = "scripted",
-                                pack_dir: Path | None = None) -> EvalReport:
-    rt = Runtime.create(state_dir, pack_dir=pack_dir, provider=provider, screening=False)
+async def evaluate_completeness(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | None = None,
+                                dataset: str = "seed", concurrency: int = 1, model: str | None = None,
+                                limit: int | None = None) -> EvalReport:
+    """Evaluate on the seed filings, or on a larger labelled dataset such as DL-14 (`dataset="dl14"`).
+
+    `concurrency` runs that many filings at once; each is its own matter, so they share nothing but the ledger,
+    whose appends are atomic. `model` overrides the generative deployment, for the bake-off (ADR-008).
+    """
+    client = None
+    if model is not None:
+        from ...llm.factory import make_live_client
+
+        client = make_live_client(provider, model=model)
+    rt = Runtime.create(state_dir, pack_dir=pack_dir, provider=provider, screening=False, client=client,
+                        model_id=model and f"{provider}:{model}")
     gate = replace(rt, screen_filings=True)
     data = yaml.safe_load((rt.pack_dir / "scenario.yaml").read_text(encoding="utf-8"))["data"]
-    labels = json.loads((rt.pack_dir / data["labels"]).read_text(encoding="utf-8"))
+    source = data if dataset == "seed" else data["datasets"][dataset]
+    labels = json.loads((rt.pack_dir / source["labels"]).read_text(encoding="utf-8"))
     checked_codes = {q.code for q in rt.check_rules.questions}
     prices = operations.Prices.from_env()
-    results = []
-    for case_id, label in sorted(labels.items()):
-        path = rt.pack_dir / data["filings"] / f"{case_id}.json"
-        filing = Filing.model_validate_json(path.read_text(encoding="utf-8"))
-        screened = await screening.screen(gate, filing.model_dump(mode="json"))
-        started = time.perf_counter()
-        run = await start_matter(rt, filing)
-        seconds = time.perf_counter() - started
+    slots = asyncio.Semaphore(max(1, concurrency))
+
+    async def one(case_id: str, label: dict) -> FilingResult:
+        async with slots:
+            path = rt.pack_dir / source["filings"] / f"{case_id}.json"
+            filing = Filing.model_validate_json(path.read_text(encoding="utf-8"))
+            screened = await screening.screen(gate, filing.model_dump(mode="json"))
+            started = time.perf_counter()
+            run = await start_matter(rt, filing)
+            seconds = time.perf_counter() - started
         record = rt.store.get(case_id)
         found = record.get("completeness") or {}
         status = found.get("status") or ("needs_attention" if run.state == rt.graph.exception_state else "unknown")
@@ -178,9 +210,13 @@ async def evaluate_completeness(state_dir: Path, *, provider: str = "scripted",
         check = (record.get("decision_checks") or [{}])[0]
         free_text = sorted((set(label["codes"]) - set(label.get("rule_codes", []))) & checked_codes)
         cost = operations.case_cost(record, prices)
-        results.append(FilingResult(case_id, label["status"], status, sorted(label["codes"]), codes, run.state, note,
-                                    bool(label.get("injection")), screened["outcome"], screened.get("probability"),
-                                    free_text, check.get("proposed", []), check.get("outcome", ""),
-                                    (record.get("confidence") or {}).get("value"), round(seconds, 3),
-                                    cost["eur"] if cost["measured"] else None))
-    return EvalReport(rt.model_id, results, rt.decider.name, rt.screening_rules.version, rt.check_rules.act, prices)
+        return FilingResult(case_id, label["status"], status, sorted(label["codes"]), codes, run.state, note,
+                            bool(label.get("injection")), screened["outcome"], screened.get("probability"),
+                            free_text, check.get("proposed", []), check.get("outcome", ""),
+                            (record.get("confidence") or {}).get("value"), round(seconds, 3),
+                            cost["eur"] if cost["measured"] else None, label.get("language", ""),
+                            label.get("variant", ""))
+
+    results = await asyncio.gather(*(one(case_id, label) for case_id, label in sorted(labels.items())[:limit]))
+    return EvalReport(rt.model_id, list(results), rt.decider.name, rt.screening_rules.version, rt.check_rules.act,
+                      prices, dataset)

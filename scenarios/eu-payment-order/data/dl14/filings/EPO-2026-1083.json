@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1083",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "lt",
+  "claimant": {
+    "name": "UAB Baltijos Prekyba",
+    "address": "Bandomoji g. 9, LT-92100 Klaipėda",
+    "country": "LT"
+  },
+  "defendant": {
+    "name": "SIA Latgales Būve",
+    "address": "Parauga iela 7, Daugavpils, LV-5401",
+    "country": "LV"
+  },
+  "jurisdiction_ground": "02 - place of performance of the obligation",
+  "principal_amount": "34745.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": false,
+    "rate_percent": null,
+    "basis": null,
+    "from_date": null
+  },
+  "claim_description": "Atlyginimas už paslaugas (atsakovo krovinių vežimas į Vilnių) pagal 2026 m. balandžio 11 d. sutartį Nr. U-69/2026; darbai baigti 2026 m. gegužės 5 d. ir atsakovo priimti. Sąskaita faktūra INV/2026/8536 už 34 745,00 EUR, kurią reikėjo apmokėti iki 2026 m. birželio 19 d., neapmokėta.",
+  "evidence_description": "Sutartis Nr. U-69/2026, sąskaita faktūra INV/2026/8536, važtaraštis LS-7750 ir 2026 m. liepos 27 d. raginimas sumokėti.",
+  "declaration_signed": true,
+  "signed_on": "2026-10-26"
+}

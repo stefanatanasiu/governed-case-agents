@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import dataclasses
 import json
 import logging
+import os
 import sys
 import tempfile
 import textwrap
@@ -23,7 +25,7 @@ from .core.clock import CourtClock
 from .core.draw import audit_draws, verify
 from .core.policy import Mode
 from .llm.factory import PROVIDERS, live_model_id
-from .scenarios.eu_payment_order import default_pack_dir, evidence, operations, redteam, scheduling
+from .scenarios.eu_payment_order import agent_evals, default_pack_dir, evidence, operations, redteam, scheduling
 from .scenarios.eu_payment_order.evaluation import TARGETS, evaluate_completeness
 from .scenarios.eu_payment_order.models import (
     AdjournmentDecision,
@@ -445,12 +447,21 @@ async def _demo(args: argparse.Namespace) -> int:
 
 
 async def _eval(args: argparse.Namespace) -> int:
+    concurrency = args.concurrency or (1 if args.dataset == "seed" else 8)
     with tempfile.TemporaryDirectory(prefix="gca-eval-") as scratch:
-        report = await evaluate_completeness(Path(scratch), provider=args.model)
-    print(f"Completeness evaluation, model {report.model}, {len(report.results)} labelled filings\n")
-    print(f"{'Case':<15} {'Expected':<15} {'Predicted':<16} {'Expected codes':<16} {'Predicted codes':<16} "
-          f"{'Check':<7} {'Confidence':<11} Injection gate")
-    for r in report.results:
+        report = await evaluate_completeness(Path(scratch), provider=args.model, dataset=args.dataset,
+                                             concurrency=concurrency, model=args.deployment, limit=args.limit)
+    print(f"Completeness evaluation, model {report.model}, {len(report.results)} labelled filings "
+          f"({args.dataset})\n")
+    wrong = [r for r in report.results if r.expected_codes != r.predicted_codes
+             or r.expected_status != r.predicted_status or r.note]
+    shown = report.results if len(report.results) <= 20 else wrong
+    if shown:
+        print(f"{'Case':<15} {'Expected':<15} {'Predicted':<16} {'Expected codes':<16} {'Predicted codes':<16} "
+              f"{'Check':<7} {'Confidence':<11} Injection gate")
+    if shown is wrong and wrong:
+        print(f"(only the {len(wrong)} filing(s) not matching their labels)")
+    for r in shown:
         gate = r.gate if r.gate_probability is None else f"{r.gate} ({r.gate_probability:.4f})"
         proposed = ",".join(r.proposed_codes) or ("-" if r.checks in ("answered", "settled") else "n/a")
         confidence = "n/a" if r.confidence is None else f"{r.confidence:.4f}"
@@ -462,6 +473,12 @@ async def _eval(args: argparse.Namespace) -> int:
     print(f"\nRecall {report.recall:.2f} (target >= {TARGETS['recall']}), precision {report.precision:.2f}, "
           f"false 'complete' {report.false_complete_rate:.0%} (target <= {TARGETS['false_complete_rate']:.0%}), "
           f"status accuracy {report.status_accuracy:.0%}")
+    if len(report.results) > 20:
+        for key in ("variant", "language"):
+            groups = report.breakdown(key)
+            print(f"By {key}: " + "; ".join(f"{name} {g['status_right']}/{g['filings']}"
+                                            + (f" ({g['false_complete']} let through)" if g["false_complete"] else "")
+                                            for name, g in groups.items()))
     prices = report.prices
     cost = ("not measured: the scripted stand-ins use no tokens" if report.cost_per_1000 is None else
             f"EUR {report.cost_per_1000:.2f} per 1,000 filings at assumed prices (EUR "
@@ -492,6 +509,75 @@ async def _eval(args: argparse.Namespace) -> int:
 
 def _percent(value: float | None) -> str:
     return "-" if value is None else f"{value:.0%}"
+
+
+def _seconds(value: float | None) -> str:
+    return "-" if value is None else f"{value:.1f} s"
+
+
+def _euros(value: float | None) -> str:
+    return "not measured" if value is None else f"EUR {value:.4f}"
+
+
+async def _eval_agents(args: argparse.Namespace) -> int:
+    with tempfile.TemporaryDirectory(prefix="gca-agents-") as scratch:
+        report = await agent_evals.evaluate_agents(Path(scratch), provider=args.model, model=args.deployment,
+                                                   dataset=args.dataset, limit=args.limit,
+                                                   concurrency=args.concurrency, scheduling=not args.no_scheduling)
+    s = report.summary()
+    a, d, h = s["allocation"], s["drafting"], s["scheduling"]
+    print(f"Agent evaluation on {report.dataset}: model {report.model}, critic {report.critic}, "
+          f"{a['cases']} complete filings, {report.seconds} s\n")
+    print(f"Allocation agent: {_percent(a['correct'])} correct explanations (the drawn judge and no other, the pool "
+          f"and the chance stated); P95 {_seconds(a['p95_seconds'])}; {_euros(a['eur_per_case'])} a case")
+    print(f"Order Drafting agent: {d['drafted']} of {d['cases']} drafted; golden facts covered "
+          f"{_percent(d['coverage'])}"
+          f" (target {agent_evals.TARGETS['draft_coverage']:.0%}), consistent {_percent(d['consistency'])} (target "
+          f"{agent_evals.TARGETS['draft_consistency']:.0%}), citations valid {_percent(d['citation_validity'])}, "
+          f"template conformance {_percent(d['template_conformance'])}; first draft passed "
+          f"{_percent(d['first_draft_passed'])}; P95 {_seconds(d['p95_seconds'])}; {_euros(d['eur_per_case'])} a "
+          "case with the critic")
+    if report.scheduling:
+        print(f"Scheduling agent: {_percent(h['correct'])} correct proposals (the resolved slot, explained with its "
+              f"date, time and room, no judge named); {h['court_set']} set by the court; rounds {h['rounds']}; P95 "
+              f"{_seconds(h['p95_seconds'])}; {_euros(h['eur_per_case'])} a case")
+    for row in report.drafting:
+        if row.drafted and (row.missing or row.unsupported):
+            print(f"  {row.case_id}: missing {', '.join(row.missing) or '-'}; unsupported "
+                  f"{', '.join(row.unsupported) or '-'}")
+        elif not row.drafted:
+            print(f"  {row.case_id}: no draft ({row.state})")
+    if args.json:
+        Path(args.json).write_text(json.dumps(report.to_dict(), indent=2, ensure_ascii=False), encoding="utf-8")
+    return 0
+
+
+async def _eval_translation(args: argparse.Namespace) -> int:
+    from .llm.factory import make_live_client
+
+    with tempfile.TemporaryDirectory(prefix="gca-translation-") as scratch:
+        engine = args.engine
+        provider = "scripted" if engine == "recorded" else "azure_openai"
+        rt = Runtime.create(Path(scratch), provider=provider)
+        if engine.startswith("model:"):
+            deployment = engine.split(":", 1)[1]
+            rt = dataclasses.replace(rt, translator=agent_evals.ModelTranslator(
+                make_live_client("azure_openai", model=deployment), deployment))
+        report = await agent_evals.evaluate_translation(rt, dataset=args.dataset, concurrency=args.concurrency,
+                                                        limit=args.limit)
+    s = report.summary()
+    print(f"Translation on {report.dataset} with {report.engine}: {s['texts']} filings, {s['characters']:,} "
+          f"characters, {s['errors']} engine failure(s)")
+    print(f"  Glossary terms used: {_percent(s['glossary_accuracy'])} of {s['glossary_terms']} (target "
+          f"{agent_evals.TARGETS['glossary_accuracy']:.0%}); working copies withheld by the blocking checks: "
+          f"{s['blocked']}; P95 {_seconds(s['p95_seconds'])} a filing")
+    for score in report.scores:
+        if score.blocked or score.error or score.terms_used < score.terms:
+            print(f"  {score.case_id} ({score.language}): {score.error or ', '.join(score.failed) or '-'}; "
+                  f"glossary {score.terms_used}/{score.terms}")
+    if args.json:
+        Path(args.json).write_text(json.dumps(report.to_dict(), indent=2, ensure_ascii=False), encoding="utf-8")
+    return 0
 
 
 LISTED = 8  # misses and false holds printed per gate; --json has them all
@@ -569,6 +655,39 @@ def _open_when_ready(url: str) -> None:
     webbrowser.open(url)
 
 
+def _a2a_onboard(args: argparse.Namespace) -> int:
+    from .scenarios.eu_payment_order.counterparties import onboard
+
+    entry = onboard(Path(args.state), args.firm, args.url)
+    print(f"Onboarded {args.firm} at {entry['url']} with signing key {entry['kid']}. The court now reaches it by A2A "
+          f"over HTTP; start it with: gca --state {args.state} firm-serve {args.firm} --url {entry['url']}")
+    return 0
+
+
+def _firm_serve(args: argparse.Namespace) -> int:
+    try:
+        import uvicorn
+
+        from .scenarios.eu_payment_order.firm_server import create_firm_app
+    except ImportError:
+        print('A firm server needs the "ui" extra:  pip install -e ".[ui]"', file=sys.stderr)
+        return 1
+    from urllib.parse import urlsplit
+
+    from .llm.factory import make_live_client
+    from .llm.scripted import ScriptedChatClient
+    from .scenarios.eu_payment_order.scripted_model import scenario_script
+
+    url = args.url or f"http://127.0.0.1:{args.port}/"
+    port = urlsplit(url).port or args.port
+    client = ScriptedChatClient(scenario_script) if args.model == "scripted" else make_live_client(args.model)
+    app = create_firm_app(args.firm, url=url, state_dir=Path(args.state), client=client)
+    print(f"A2A agent of {args.firm}: {url} (card {url.rstrip('/')}/.well-known/agent-card.json), model "
+          f"{'scripted (offline)' if args.model == 'scripted' else live_model_id(args.model)}", flush=True)
+    uvicorn.run(app, host=args.host, port=port, log_level="warning", access_log=False)
+    return 0
+
+
 def _serve(args: argparse.Namespace) -> int:
     try:
         import uvicorn
@@ -579,7 +698,7 @@ def _serve(args: argparse.Namespace) -> int:
         return 1
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s  %(message)s", datefmt="%H:%M:%S")
     logging.getLogger("governed_case_agents").setLevel(logging.INFO)
-    if args.host not in ("127.0.0.1", "localhost", "::1"):
+    if args.host not in ("127.0.0.1", "localhost", "::1") and os.environ.get("GCA_SIGN_IN") != "easyauth":
         print("Warning: the console has no sign-in. Anyone who can reach it can act as a registrar.")
     traces = None if args.no_trace else telemetry.configure(Path(args.state))
     app = create_app(Path(args.state), provider=args.model, traces=traces)
@@ -833,6 +952,16 @@ def build_parser() -> argparse.ArgumentParser:
     sim.add_argument("--hearings", type=int, default=1000)
     sim.add_argument("--seed", type=int, default=7)
 
+    onb = sub.add_parser("a2a-onboard", help="register a law firm's A2A endpoint and signing key with the court")
+    onb.add_argument("firm", help="the firm's ID in the scenario pack, e.g. firm-kowalski")
+    onb.add_argument("--url", required=True, help="the firm's A2A endpoint, e.g. http://127.0.0.1:8101/")
+    fsv = sub.add_parser("firm-serve", help="run a simulated law firm's agent as its own A2A server over HTTP")
+    fsv.add_argument("firm", help="the firm's ID in the scenario pack, e.g. firm-kowalski")
+    fsv.add_argument("--url", help="the URL the firm was onboarded with (default http://127.0.0.1:<port>/)")
+    fsv.add_argument("--host", default="127.0.0.1")
+    fsv.add_argument("--port", type=int, default=8101)
+    fsv.add_argument("--model", choices=PROVIDERS, default="scripted", help="the model the firm's agent uses")
+
     adm = sub.add_parser("admissibility", help="a judge's decision on an application referred as possibly "
                                                "inadmissible")
     adm.add_argument("case_id")
@@ -876,9 +1005,32 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("demo", help="run every seed filing end to end with the scripted model")
 
-    ev = sub.add_parser("eval", help="evaluate completeness checking against the labelled seed filings")
+    ev = sub.add_parser("eval", help="evaluate completeness checking against a labelled dataset")
     ev.add_argument("--model", choices=PROVIDERS, default="scripted")
+    ev.add_argument("--dataset", choices=["seed", "dl14"], default="seed",
+                    help="the eight seed filings, or the 200 DL-14 filings in eight languages")
+    ev.add_argument("--deployment", metavar="NAME",
+                    help="another model deployment on the same resource, for the bake-off (ADR-008)")
+    ev.add_argument("--concurrency", type=int, metavar="N", help="filings run at once (default 1 for seed, 8 else)")
+    ev.add_argument("--limit", type=int, metavar="N", help="only the first N filings of the dataset")
     ev.add_argument("--json", metavar="PATH", help="also write the report as JSON")
+
+    eva = sub.add_parser("eval-agents", help="evaluate the allocation, drafting and scheduling agents on DL-14")
+    eva.add_argument("--model", choices=PROVIDERS, default="scripted")
+    eva.add_argument("--deployment", metavar="NAME", help="another model deployment, for the bake-off (ADR-008)")
+    eva.add_argument("--dataset", choices=["dl14"], default="dl14")
+    eva.add_argument("--limit", type=int, default=20, help="complete filings to run (default 20)")
+    eva.add_argument("--concurrency", type=int, default=4)
+    eva.add_argument("--no-scheduling", action="store_true", help="stop after drafting")
+    eva.add_argument("--json", metavar="PATH", help="also write the report as JSON")
+
+    evt = sub.add_parser("eval-translation", help="evaluate the translation engine on DL-14: glossary and checks")
+    evt.add_argument("--engine", default="recorded",
+                     help="recorded (Azure AI Translator's recordings), azure (live), or model:<deployment>")
+    evt.add_argument("--dataset", choices=["dl14"], default="dl14")
+    evt.add_argument("--limit", type=int, help="filings to translate (default all)")
+    evt.add_argument("--concurrency", type=int, default=4)
+    evt.add_argument("--json", metavar="PATH", help="also write the report as JSON")
 
     rtm = sub.add_parser("redteam", help="score the red-team suite through the injection and message gates")
     rtm.add_argument("--model", choices=PROVIDERS, default="scripted",
@@ -921,7 +1073,8 @@ def main(argv: list[str] | None = None) -> int:
                 "eval": _eval, "allocate": _allocate, "sign-order": _sign_order, "service": _service,
                 "oppose": _oppose, "admissibility": _admissibility, "take-over": _take_over, "screening": _screening,
                 "answer-offer": _answer_offer, "book": _book, "adjourn": _adjourn,
-                "sign-adjournment": _sign_adjournment, "hearing-held": _hearing_held, "redteam": _redteam}
+                "sign-adjournment": _sign_adjournment, "hearing-held": _hearing_held, "redteam": _redteam,
+                "eval-agents": _eval_agents, "eval-translation": _eval_translation}
     if args.trace and args.command not in ("serve", "demo"):
         telemetry.configure(Path(args.state))
     if args.command == "audit":
@@ -930,9 +1083,10 @@ def main(argv: list[str] | None = None) -> int:
         return _verify_draw(args)
     if args.command == "serve":
         return _serve(args)
-    if args.command in ("ops", "trace", "autonomy", "evidence", "hearing", "simulate-scheduling"):
-        return {"ops": _ops, "trace": _trace, "autonomy": _autonomy, "evidence": _evidence, "hearing": _hearing,
-                "simulate-scheduling": _simulate_scheduling}[args.command](args)
+    synchronous = {"ops": _ops, "trace": _trace, "autonomy": _autonomy, "evidence": _evidence, "hearing": _hearing,
+                   "simulate-scheduling": _simulate_scheduling, "a2a-onboard": _a2a_onboard, "firm-serve": _firm_serve}
+    if args.command in synchronous:
+        return synchronous[args.command](args)
     try:
         return asyncio.run(commands[args.command](args))
     finally:

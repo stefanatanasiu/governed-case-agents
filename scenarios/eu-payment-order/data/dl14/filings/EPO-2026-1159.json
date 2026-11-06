@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1159",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Mazury Logistyka Sp. z o.o.",
+    "address": "ul. Testowa 8, 10-001 Olsztyn",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Neries Statyba",
+    "address": "Pavyzdžių g. 15, LT-01100 Vilnius",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "41593.99",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-03-09"
+  },
+  "claim_description": "Wynagrodzenie za konserwacja linii produkcyjnej pozwanego na podstawie umowy nr V-42/2026 z dnia 12 grudnia 2025 r., wykonane 6 lutego 2026 r. i odebrane przez pozwanego. Faktura RE/2026/3559 na kwotę 41 593,99 EUR, płatna do 8 marca 2026 r., pozostaje niezapłacona.",
+  "evidence_description": "Umowa nr V-42/2026, faktura RE/2026/3559, dowód dostawy WZ-2993 oraz wezwanie do zapłaty z 23 marca 2026 r..",
+  "declaration_signed": true,
+  "signed_on": "2026-08-02"
+}

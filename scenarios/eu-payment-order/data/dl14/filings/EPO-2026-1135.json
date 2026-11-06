@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1135",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "de",
+  "claimant": {
+    "name": "Elbtal Maschinen GmbH",
+    "address": "Musterstraße 12, 01067 Dresden",
+    "country": "DE"
+  },
+  "defendant": {
+    "name": "UAB Aukštaitijos Maistas",
+    "address": "Pavyzdžių g. 22, LT-35100 Panevėžys",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "2817.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "10.15",
+    "basis": null,
+    "from_date": "2026-09-06"
+  },
+  "claim_description": "Vergütung für Gütertransport der Waren des Beklagten nach Vilnius gemäß Vertrag Nr. K-26/2026 vom 29. Juni 2026, abgeschlossen am 22. Juli 2026 und vom Beklagten abgenommen. Die Rechnung F/2026/3531 über 2.817,00 EUR, fällig am 5. September 2026, ist unbezahlt.",
+  "evidence_description": "Unterlagen werden auf Anfrage nachgereicht.",
+  "declaration_signed": true,
+  "signed_on": "2026-09-25"
+}

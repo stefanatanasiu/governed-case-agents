@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1133",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Mazury Logistyka Sp. z o.o.",
+    "address": "ul. Testowa 8, 10-001 Olsztyn",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Kauno Elektra",
+    "address": "Bandomoji g. 12, LT-44100 Kaunas",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "38290.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-07-30"
+  },
+  "claim_description": "Sprzedaż 295 lamp LED na podstawie umowy nr S-21/2026 z dnia 20 kwietnia 2026 r.. Towar dostarczono 30 maja 2026 r., a faktura RE/2026/0177 na kwotę 38 290,50 EUR, płatna do 29 lipca 2026 r., pozostaje niezapłacona.",
+  "evidence_description": "W załączeniu.",
+  "declaration_signed": true,
+  "signed_on": "2026-10-03"
+}

@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1025",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "fr",
+  "claimant": {
+    "name": "Atelier Garonne SAS",
+    "address": "8 avenue du Modèle, 31000 Toulouse",
+    "country": "FR"
+  },
+  "defendant": {
+    "name": "UAB Dzūkijos Medis",
+    "address": "Bandomoji g. 7, LT-62100 Alytus",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "06 - choice of court agreed by the parties",
+  "principal_amount": "13205.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "10.15",
+    "basis": null,
+    "from_date": "2026-05-12"
+  },
+  "claim_description": "Livraison de 341 palettes de bois de pin en vertu du contrat n° U-11/2026 du 24 février 2026. Les marchandises ont été livrées le 11 avril 2026 ; la facture FA/2026/9828 de 13 205,50 EUR, échue le 11 mai 2026, reste impayée.",
+  "evidence_description": "Contrat n° U-11/2026, facture FA/2026/9828, bon de livraison LS-3766 et mise en demeure du 8 juin 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-09-26"
+}

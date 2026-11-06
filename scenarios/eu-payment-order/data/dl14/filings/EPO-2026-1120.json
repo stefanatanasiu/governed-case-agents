@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1120",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "lv",
+  "claimant": {
+    "name": "SIA Daugava Koks",
+    "address": "Parauga iela 10, Rīga, LV-1050",
+    "country": "LV"
+  },
+  "defendant": {
+    "name": "UAB Aukštaitijos Maistas",
+    "address": "Pavyzdžių g. 22, LT-35100 Panevėžys",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "43354.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-07-12"
+  },
+  "claim_description": "Parāds par pakalpojumiem.",
+  "evidence_description": "Līgums Nr. U-34/2026, rēķins F/2026/2861, pavadzīme DN-6183 un atgādinājums par maksājumu 2026. gada 31. jūlijā.",
+  "declaration_signed": true,
+  "signed_on": "2026-09-21"
+}

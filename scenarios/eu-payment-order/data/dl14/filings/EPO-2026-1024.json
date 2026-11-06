@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1024",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "lt",
+  "claimant": {
+    "name": "UAB Nemuno Technika",
+    "address": "Pavyzdžių g. 3, LT-44280 Kaunas",
+    "country": "LT"
+  },
+  "defendant": {
+    "name": "UAB Kauno Elektra",
+    "address": "Bandomoji g. 12, LT-44100 Kaunas",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "9740.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": false,
+    "rate_percent": null,
+    "basis": null,
+    "from_date": null
+  },
+  "claim_description": "Atlyginimas už paslaugas (atsakovo gamybos linijos priežiūra) pagal 2026 m. sausio 26 d. sutartį Nr. U-61/2026; darbai baigti 2026 m. kovo 24 d. ir atsakovo priimti. Sąskaita faktūra FA/2026/1246 už 9 740,00 EUR, kurią reikėjo apmokėti iki 2026 m. balandžio 7 d., neapmokėta.",
+  "evidence_description": "Sutartis Nr. U-61/2026, sąskaita faktūra FA/2026/1246, važtaraštis WZ-7286 ir 2026 m. gegužės 7 d. raginimas sumokėti.",
+  "declaration_signed": true,
+  "signed_on": "2026-10-07"
+}

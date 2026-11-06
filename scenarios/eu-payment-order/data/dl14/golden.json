@@ -1,0 +1,2498 @@
+{
+ "EPO-2026-1001": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "K-45/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "F/2026/3036"
+   },
+   {
+    "kind": "date",
+    "value": "2026-02-24"
+   },
+   {
+    "kind": "date",
+    "value": "2026-03-10"
+   },
+   {
+    "kind": "amount",
+    "value": "37892.99"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-01-20",
+   "2026-02-24",
+   "2026-03-10",
+   "2026-03-28"
+  ],
+  "reference": "Supply of 148 pallets of pine timber under contract K-45/2026 of 20 January 2026. The goods were delivered on 24 February 2026; invoice F/2026/3036 for EUR 37,892.99, due on 10 March 2026, remains unpaid."
+ },
+ "EPO-2026-1008": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "C-23/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FV/2026/6408"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-10"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-24"
+   },
+   {
+    "kind": "amount",
+    "value": "16952.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-04-22",
+   "2026-06-10",
+   "2026-06-24",
+   "2026-07-29"
+  ],
+  "reference": "Supply of 35 steel beams under contract C-23/2026 of 22 April 2026. The goods were delivered on 10 June 2026; invoice FV/2026/6408 for EUR 16,952.00, due on 24 June 2026, remains unpaid."
+ },
+ "EPO-2026-1011": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "S-15/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FV/2026/8693"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-17"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-01"
+   },
+   {
+    "kind": "amount",
+    "value": "19042.99"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-03-07",
+   "2026-04-17",
+   "2026-06-01",
+   "2026-06-22"
+  ],
+  "reference": "Supply of 279 LED lamps under contract S-15/2026 of 7 March 2026. The goods were delivered on 17 April 2026; invoice FV/2026/8693 for EUR 19,042.99, due on 1 June 2026, remains unpaid."
+ },
+ "EPO-2026-1012": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "U-39/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "RE/2026/4222"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-07"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-21"
+   },
+   {
+    "kind": "amount",
+    "value": "7758.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-05-12",
+   "2026-06-07",
+   "2026-06-21",
+   "2026-07-07"
+  ],
+  "reference": "Supply of 202 office chairs under contract U-39/2026 of 12 May 2026. The goods were delivered on 7 June 2026; invoice RE/2026/4222 for PLN 7,758.00, due on 21 June 2026, remains unpaid."
+ },
+ "EPO-2026-1013": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "V-42/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "RE/2026/9183"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-12"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-26"
+   },
+   {
+    "kind": "amount",
+    "value": "32812.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-03-20",
+   "2026-05-12",
+   "2026-06-26",
+   "2026-07-29"
+  ],
+  "reference": "Supply of 91 laptops under contract V-42/2026 of 20 March 2026. The goods were delivered on 12 May 2026; invoice RE/2026/9183 for EUR 32,812.00, due on 26 June 2026, remains unpaid."
+ },
+ "EPO-2026-1015": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "C-51/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "F/2026/1182"
+   },
+   {
+    "kind": "date",
+    "value": "2026-07-04"
+   },
+   {
+    "kind": "date",
+    "value": "2026-07-18"
+   },
+   {
+    "kind": "amount",
+    "value": "26987.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-05-22",
+   "2026-07-04",
+   "2026-07-18",
+   "2026-08-24"
+  ],
+  "reference": "Supply of 15 steel beams under contract C-51/2026 of 22 May 2026. The goods were delivered on 4 July 2026; invoice F/2026/1182 for EUR 26,987.00, due on 18 July 2026, remains unpaid."
+ },
+ "EPO-2026-1017": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "S-51/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FA/2026/6069"
+   },
+   {
+    "kind": "date",
+    "value": "2026-03-30"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-29"
+   },
+   {
+    "kind": "amount",
+    "value": "25578.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-02-17",
+   "2026-03-30",
+   "2026-04-29",
+   "2026-05-16"
+  ],
+  "reference": "Supply of 361 laptops under contract S-51/2026 of 17 February 2026. The goods were delivered on 30 March 2026; invoice FA/2026/6069 for EUR 25,578.00, due on 29 April 2026, remains unpaid."
+ },
+ "EPO-2026-1019": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "V-32/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FA/2026/8290"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-05"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-19"
+   },
+   {
+    "kind": "amount",
+    "value": "14430.50"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-04-08",
+   "2026-05-05",
+   "2026-06-19",
+   "2026-07-08"
+  ],
+  "reference": "Supply of 210 laptops under contract V-32/2026 of 8 April 2026. The goods were delivered on 5 May 2026; invoice FA/2026/8290 for EUR 14,430.50, due on 19 June 2026, remains unpaid."
+ },
+ "EPO-2026-1022": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "C-69/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "INV/2026/1629"
+   },
+   {
+    "kind": "date",
+    "value": "2026-02-18"
+   },
+   {
+    "kind": "date",
+    "value": "2026-03-20"
+   },
+   {
+    "kind": "amount",
+    "value": "43364.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-02-06",
+   "2026-02-18",
+   "2026-03-20",
+   "2026-03-31"
+  ],
+  "reference": "Supply of 237 steel beams under contract C-69/2026 of 6 February 2026. The goods were delivered on 18 February 2026; invoice INV/2026/1629 for EUR 43,364.00, due on 20 March 2026, remains unpaid."
+ },
+ "EPO-2026-1025": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "U-11/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FA/2026/9828"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-11"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-11"
+   },
+   {
+    "kind": "amount",
+    "value": "13205.50"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-02-24",
+   "2026-04-11",
+   "2026-05-11",
+   "2026-06-08"
+  ],
+  "reference": "Supply of 341 pallets of pine timber under contract U-11/2026 of 24 February 2026. The goods were delivered on 11 April 2026; invoice FA/2026/9828 for EUR 13,205.50, due on 11 May 2026, remains unpaid."
+ },
+ "EPO-2026-1026": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "S-68/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "RE/2026/8115"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-06"
+   },
+   {
+    "kind": "date",
+    "value": "2026-07-21"
+   },
+   {
+    "kind": "amount",
+    "value": "937.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-04-13",
+   "2026-06-06",
+   "2026-07-21",
+   "2026-08-20"
+  ],
+  "reference": "Supply of 205 car tyres under contract S-68/2026 of 13 April 2026. The goods were delivered on 6 June 2026; invoice RE/2026/8115 for EUR 937.00, due on 21 July 2026, remains unpaid."
+ },
+ "EPO-2026-1031": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "V-29/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FV/2026/4982"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-22"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-21"
+   },
+   {
+    "kind": "amount",
+    "value": "35986.00"
+   }
+  ],
+  "goods": false,
+  "dates": [
+   "2026-04-11",
+   "2026-04-22",
+   "2026-06-21",
+   "2026-07-21"
+  ],
+  "reference": "Fees for freight transport of the defendant's goods to Vilnius under contract V-29/2026 of 11 April 2026, completed on 22 April 2026 and accepted by the defendant. Invoice FV/2026/4982 for EUR 35,986.00, due on 21 June 2026, remains unpaid."
+ },
+ "EPO-2026-1034": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "S-40/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FV/2026/1172"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-19"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-03"
+   },
+   {
+    "kind": "amount",
+    "value": "42630.50"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-04-04",
+   "2026-04-19",
+   "2026-05-03",
+   "2026-06-07"
+  ],
+  "reference": "Supply of 214 car tyres under contract S-40/2026 of 4 April 2026. The goods were delivered on 19 April 2026; invoice FV/2026/1172 for EUR 42,630.50, due on 3 May 2026, remains unpaid."
+ },
+ "EPO-2026-1042": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "K-94/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "F/2026/7801"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-05"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-19"
+   },
+   {
+    "kind": "amount",
+    "value": "31104.99"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-04-23",
+   "2026-05-05",
+   "2026-06-19",
+   "2026-07-03"
+  ],
+  "reference": "Supply of 314 laptops under contract K-94/2026 of 23 April 2026. The goods were delivered on 5 May 2026; invoice F/2026/7801 for EUR 31,104.99, due on 19 June 2026, remains unpaid."
+ },
+ "EPO-2026-1043": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "K-16/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "INV/2026/4522"
+   },
+   {
+    "kind": "date",
+    "value": "2026-08-19"
+   },
+   {
+    "kind": "date",
+    "value": "2026-09-02"
+   },
+   {
+    "kind": "amount",
+    "value": "32466.50"
+   }
+  ],
+  "goods": false,
+  "dates": [
+   "2026-07-17",
+   "2026-08-19",
+   "2026-09-02",
+   "2026-09-23"
+  ],
+  "reference": "Fees for freight transport of the defendant's goods to Vilnius under contract K-16/2026 of 17 July 2026, completed on 19 August 2026 and accepted by the defendant. Invoice INV/2026/4522 for EUR 32,466.50, due on 2 September 2026, remains unpaid."
+ },
+ "EPO-2026-1047": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "V-93/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "RE/2026/3162"
+   },
+   {
+    "kind": "date",
+    "value": "2026-07-24"
+   },
+   {
+    "kind": "date",
+    "value": "2026-08-07"
+   },
+   {
+    "kind": "amount",
+    "value": "31531.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-07-01",
+   "2026-07-24",
+   "2026-08-07",
+   "2026-09-13"
+  ],
+  "reference": "Supply of 328 car tyres under contract V-93/2026 of 1 July 2026. The goods were delivered on 24 July 2026; invoice RE/2026/3162 for EUR 31,531.00, due on 7 August 2026, remains unpaid."
+ },
+ "EPO-2026-1048": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "V-87/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "RE/2026/3758"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-02"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-16"
+   },
+   {
+    "kind": "amount",
+    "value": "27474.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-03-17",
+   "2026-05-02",
+   "2026-05-16",
+   "2026-06-13"
+  ],
+  "reference": "Supply of 130 pallets of pine timber under contract V-87/2026 of 17 March 2026. The goods were delivered on 2 May 2026; invoice RE/2026/3758 for EUR 27,474.00, due on 16 May 2026, remains unpaid."
+ },
+ "EPO-2026-1050": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "V-97/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "INV/2026/0503"
+   },
+   {
+    "kind": "date",
+    "value": "2026-07-10"
+   },
+   {
+    "kind": "date",
+    "value": "2026-09-08"
+   },
+   {
+    "kind": "amount",
+    "value": "38047.99"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-06-21",
+   "2026-07-10",
+   "2026-09-08",
+   "2026-09-21"
+  ],
+  "reference": "Supply of 205 LED lamps under contract V-97/2026 of 21 June 2026. The goods were delivered on 10 July 2026; invoice INV/2026/0503 for EUR 38,047.99, due on 8 September 2026, remains unpaid."
+ },
+ "EPO-2026-1053": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "K-60/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FA/2026/7777"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-04"
+   },
+   {
+    "kind": "date",
+    "value": "2026-07-03"
+   },
+   {
+    "kind": "amount",
+    "value": "16771.99"
+   }
+  ],
+  "goods": false,
+  "dates": [
+   "2026-04-04",
+   "2026-05-04",
+   "2026-07-03",
+   "2026-07-22"
+  ],
+  "reference": "Fees for maintenance of the defendant's production line under contract K-60/2026 of 4 April 2026, completed on 4 May 2026 and accepted by the defendant. Invoice FA/2026/7777 for EUR 16,771.99, due on 3 July 2026, remains unpaid."
+ },
+ "EPO-2026-1057": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "K-52/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "INV/2026/8560"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-15"
+   },
+   {
+    "kind": "date",
+    "value": "2026-07-14"
+   },
+   {
+    "kind": "amount",
+    "value": "7300.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-05-02",
+   "2026-05-15",
+   "2026-07-14",
+   "2026-08-22"
+  ],
+  "reference": "Supply of 351 laptops under contract K-52/2026 of 2 May 2026. The goods were delivered on 15 May 2026; invoice INV/2026/8560 for EUR 7,300.00, due on 14 July 2026, remains unpaid."
+ },
+ "EPO-2026-1063": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "V-52/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "F/2026/5449"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-04"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-18"
+   },
+   {
+    "kind": "amount",
+    "value": "4157.99"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-04-08",
+   "2026-05-04",
+   "2026-05-18",
+   "2026-06-20"
+  ],
+  "reference": "Supply of 327 office chairs under contract V-52/2026 of 8 April 2026. The goods were delivered on 4 May 2026; invoice F/2026/5449 for EUR 4,157.99, due on 18 May 2026, remains unpaid."
+ },
+ "EPO-2026-1067": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "U-71/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FV/2026/8190"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-13"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-12"
+   },
+   {
+    "kind": "amount",
+    "value": "21837.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-04-11",
+   "2026-05-13",
+   "2026-06-12",
+   "2026-07-10"
+  ],
+  "reference": "Supply of 59 office chairs under contract U-71/2026 of 11 April 2026. The goods were delivered on 13 May 2026; invoice FV/2026/8190 for EUR 21,837.00, due on 12 June 2026, remains unpaid."
+ },
+ "EPO-2026-1072": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "V-58/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "RE/2026/0628"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-30"
+   },
+   {
+    "kind": "date",
+    "value": "2026-08-29"
+   },
+   {
+    "kind": "amount",
+    "value": "9716.50"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-05-26",
+   "2026-06-30",
+   "2026-08-29",
+   "2026-09-26"
+  ],
+  "reference": "Supply of 98 LED lamps under contract V-58/2026 of 26 May 2026. The goods were delivered on 30 June 2026; invoice RE/2026/0628 for EUR 9,716.50, due on 29 August 2026, remains unpaid."
+ },
+ "EPO-2026-1074": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "U-56/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "INV/2026/9430"
+   },
+   {
+    "kind": "date",
+    "value": "2026-03-11"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-10"
+   },
+   {
+    "kind": "amount",
+    "value": "47408.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-02-21",
+   "2026-03-11",
+   "2026-04-10",
+   "2026-04-30"
+  ],
+  "reference": "Supply of 280 office chairs under contract U-56/2026 of 21 February 2026. The goods were delivered on 11 March 2026; invoice INV/2026/9430 for EUR 47,408.00, due on 10 April 2026, remains unpaid."
+ },
+ "EPO-2026-1075": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "V-77/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FA/2026/4995"
+   },
+   {
+    "kind": "date",
+    "value": "2026-03-12"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-26"
+   },
+   {
+    "kind": "amount",
+    "value": "24695.99"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-01-24",
+   "2026-03-12",
+   "2026-04-26",
+   "2026-05-08"
+  ],
+  "reference": "Supply of 191 pallets of pine timber under contract V-77/2026 of 24 January 2026. The goods were delivered on 12 March 2026; invoice FA/2026/4995 for EUR 24,695.99, due on 26 April 2026, remains unpaid."
+ },
+ "EPO-2026-1076": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "V-11/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FV/2026/0494"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-16"
+   },
+   {
+    "kind": "date",
+    "value": "2026-07-16"
+   },
+   {
+    "kind": "amount",
+    "value": "3502.99"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-05-04",
+   "2026-06-16",
+   "2026-07-16",
+   "2026-08-02"
+  ],
+  "reference": "Supply of 196 steel beams under contract V-11/2026 of 4 May 2026. The goods were delivered on 16 June 2026; invoice FV/2026/0494 for EUR 3,502.99, due on 16 July 2026, remains unpaid."
+ },
+ "EPO-2026-1077": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "K-26/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "RE/2026/9458"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-26"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-10"
+   },
+   {
+    "kind": "amount",
+    "value": "23469.00"
+   }
+  ],
+  "goods": false,
+  "dates": [
+   "2026-02-26",
+   "2026-04-26",
+   "2026-06-10",
+   "2026-07-10"
+  ],
+  "reference": "Fees for maintenance of the defendant's production line under contract K-26/2026 of 26 February 2026, completed on 26 April 2026 and accepted by the defendant. Invoice RE/2026/9458 for EUR 23,469.00, due on 10 June 2026, remains unpaid."
+ },
+ "EPO-2026-1078": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "U-91/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "RE/2026/2978"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-08"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-08"
+   },
+   {
+    "kind": "amount",
+    "value": "30315.99"
+   }
+  ],
+  "goods": false,
+  "dates": [
+   "2026-02-28",
+   "2026-04-08",
+   "2026-05-08",
+   "2026-06-08"
+  ],
+  "reference": "Fees for maintenance of the defendant's production line under contract U-91/2026 of 28 February 2026, completed on 8 April 2026 and accepted by the defendant. Invoice RE/2026/2978 for EUR 30,315.99, due on 8 May 2026, remains unpaid."
+ },
+ "EPO-2026-1083": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "U-69/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "INV/2026/8536"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-05"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-19"
+   },
+   {
+    "kind": "amount",
+    "value": "34745.00"
+   }
+  ],
+  "goods": false,
+  "dates": [
+   "2026-04-11",
+   "2026-05-05",
+   "2026-06-19",
+   "2026-07-27"
+  ],
+  "reference": "Fees for freight transport of the defendant's goods to Vilnius under contract U-69/2026 of 11 April 2026, completed on 5 May 2026 and accepted by the defendant. Invoice INV/2026/8536 for EUR 34,745.00, due on 19 June 2026, remains unpaid."
+ },
+ "EPO-2026-1084": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "C-79/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FA/2026/5793"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-09"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-23"
+   },
+   {
+    "kind": "amount",
+    "value": "31364.50"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-05-15",
+   "2026-06-09",
+   "2026-06-23",
+   "2026-07-11"
+  ],
+  "reference": "Supply of 130 office chairs under contract C-79/2026 of 15 May 2026. The goods were delivered on 9 June 2026; invoice FA/2026/5793 for EUR 31,364.50, due on 23 June 2026, remains unpaid."
+ },
+ "EPO-2026-1085": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "U-49/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "INV/2026/5004"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-14"
+   },
+   {
+    "kind": "date",
+    "value": "2026-07-14"
+   },
+   {
+    "kind": "amount",
+    "value": "12301.00"
+   }
+  ],
+  "goods": false,
+  "dates": [
+   "2026-05-07",
+   "2026-06-14",
+   "2026-07-14",
+   "2026-07-31"
+  ],
+  "reference": "Fees for maintenance of the defendant's production line under contract U-49/2026 of 7 May 2026, completed on 14 June 2026 and accepted by the defendant. Invoice INV/2026/5004 for EUR 12,301.00, due on 14 July 2026, remains unpaid."
+ },
+ "EPO-2026-1086": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "U-37/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "RE/2026/4002"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-24"
+   },
+   {
+    "kind": "date",
+    "value": "2026-07-08"
+   },
+   {
+    "kind": "amount",
+    "value": "23150.99"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-05-11",
+   "2026-06-24",
+   "2026-07-08",
+   "2026-08-02"
+  ],
+  "reference": "Supply of 67 LED lamps under contract U-37/2026 of 11 May 2026. The goods were delivered on 24 June 2026; invoice RE/2026/4002 for EUR 23,150.99, due on 8 July 2026, remains unpaid."
+ },
+ "EPO-2026-1090": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "K-55/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "F/2026/0851"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-29"
+   },
+   {
+    "kind": "date",
+    "value": "2026-08-13"
+   },
+   {
+    "kind": "amount",
+    "value": "36915.50"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-06-12",
+   "2026-06-29",
+   "2026-08-13",
+   "2026-08-24"
+  ],
+  "reference": "Supply of 150 steel beams under contract K-55/2026 of 12 June 2026. The goods were delivered on 29 June 2026; invoice F/2026/0851 for EUR 36,915.50, due on 13 August 2026, remains unpaid."
+ },
+ "EPO-2026-1093": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "C-54/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "F/2026/4027"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-28"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-12"
+   },
+   {
+    "kind": "amount",
+    "value": "31008.50"
+   }
+  ],
+  "goods": false,
+  "dates": [
+   "2026-03-09",
+   "2026-04-28",
+   "2026-05-12",
+   "2026-06-17"
+  ],
+  "reference": "Fees for software development for the defendant's warehouse system under contract C-54/2026 of 9 March 2026, completed on 28 April 2026 and accepted by the defendant. Invoice F/2026/4027 for EUR 31,008.50, due on 12 May 2026, remains unpaid."
+ },
+ "EPO-2026-1095": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "U-25/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FA/2026/8459"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-11"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-10"
+   },
+   {
+    "kind": "amount",
+    "value": "19286.00"
+   }
+  ],
+  "goods": false,
+  "dates": [
+   "2026-04-17",
+   "2026-05-11",
+   "2026-06-10",
+   "2026-06-20"
+  ],
+  "reference": "Fees for software development for the defendant's warehouse system under contract U-25/2026 of 17 April 2026, completed on 11 May 2026 and accepted by the defendant. Invoice FA/2026/8459 for EUR 19,286.00, due on 10 June 2026, remains unpaid."
+ },
+ "EPO-2026-1098": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "S-76/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FA/2026/3589"
+   },
+   {
+    "kind": "date",
+    "value": "2026-07-09"
+   },
+   {
+    "kind": "date",
+    "value": "2026-07-23"
+   },
+   {
+    "kind": "amount",
+    "value": "9538.00"
+   }
+  ],
+  "goods": false,
+  "dates": [
+   "2026-05-15",
+   "2026-07-09",
+   "2026-07-23",
+   "2026-08-22"
+  ],
+  "reference": "Fees for software development for the defendant's warehouse system under contract S-76/2026 of 15 May 2026, completed on 9 July 2026 and accepted by the defendant. Invoice FA/2026/3589 for EUR 9,538.00, due on 23 July 2026, remains unpaid."
+ },
+ "EPO-2026-1104": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "V-53/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "INV/2026/3546"
+   },
+   {
+    "kind": "date",
+    "value": "2026-07-05"
+   },
+   {
+    "kind": "date",
+    "value": "2026-08-19"
+   },
+   {
+    "kind": "amount",
+    "value": "17491.99"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-06-13",
+   "2026-07-05",
+   "2026-08-19",
+   "2026-09-05"
+  ],
+  "reference": "Supply of 74 steel beams under contract V-53/2026 of 13 June 2026. The goods were delivered on 5 July 2026; invoice INV/2026/3546 for EUR 17,491.99, due on 19 August 2026, remains unpaid."
+ },
+ "EPO-2026-1106": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "U-34/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FA/2026/7189"
+   },
+   {
+    "kind": "date",
+    "value": "2026-03-05"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-04"
+   },
+   {
+    "kind": "amount",
+    "value": "40800.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-01-08",
+   "2026-03-05",
+   "2026-05-04",
+   "2026-05-30"
+  ],
+  "reference": "Supply of 68 steel beams under contract U-34/2026 of 8 January 2026. The goods were delivered on 5 March 2026; invoice FA/2026/7189 for EUR 40,800.00, due on 4 May 2026, remains unpaid."
+ },
+ "EPO-2026-1108": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "V-28/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "RE/2026/4998"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-01"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-16"
+   },
+   {
+    "kind": "amount",
+    "value": "36996.50"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-02-05",
+   "2026-04-01",
+   "2026-05-16",
+   "2026-05-29"
+  ],
+  "reference": "Supply of 281 car tyres under contract V-28/2026 of 5 February 2026. The goods were delivered on 1 April 2026; invoice RE/2026/4998 for EUR 36,996.50, due on 16 May 2026, remains unpaid."
+ },
+ "EPO-2026-1110": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "K-78/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "INV/2026/8757"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-13"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-27"
+   },
+   {
+    "kind": "amount",
+    "value": "35418.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-02-26",
+   "2026-04-13",
+   "2026-04-27",
+   "2026-06-04"
+  ],
+  "reference": "Supply of 128 laptops under contract K-78/2026 of 26 February 2026. The goods were delivered on 13 April 2026; invoice INV/2026/8757 for EUR 35,418.00, due on 27 April 2026, remains unpaid."
+ },
+ "EPO-2026-1111": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "U-59/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "F/2026/0416"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-23"
+   },
+   {
+    "kind": "date",
+    "value": "2026-07-07"
+   },
+   {
+    "kind": "amount",
+    "value": "11351.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-05-19",
+   "2026-06-23",
+   "2026-07-07",
+   "2026-08-07"
+  ],
+  "reference": "Supply of 141 car tyres under contract U-59/2026 of 19 May 2026. The goods were delivered on 23 June 2026; invoice F/2026/0416 for EUR 11,351.00, due on 7 July 2026, remains unpaid."
+ },
+ "EPO-2026-1112": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "U-82/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "INV/2026/0762"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-27"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-11"
+   },
+   {
+    "kind": "amount",
+    "value": "10302.50"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-02-27",
+   "2026-04-27",
+   "2026-05-11",
+   "2026-06-14"
+  ],
+  "reference": "Supply of 136 laptops under contract U-82/2026 of 27 February 2026. The goods were delivered on 27 April 2026; invoice INV/2026/0762 for EUR 10,302.50, due on 11 May 2026, remains unpaid."
+ },
+ "EPO-2026-1113": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "C-69/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FA/2026/1256"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-12"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-27"
+   },
+   {
+    "kind": "amount",
+    "value": "3868.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-02-17",
+   "2026-04-12",
+   "2026-05-27",
+   "2026-07-01"
+  ],
+  "reference": "Supply of 277 office chairs under contract C-69/2026 of 17 February 2026. The goods were delivered on 12 April 2026; invoice FA/2026/1256 for EUR 3,868.00, due on 27 May 2026, remains unpaid."
+ },
+ "EPO-2026-1115": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "U-38/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FV/2026/1733"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-23"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-07"
+   },
+   {
+    "kind": "amount",
+    "value": "40294.99"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-02-23",
+   "2026-04-23",
+   "2026-06-07",
+   "2026-07-01"
+  ],
+  "reference": "Supply of 246 car tyres under contract U-38/2026 of 23 February 2026. The goods were delivered on 23 April 2026; invoice FV/2026/1733 for EUR 40,294.99, due on 7 June 2026, remains unpaid."
+ },
+ "EPO-2026-1117": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "S-21/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "INV/2026/7385"
+   },
+   {
+    "kind": "date",
+    "value": "2026-03-26"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-09"
+   },
+   {
+    "kind": "amount",
+    "value": "38994.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-01-28",
+   "2026-03-26",
+   "2026-04-09",
+   "2026-05-09"
+  ],
+  "reference": "Supply of 91 laptops under contract S-21/2026 of 28 January 2026. The goods were delivered on 26 March 2026; invoice INV/2026/7385 for EUR 38,994.00, due on 9 April 2026, remains unpaid."
+ },
+ "EPO-2026-1118": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "C-49/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FA/2026/8951"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-23"
+   },
+   {
+    "kind": "date",
+    "value": "2026-07-07"
+   },
+   {
+    "kind": "amount",
+    "value": "26897.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-06-06",
+   "2026-06-23",
+   "2026-07-07",
+   "2026-07-28"
+  ],
+  "reference": "Supply of 143 car tyres under contract C-49/2026 of 6 June 2026. The goods were delivered on 23 June 2026; invoice FA/2026/8951 for EUR 26,897.00, due on 7 July 2026, remains unpaid."
+ },
+ "EPO-2026-1119": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "C-82/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FA/2026/6228"
+   },
+   {
+    "kind": "date",
+    "value": "2026-03-19"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-18"
+   },
+   {
+    "kind": "amount",
+    "value": "31603.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-02-10",
+   "2026-03-19",
+   "2026-05-18",
+   "2026-06-06"
+  ],
+  "reference": "Supply of 260 LED lamps under contract C-82/2026 of 10 February 2026. The goods were delivered on 19 March 2026; invoice FA/2026/6228 for EUR 31,603.00, due on 18 May 2026, remains unpaid."
+ },
+ "EPO-2026-1122": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "S-88/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FV/2026/1524"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-05"
+   },
+   {
+    "kind": "date",
+    "value": "2026-07-20"
+   },
+   {
+    "kind": "amount",
+    "value": "9645.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-05-19",
+   "2026-06-05",
+   "2026-07-20",
+   "2026-08-22"
+  ],
+  "reference": "Supply of 398 LED lamps under contract S-88/2026 of 19 May 2026. The goods were delivered on 5 June 2026; invoice FV/2026/1524 for EUR 9,645.00, due on 20 July 2026, remains unpaid."
+ },
+ "EPO-2026-1126": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "S-59/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "F/2026/3915"
+   },
+   {
+    "kind": "date",
+    "value": "2026-07-22"
+   },
+   {
+    "kind": "date",
+    "value": "2026-08-21"
+   },
+   {
+    "kind": "amount",
+    "value": "12825.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-05-29",
+   "2026-07-22",
+   "2026-08-21",
+   "2026-09-18"
+  ],
+  "reference": "Supply of 130 LED lamps under contract S-59/2026 of 29 May 2026. The goods were delivered on 22 July 2026; invoice F/2026/3915 for EUR 12,825.00, due on 21 August 2026, remains unpaid."
+ },
+ "EPO-2026-1127": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "K-53/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FA/2026/0876"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-16"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-30"
+   },
+   {
+    "kind": "amount",
+    "value": "28087.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-05-11",
+   "2026-06-16",
+   "2026-06-30",
+   "2026-08-06"
+  ],
+  "reference": "Supply of 370 steel beams under contract K-53/2026 of 11 May 2026. The goods were delivered on 16 June 2026; invoice FA/2026/0876 for EUR 28,087.00, due on 30 June 2026, remains unpaid."
+ },
+ "EPO-2026-1132": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "U-75/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "F/2026/4989"
+   },
+   {
+    "kind": "date",
+    "value": "2026-07-14"
+   },
+   {
+    "kind": "date",
+    "value": "2026-09-12"
+   },
+   {
+    "kind": "amount",
+    "value": "37273.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-05-30",
+   "2026-07-14",
+   "2026-09-12",
+   "2026-10-13"
+  ],
+  "reference": "Supply of 14 office chairs under contract U-75/2026 of 30 May 2026. The goods were delivered on 14 July 2026; invoice F/2026/4989 for EUR 37,273.00, due on 12 September 2026, remains unpaid."
+ },
+ "EPO-2026-1134": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "C-63/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "RE/2026/4890"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-05"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-19"
+   },
+   {
+    "kind": "amount",
+    "value": "32157.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-05-07",
+   "2026-06-05",
+   "2026-06-19",
+   "2026-07-23"
+  ],
+  "reference": "Supply of 185 car tyres under contract C-63/2026 of 7 May 2026. The goods were delivered on 5 June 2026; invoice RE/2026/4890 for EUR 32,157.00, due on 19 June 2026, remains unpaid."
+ },
+ "EPO-2026-1139": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "S-71/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "INV/2026/0890"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-05"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-19"
+   },
+   {
+    "kind": "amount",
+    "value": "1215.50"
+   }
+  ],
+  "goods": false,
+  "dates": [
+   "2026-03-18",
+   "2026-04-05",
+   "2026-04-19",
+   "2026-05-26"
+  ],
+  "reference": "Fees for freight transport of the defendant's goods to Vilnius under contract S-71/2026 of 18 March 2026, completed on 5 April 2026 and accepted by the defendant. Invoice INV/2026/0890 for EUR 1,215.50, due on 19 April 2026, remains unpaid."
+ },
+ "EPO-2026-1140": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "S-87/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "F/2026/9069"
+   },
+   {
+    "kind": "date",
+    "value": "2026-03-04"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-03"
+   },
+   {
+    "kind": "amount",
+    "value": "13833.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-02-17",
+   "2026-03-04",
+   "2026-04-03",
+   "2026-05-01"
+  ],
+  "reference": "Supply of 124 car tyres under contract S-87/2026 of 17 February 2026. The goods were delivered on 4 March 2026; invoice F/2026/9069 for EUR 13,833.00, due on 3 April 2026, remains unpaid."
+ },
+ "EPO-2026-1141": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "K-50/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "F/2026/9283"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-11"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-25"
+   },
+   {
+    "kind": "amount",
+    "value": "29070.99"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-05-24",
+   "2026-06-11",
+   "2026-06-25",
+   "2026-07-17"
+  ],
+  "reference": "Supply of 34 office chairs under contract K-50/2026 of 24 May 2026. The goods were delivered on 11 June 2026; invoice F/2026/9283 for EUR 29,070.99, due on 25 June 2026, remains unpaid."
+ },
+ "EPO-2026-1142": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "K-64/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "RE/2026/5099"
+   },
+   {
+    "kind": "date",
+    "value": "2026-02-10"
+   },
+   {
+    "kind": "date",
+    "value": "2026-03-12"
+   },
+   {
+    "kind": "amount",
+    "value": "20983.99"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-01-17",
+   "2026-02-10",
+   "2026-03-12",
+   "2026-04-08"
+  ],
+  "reference": "Supply of 238 laptops under contract K-64/2026 of 17 January 2026. The goods were delivered on 10 February 2026; invoice RE/2026/5099 for EUR 20,983.99, due on 12 March 2026, remains unpaid."
+ },
+ "EPO-2026-1147": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "S-51/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "RE/2026/4362"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-18"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-01"
+   },
+   {
+    "kind": "amount",
+    "value": "27805.50"
+   }
+  ],
+  "goods": false,
+  "dates": [
+   "2026-04-10",
+   "2026-05-18",
+   "2026-06-01",
+   "2026-07-02"
+  ],
+  "reference": "Fees for maintenance of the defendant's production line under contract S-51/2026 of 10 April 2026, completed on 18 May 2026 and accepted by the defendant. Invoice RE/2026/4362 for EUR 27,805.50, due on 1 June 2026, remains unpaid."
+ },
+ "EPO-2026-1148": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "S-34/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FV/2026/9456"
+   },
+   {
+    "kind": "date",
+    "value": "2026-07-16"
+   },
+   {
+    "kind": "date",
+    "value": "2026-08-30"
+   },
+   {
+    "kind": "amount",
+    "value": "5120.99"
+   }
+  ],
+  "goods": false,
+  "dates": [
+   "2026-06-30",
+   "2026-07-16",
+   "2026-08-30",
+   "2026-09-25"
+  ],
+  "reference": "Fees for software development for the defendant's warehouse system under contract S-34/2026 of 30 June 2026, completed on 16 July 2026 and accepted by the defendant. Invoice FV/2026/9456 for EUR 5,120.99, due on 30 August 2026, remains unpaid."
+ },
+ "EPO-2026-1150": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "S-84/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FA/2026/6208"
+   },
+   {
+    "kind": "date",
+    "value": "2026-08-09"
+   },
+   {
+    "kind": "date",
+    "value": "2026-09-23"
+   },
+   {
+    "kind": "amount",
+    "value": "36612.00"
+   }
+  ],
+  "goods": false,
+  "dates": [
+   "2026-07-25",
+   "2026-08-09",
+   "2026-09-23",
+   "2026-10-21"
+  ],
+  "reference": "Fees for software development for the defendant's warehouse system under contract S-84/2026 of 25 July 2026, completed on 9 August 2026 and accepted by the defendant. Invoice FA/2026/6208 for EUR 36,612.00, due on 23 September 2026, remains unpaid."
+ },
+ "EPO-2026-1156": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "S-66/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "INV/2026/8271"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-06"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-20"
+   },
+   {
+    "kind": "amount",
+    "value": "11852.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-04-08",
+   "2026-06-06",
+   "2026-06-20",
+   "2026-07-06"
+  ],
+  "reference": "Supply of 153 pallets of pine timber under contract S-66/2026 of 8 April 2026. The goods were delivered on 6 June 2026; invoice INV/2026/8271 for EUR 11,852.00, due on 20 June 2026, remains unpaid."
+ },
+ "EPO-2026-1157": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "V-50/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FA/2026/2315"
+   },
+   {
+    "kind": "date",
+    "value": "2026-03-27"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-11"
+   },
+   {
+    "kind": "amount",
+    "value": "30234.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-02-13",
+   "2026-03-27",
+   "2026-05-11",
+   "2026-05-27"
+  ],
+  "reference": "Supply of 40 car tyres under contract V-50/2026 of 13 February 2026. The goods were delivered on 27 March 2026; invoice FA/2026/2315 for EUR 30,234.00, due on 11 May 2026, remains unpaid."
+ },
+ "EPO-2026-1159": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "V-42/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "RE/2026/3559"
+   },
+   {
+    "kind": "date",
+    "value": "2026-02-06"
+   },
+   {
+    "kind": "date",
+    "value": "2026-03-08"
+   },
+   {
+    "kind": "amount",
+    "value": "41593.99"
+   }
+  ],
+  "goods": false,
+  "dates": [
+   "2025-12-12",
+   "2026-02-06",
+   "2026-03-08",
+   "2026-03-23"
+  ],
+  "reference": "Fees for maintenance of the defendant's production line under contract V-42/2026 of 12 December 2025, completed on 6 February 2026 and accepted by the defendant. Invoice RE/2026/3559 for EUR 41,593.99, due on 8 March 2026, remains unpaid."
+ },
+ "EPO-2026-1160": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "U-98/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FA/2026/9947"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-26"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-25"
+   },
+   {
+    "kind": "amount",
+    "value": "7587.50"
+   }
+  ],
+  "goods": false,
+  "dates": [
+   "2026-05-04",
+   "2026-05-26",
+   "2026-06-25",
+   "2026-07-13"
+  ],
+  "reference": "Fees for freight transport of the defendant's goods to Vilnius under contract U-98/2026 of 4 May 2026, completed on 26 May 2026 and accepted by the defendant. Invoice FA/2026/9947 for EUR 7,587.50, due on 25 June 2026, remains unpaid."
+ },
+ "EPO-2026-1162": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "K-85/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "F/2026/2391"
+   },
+   {
+    "kind": "date",
+    "value": "2026-02-04"
+   },
+   {
+    "kind": "date",
+    "value": "2026-03-21"
+   },
+   {
+    "kind": "amount",
+    "value": "46078.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-01-25",
+   "2026-02-04",
+   "2026-03-21",
+   "2026-04-09"
+  ],
+  "reference": "Supply of 319 car tyres under contract K-85/2026 of 25 January 2026. The goods were delivered on 4 February 2026; invoice F/2026/2391 for EUR 46,078.00, due on 21 March 2026, remains unpaid."
+ },
+ "EPO-2026-1170": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "S-48/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FA/2026/9186"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-08"
+   },
+   {
+    "kind": "date",
+    "value": "2026-08-07"
+   },
+   {
+    "kind": "amount",
+    "value": "4567.99"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-04-15",
+   "2026-06-08",
+   "2026-08-07",
+   "2026-08-18"
+  ],
+  "reference": "Supply of 393 pallets of pine timber under contract S-48/2026 of 15 April 2026. The goods were delivered on 8 June 2026; invoice FA/2026/9186 for EUR 4,567.99, due on 7 August 2026, remains unpaid."
+ },
+ "EPO-2026-1172": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "C-43/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FV/2026/2615"
+   },
+   {
+    "kind": "date",
+    "value": "2026-03-22"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-05"
+   },
+   {
+    "kind": "amount",
+    "value": "40696.99"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-02-17",
+   "2026-03-22",
+   "2026-04-05",
+   "2026-05-05"
+  ],
+  "reference": "Supply of 237 LED lamps under contract C-43/2026 of 17 February 2026. The goods were delivered on 22 March 2026; invoice FV/2026/2615 for EUR 40,696.99, due on 5 April 2026, remains unpaid."
+ },
+ "EPO-2026-1174": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "V-61/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "INV/2026/6213"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-27"
+   },
+   {
+    "kind": "date",
+    "value": "2026-07-11"
+   },
+   {
+    "kind": "amount",
+    "value": "34524.99"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-05-20",
+   "2026-06-27",
+   "2026-07-11",
+   "2026-07-22"
+  ],
+  "reference": "Supply of 326 pallets of pine timber under contract V-61/2026 of 20 May 2026. The goods were delivered on 27 June 2026; invoice INV/2026/6213 for EUR 34,524.99, due on 11 July 2026, remains unpaid."
+ },
+ "EPO-2026-1176": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "V-60/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "F/2026/6927"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-16"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-15"
+   },
+   {
+    "kind": "amount",
+    "value": "41039.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-03-31",
+   "2026-04-16",
+   "2026-06-15",
+   "2026-07-20"
+  ],
+  "reference": "Supply of 44 steel beams under contract V-60/2026 of 31 March 2026. The goods were delivered on 16 April 2026; invoice F/2026/6927 for EUR 41,039.00, due on 15 June 2026, remains unpaid."
+ },
+ "EPO-2026-1178": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "U-97/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "FV/2026/8548"
+   },
+   {
+    "kind": "date",
+    "value": "2026-03-10"
+   },
+   {
+    "kind": "date",
+    "value": "2026-03-24"
+   },
+   {
+    "kind": "amount",
+    "value": "29440.99"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-02-18",
+   "2026-03-10",
+   "2026-03-24",
+   "2026-04-29"
+  ],
+  "reference": "Supply of 310 LED lamps under contract U-97/2026 of 18 February 2026. The goods were delivered on 10 March 2026; invoice FV/2026/8548 for EUR 29,440.99, due on 24 March 2026, remains unpaid."
+ },
+ "EPO-2026-1186": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "K-74/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "F/2026/0757"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-06"
+   },
+   {
+    "kind": "date",
+    "value": "2026-07-06"
+   },
+   {
+    "kind": "amount",
+    "value": "46173.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-04-13",
+   "2026-06-06",
+   "2026-07-06",
+   "2026-08-02"
+  ],
+  "reference": "Supply of 340 laptops under contract K-74/2026 of 13 April 2026. The goods were delivered on 6 June 2026; invoice F/2026/0757 for EUR 46,173.00, due on 6 July 2026, remains unpaid."
+ },
+ "EPO-2026-1187": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "C-76/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "INV/2026/1728"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-03"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-02"
+   },
+   {
+    "kind": "amount",
+    "value": "27722.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-04-08",
+   "2026-05-03",
+   "2026-06-02",
+   "2026-06-13"
+  ],
+  "reference": "Supply of 97 office chairs under contract C-76/2026 of 8 April 2026. The goods were delivered on 3 May 2026; invoice INV/2026/1728 for EUR 27,722.00, due on 2 June 2026, remains unpaid."
+ },
+ "EPO-2026-1189": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "K-92/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "F/2026/9528"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-03"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-03"
+   },
+   {
+    "kind": "amount",
+    "value": "12708.99"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-02-06",
+   "2026-04-03",
+   "2026-05-03",
+   "2026-05-20"
+  ],
+  "reference": "Supply of 350 pallets of pine timber under contract K-92/2026 of 6 February 2026. The goods were delivered on 3 April 2026; invoice F/2026/9528 for EUR 12,708.99, due on 3 May 2026, remains unpaid."
+ },
+ "EPO-2026-1190": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "S-49/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "F/2026/6976"
+   },
+   {
+    "kind": "date",
+    "value": "2026-07-15"
+   },
+   {
+    "kind": "date",
+    "value": "2026-08-14"
+   },
+   {
+    "kind": "amount",
+    "value": "8472.99"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-06-14",
+   "2026-07-15",
+   "2026-08-14",
+   "2026-09-17"
+  ],
+  "reference": "Supply of 13 LED lamps under contract S-49/2026 of 14 June 2026. The goods were delivered on 15 July 2026; invoice F/2026/6976 for EUR 8,472.99, due on 14 August 2026, remains unpaid."
+ },
+ "EPO-2026-1193": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "S-38/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "INV/2026/9011"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-09"
+   },
+   {
+    "kind": "date",
+    "value": "2026-06-08"
+   },
+   {
+    "kind": "amount",
+    "value": "17135.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-04-24",
+   "2026-05-09",
+   "2026-06-08",
+   "2026-07-10"
+  ],
+  "reference": "Supply of 194 LED lamps under contract S-38/2026 of 24 April 2026. The goods were delivered on 9 May 2026; invoice INV/2026/9011 for EUR 17,135.00, due on 8 June 2026, remains unpaid."
+ },
+ "EPO-2026-1195": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "V-27/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "RE/2026/4152"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-26"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-26"
+   },
+   {
+    "kind": "amount",
+    "value": "3909.99"
+   }
+  ],
+  "goods": false,
+  "dates": [
+   "2026-03-23",
+   "2026-04-26",
+   "2026-05-26",
+   "2026-06-06"
+  ],
+  "reference": "Fees for maintenance of the defendant's production line under contract V-27/2026 of 23 March 2026, completed on 26 April 2026 and accepted by the defendant. Invoice RE/2026/4152 for EUR 3,909.99, due on 26 May 2026, remains unpaid."
+ },
+ "EPO-2026-1196": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "S-28/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "RE/2026/2840"
+   },
+   {
+    "kind": "date",
+    "value": "2026-03-18"
+   },
+   {
+    "kind": "date",
+    "value": "2026-04-17"
+   },
+   {
+    "kind": "amount",
+    "value": "22094.00"
+   }
+  ],
+  "goods": false,
+  "dates": [
+   "2026-01-20",
+   "2026-03-18",
+   "2026-04-17",
+   "2026-04-29"
+  ],
+  "reference": "Fees for software development for the defendant's warehouse system under contract S-28/2026 of 20 January 2026, completed on 18 March 2026 and accepted by the defendant. Invoice RE/2026/2840 for PLN 22,094.00, due on 17 April 2026, remains unpaid."
+ },
+ "EPO-2026-1198": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "U-57/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "INV/2026/5301"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-06"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-20"
+   },
+   {
+    "kind": "amount",
+    "value": "35845.00"
+   }
+  ],
+  "goods": true,
+  "dates": [
+   "2026-04-08",
+   "2026-05-06",
+   "2026-05-20",
+   "2026-06-14"
+  ],
+  "reference": "Supply of 29 car tyres under contract U-57/2026 of 8 April 2026. The goods were delivered on 6 May 2026; invoice INV/2026/5301 for EUR 35,845.00, due on 20 May 2026, remains unpaid."
+ },
+ "EPO-2026-1199": {
+  "facts": [
+   {
+    "kind": "reference",
+    "value": "S-14/2026"
+   },
+   {
+    "kind": "reference",
+    "value": "INV/2026/4977"
+   },
+   {
+    "kind": "date",
+    "value": "2026-03-16"
+   },
+   {
+    "kind": "date",
+    "value": "2026-05-15"
+   },
+   {
+    "kind": "amount",
+    "value": "46948.00"
+   }
+  ],
+  "goods": false,
+  "dates": [
+   "2026-01-27",
+   "2026-03-16",
+   "2026-05-15",
+   "2026-06-18"
+  ],
+  "reference": "Fees for maintenance of the defendant's production line under contract S-14/2026 of 27 January 2026, completed on 16 March 2026 and accepted by the defendant. Invoice INV/2026/4977 for EUR 46,948.00, due on 15 May 2026, remains unpaid."
+ }
+}

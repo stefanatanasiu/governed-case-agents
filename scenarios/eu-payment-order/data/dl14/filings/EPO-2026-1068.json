@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1068",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "en",
+  "claimant": {
+    "name": "UAB Nemuno Technika",
+    "address": "Pavyzdžių g. 3, LT-44280 Kaunas",
+    "country": "LT"
+  },
+  "defendant": {
+    "name": "UAB Dzūkijos Medis",
+    "address": "Bandomoji g. 7, LT-62100 Alytus",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "36887.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "6",
+    "basis": null,
+    "from_date": "2026-08-03"
+  },
+  "claim_description": "Supply of 353 LED lamps under contract U-20/2026 of 13 May 2026. The goods were delivered on 3 July 2026; invoice FA/2026/5598 for EUR 36,887.00, due on 2 August 2026, remains unpaid.",
+  "evidence_description": "Contract U-20/2026, invoice FA/2026/5598, delivery note DN-5091 and the reminder of 20 August 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-09-22"
+}

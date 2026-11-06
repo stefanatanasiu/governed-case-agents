@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1142",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "fr",
+  "claimant": {
+    "name": "Loire Équipements SARL",
+    "address": "12 rue de l'Exemple, 44000 Nantes",
+    "country": "FR"
+  },
+  "defendant": {
+    "name": "UAB Aukštaitijos Maistas",
+    "address": "Pavyzdžių g. 22, LT-35100 Panevėžys",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "20983.99",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "8",
+    "basis": null,
+    "from_date": "2026-03-13"
+  },
+  "claim_description": "Livraison de 238 ordinateurs portables en vertu du contrat n° K-64/2026 du 17 janvier 2026. Les marchandises ont été livrées le 10 février 2026 ; la facture RE/2026/5099 de 20 983,99 EUR, échue le 12 mars 2026, reste impayée.",
+  "evidence_description": "Contrat n° K-64/2026, facture RE/2026/5099, bon de livraison WZ-9228 et mise en demeure du 8 avril 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-08-16"
+}

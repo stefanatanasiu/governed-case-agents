@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1151",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Mazury Logistyka Sp. z o.o.",
+    "address": "",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Vilniaus Biuras",
+    "address": "Pavyzdžių g. 41, LT-03100 Vilnius",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "16365.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-06-30"
+  },
+  "claim_description": "Sprzedaż 122 krzeseł biurowych na podstawie umowy nr S-12/2026 z dnia 21 kwietnia 2026 r.. Towar dostarczono 15 maja 2026 r., a faktura RE/2026/4986 na kwotę 16 365,00 EUR, płatna do 29 czerwca 2026 r., pozostaje niezapłacona.",
+  "evidence_description": "Umowa nr S-12/2026, faktura RE/2026/4986, dowód dostawy LS-3359 oraz wezwanie do zapłaty z 23 lipca 2026 r..",
+  "declaration_signed": true,
+  "signed_on": "2026-10-11"
+}

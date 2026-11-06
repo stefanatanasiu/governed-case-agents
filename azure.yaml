@@ -1,0 +1,20 @@
+# Azure Developer CLI: `azd up` provisions infra/ and deploys the console (WP-03). The image is built remotely in the
+# deployment's container registry, so no local Docker is needed.
+name: governed-case-agents
+metadata:
+  template: governed-case-agents@0.1.0
+services:
+  console:
+    project: .
+    language: python
+    host: containerapp
+    docker:
+      path: Dockerfile
+      remoteBuild: true
+hooks:
+  # Sign-in for the console: a Microsoft Entra app registration and Container Apps authentication (ADR-011).
+  postprovision:
+    shell: pwsh
+    run: ./infra/hooks/postprovision.ps1
+    interactive: false
+    continueOnError: false

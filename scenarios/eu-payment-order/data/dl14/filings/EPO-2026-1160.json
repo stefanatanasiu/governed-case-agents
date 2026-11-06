@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1160",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Odra Chemia S.A.",
+    "address": "ul. Wzorcowa 3, 50-001 Wrocław",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Kuršių Logistika",
+    "address": "Bandomoji g. 4, LT-91100 Klaipėda",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "06 - choice of court agreed by the parties",
+  "principal_amount": "7587.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "9",
+    "basis": null,
+    "from_date": "2026-06-26"
+  },
+  "claim_description": "Wynagrodzenie za transport towarów pozwanego do Wilna na podstawie umowy nr U-98/2026 z dnia 4 maja 2026 r., wykonane 26 maja 2026 r. i odebrane przez pozwanego. Faktura FA/2026/9947 na kwotę 7 587,50 EUR, płatna do 25 czerwca 2026 r., pozostaje niezapłacona.",
+  "evidence_description": "Umowa nr U-98/2026, faktura FA/2026/9947, dowód dostawy DN-7676 oraz wezwanie do zapłaty z 13 lipca 2026 r..",
+  "declaration_signed": true,
+  "signed_on": "2026-08-17"
+}

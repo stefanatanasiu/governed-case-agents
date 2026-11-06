@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1093",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "en",
+  "claimant": {
+    "name": "Cork Analytics Ltd",
+    "address": "22 Model Street, Cork, T12 X000",
+    "country": "IE"
+  },
+  "defendant": {
+    "name": "UAB Aukštaitijos Maistas",
+    "address": "Pavyzdžių g. 22, LT-35100 Panevėžys",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "31008.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-05-13"
+  },
+  "claim_description": "Fees for software development for the defendant's warehouse system under contract C-54/2026 of 9 March 2026, completed on 28 April 2026 and accepted by the defendant. Invoice F/2026/4027 for EUR 31,008.50, due on 12 May 2026, remains unpaid.",
+  "evidence_description": "Contract C-54/2026, invoice F/2026/4027, delivery note BL-5473 and the reminder of 17 June 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-09-11"
+}

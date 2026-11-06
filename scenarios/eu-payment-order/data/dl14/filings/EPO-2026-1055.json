@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1055",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "lv",
+  "claimant": {
+    "name": "SIA Gauja Pārtika",
+    "address": "Parauga iela 21, Sigulda, LV-2150",
+    "country": "LV"
+  },
+  "defendant": {
+    "name": "UAB Žemaitijos Transportas",
+    "address": "Pavyzdžių g. 30, LT-76100 Šiauliai",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "06 - choice of court agreed by the parties",
+  "principal_amount": "19092.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-05-28"
+  },
+  "claim_description": "5 auto riepu piegāde saskaņā ar līgumu Nr. U-23/2026, kas noslēgts 2026. gada 15. martā. Prece piegādāta 2026. gada 28. martā; rēķins INV/2026/3618 par 19092,50 EUR, apmaksājams līdz 2026. gada 27. maijā, nav samaksāts.",
+  "evidence_description": "Līgums Nr. U-23/2026, rēķins INV/2026/3618, pavadzīme DN-2535 un atgādinājums par maksājumu 2026. gada 14. jūnijā.",
+  "declaration_signed": false,
+  "signed_on": "2026-08-09"
+}

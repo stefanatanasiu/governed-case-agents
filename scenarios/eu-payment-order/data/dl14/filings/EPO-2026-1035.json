@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1035",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "en",
+  "claimant": {
+    "name": "Liffey Freight Ltd",
+    "address": "14 Example Quay, Dublin 1, D01 X000",
+    "country": "IE"
+  },
+  "defendant": {
+    "name": "UAB Dzūkijos Medis",
+    "address": "Bandomoji g. 7, LT-62100 Alytus",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "25659.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-03-26"
+  },
+  "claim_description": "Supply of 223 office chairs under contract K-38/2026 of 13 January 2026. The goods were delivered on 11 March 2026; invoice FA/2026/5319 for EUR 25,659.00, due on 25 March 2026, remains unpaid.",
+  "evidence_description": "We hold all the relevant papers and will produce them if the court asks.",
+  "declaration_signed": true,
+  "signed_on": "2026-09-04"
+}

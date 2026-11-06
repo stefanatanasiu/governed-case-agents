@@ -22,6 +22,7 @@ from agent_framework import Agent, tool
 from pydantic import BaseModel, Field, ValidationError
 
 from ...core.middleware import PolicyEnforcementMiddleware
+from ...llm.answers import json_object
 from .agent import spotlight
 from .allocation import judge_label
 
@@ -217,11 +218,8 @@ def verify_draft(answer: DraftAnswer, document: Mapping[str, Any], rules: OrderR
 
 
 def parse_answer(text: str, case_id: str) -> DraftAnswer:
-    match = re.search(r"\{.*\}", text or "", re.S)
-    if not match:
-        raise ValueError("the answer contains no JSON object")
     try:
-        answer = DraftAnswer.model_validate_json(match.group(0))
+        answer = DraftAnswer.model_validate_json(json_object(text))
     except ValidationError as exc:
         raise ValueError(f"the answer does not match the order schema ({exc.error_count()} error(s))") from exc
     if answer.case_id != case_id:
@@ -230,12 +228,9 @@ def parse_answer(text: str, case_id: str) -> DraftAnswer:
 
 
 def parse_issues(text: str) -> list[str]:
-    match = re.search(r"\{.*\}", text or "", re.S)
-    if not match:
-        return ["the critic's answer could not be read"]
     try:
-        issues = json.loads(match.group(0)).get("issues", [])
-    except (json.JSONDecodeError, AttributeError):
+        issues = json.loads(json_object(text)).get("issues", [])
+    except (ValueError, AttributeError):
         return ["the critic's answer could not be read"]
     return [str(issue) for issue in issues if str(issue).strip()]
 

@@ -1449,7 +1449,8 @@ class Scheduling(Executor):
             offer = counterparties.offer_for(case_id, party, rules, number, public, respond_by)
             if firm:
                 with telemetry.step(f"counterparty {firm}", **{"gca.case_id": case_id, "gca.party": party}):
-                    answer = await counterparties.ask_firm(rt.client, rt.model_id, firm, rt.calendars, rules, offer)
+                    answer = await counterparties.ask_firm(rt.client, rt.model_id, firm, rt.calendars, rules, offer,
+                                                           rt.remote_firms)
                 await self._record(case_id, party, {**answer, "offer": offer})
             else:
                 rt.store.send(case_id, "hearing_offer", {"to": party, **offer},
@@ -1472,14 +1473,17 @@ class Scheduling(Executor):
         answers = answer.get("answers") or {}
         who = answer.get("firm_name") or "the parties' portal"
         free = sum(1 for a in answers.values() if a.get("available"))
+        via = (f"{who}, by A2A over HTTP with its signature verified" if answer.get("transport") == "a2a-http"
+               else who)
         rt.audit.append(case_id, "hearing.answered",
                         actor={"kind": "external", "id": answer.get("firm") or party, "role": f"{party}'s side"},
                         versions=rt.versions(SCHEDULING_ID), party_visible=True,
-                        summary=(f"The {party} answered through {who}: available for {free} of the offered slots."
+                        summary=(f"The {party} answered through {via}: available for {free} of the offered slots."
                                  if not answer.get("error") else f"The {party}'s answer could not be used: "
                                                                  f"{answer['error']}."),
                         details={"party": party, "channel": answer.get("channel"), "firm": answer.get("firm"),
-                                 "answers": answers, "request_id": answer.get("request_id")})
+                                 "answers": answers, "request_id": answer.get("request_id"),
+                                 "transport": answer.get("transport"), "signed": answer.get("signed")})
         if checked.get("flagged"):
             rt.audit.append(case_id, "security.flagged", actor=screening.GATE_ACTOR,
                             versions=rt.versions(SCHEDULING_ID), decision="flag",

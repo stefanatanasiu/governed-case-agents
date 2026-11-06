@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1165",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "de",
+  "claimant": {
+    "name": "Elbtal Maschinen GmbH",
+    "address": "Musterstraße 12, 01067 Dresden",
+    "country": "DE"
+  },
+  "defendant": {
+    "name": "UAB Vilniaus Biuras",
+    "address": "Pavyzdžių g. 41, LT-03100 Vilnius",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "06 - choice of court agreed by the parties",
+  "principal_amount": "15049.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-06-12"
+  },
+  "claim_description": "Vergütung für Wartung der Produktionslinie des Beklagten gemäß Vertrag Nr. S-89/2026 vom 12. April 2026, abgeschlossen am 27. April 2026 und vom Beklagten abgenommen. Die Rechnung F/2026/5871 über 15.049,50 EUR, fällig am 11. Juni 2026, ist unbezahlt.",
+  "evidence_description": "Unterlagen werden auf Anfrage nachgereicht.",
+  "declaration_signed": true,
+  "signed_on": "2026-08-17"
+}

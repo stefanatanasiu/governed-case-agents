@@ -22,8 +22,10 @@ from typing import Any, Protocol
 from .entra import BearerToken
 
 TOKEN = re.compile(r"\d[\d/.-]*\d|\d")
-# A number written with thousands separators, such as 4 800 or 4,800.00, compared as its digits alone.
+# An amount written with thousands separators, such as 4 800 or 4,800.00, or with only a decimal mark, such as
+# 37892,99, compared as its digits alone: a translation may add or drop the separators without changing the amount.
 SEPARATED = re.compile(r"(?<![\d/])\d{1,3}(?:[ \u00a0\u202f,.]\d{3})+(?:[.,]\d{1,2})?(?![\d/])")
+DECIMAL = re.compile(r"(?<![\d/.,])\d+[.,]\d{2}(?![\d/.,])")
 
 
 class TranslatorUnavailable(RuntimeError):
@@ -105,7 +107,10 @@ def with_glossary(text: str, glossary: Mapping[str, str]) -> tuple[str, dict[str
 
 
 def numbers(text: str) -> set[str]:
-    return set(TOKEN.findall(SEPARATED.sub(lambda m: re.sub(r"\D", "", m.group(0)), text)))
+    def digits(match: re.Match[str]) -> str:
+        return re.sub(r"\D", "", match.group(0))
+
+    return set(TOKEN.findall(DECIMAL.sub(digits, SEPARATED.sub(digits, text))))
 
 
 def check_translation(source: str, target: str, glossary_hits: Mapping[str, str],

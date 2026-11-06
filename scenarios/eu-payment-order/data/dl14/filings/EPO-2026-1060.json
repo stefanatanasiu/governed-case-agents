@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1060",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "en",
+  "claimant": {
+    "name": "Shannon Components Ltd",
+    "address": "3 Sample Road, Limerick, V94 X000",
+    "country": "IE"
+  },
+  "defendant": {
+    "name": "UAB Dzūkijos Medis",
+    "address": "Bandomoji g. 7, LT-62100 Alytus",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "30990.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "6",
+    "basis": null,
+    "from_date": "2026-07-03"
+  },
+  "claim_description": "Supply of 288 steel beams under contract U-29/2026 of 18 March 2026. The goods were delivered on 3 May 2026; invoice FV/2026/6905 for EUR 30,990.50, due on 2 July 2026, remains unpaid.",
+  "evidence_description": "",
+  "declaration_signed": true,
+  "signed_on": "2026-09-20"
+}

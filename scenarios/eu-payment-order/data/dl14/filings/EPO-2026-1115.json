@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1115",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "es",
+  "claimant": {
+    "name": "Ebro Componentes S.L.",
+    "address": "Calle Ejemplo 12, 50001 Zaragoza",
+    "country": "ES"
+  },
+  "defendant": {
+    "name": "UAB Žemaitijos Transportas",
+    "address": "Pavyzdžių g. 30, LT-76100 Šiauliai",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "40294.99",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-06-08"
+  },
+  "claim_description": "Suministro de 246 neumáticos conforme al contrato n.º U-38/2026 de 23 de febrero de 2026. La mercancía se entregó el 23 de abril de 2026; la factura FV/2026/1733 por 40.294,99 EUR, con vencimiento el 7 de junio de 2026, sigue impagada.",
+  "evidence_description": "Contrato n.º U-38/2026, factura FV/2026/1733, albarán LS-6456 y requerimiento de pago de 1 de julio de 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-08-01"
+}

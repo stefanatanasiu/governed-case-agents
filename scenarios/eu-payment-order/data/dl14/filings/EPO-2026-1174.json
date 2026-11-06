@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1174",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "it",
+  "claimant": {
+    "name": "Officine Po S.r.l.",
+    "address": "Via Esempio 12, 10121 Torino",
+    "country": "IT"
+  },
+  "defendant": {
+    "name": "UAB Žemaitijos Transportas",
+    "address": "Pavyzdžių g. 30, LT-76100 Šiauliai",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "34524.99",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-07-12"
+  },
+  "claim_description": "Fornitura di 326 pallet di legno di pino in base al contratto n. V-61/2026 del 20 maggio 2026. La merce è stata consegnata il 27 giugno 2026; la fattura INV/2026/6213 di 34.524,99 EUR, scaduta il 11 luglio 2026, non è stata pagata.",
+  "evidence_description": "Contratto n. V-61/2026, fattura INV/2026/6213, documento di trasporto LS-9422 e sollecito del 22 luglio 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-10-29"
+}

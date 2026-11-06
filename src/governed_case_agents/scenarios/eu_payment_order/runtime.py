@@ -30,6 +30,7 @@ from . import allocation as allocation_agent
 from .agent import AGENT_ID, PROMPT_VERSION
 from .allocation import AllocationRules
 from .checks import CheckRules
+from .counterparties import RemoteFirms
 from .drafting import OrderRules
 from .rules import RulePack
 from .scheduling import Bookings, Calendars, SchedulingRules
@@ -77,6 +78,7 @@ class Runtime:
     bookings: Bookings
     message_gate: MessageGate
     screen_filings: bool = True
+    remote_firms: RemoteFirms | None = None  # law firms onboarded with an A2A endpoint; otherwise they run in process
     deny_threshold: int = 3
 
     @classmethod
@@ -95,6 +97,7 @@ class Runtime:
         decider: DecisionClient | None = None,
         screening: bool = True,
         autonomy_profile: str | None = None,
+        model_id: str | None = None,
     ) -> Runtime:
         """Build a runtime. Pass `client` to share one model client, and its cached token, across runtimes.
 
@@ -117,7 +120,8 @@ class Runtime:
         base = PolicyEngine.from_files(pack / manifest["agents"], pack / manifest["policy"], CEILINGS)
         if client is None:
             client = ScriptedChatClient(scenario_script) if provider == "scripted" else make_live_client(provider)
-        model_id = getattr(client, "model_id", provider) if provider == "scripted" else live_model_id(provider)
+        if model_id is None:
+            model_id = getattr(client, "model_id", provider) if provider == "scripted" else live_model_id(provider)
         state = Path(state_dir)
         clock = clock or CourtClock(state / "clock.json").now
         rules = AutonomyRules.from_yaml(pack / manifest["autonomy"],
@@ -173,6 +177,7 @@ class Runtime:
             calendars=Calendars.from_json(pack / data["calendars"]),
             bookings=Bookings(state / "calendar" / "bookings.json"),
             message_gate=MessageGate.from_yaml(pack / manifest["decisions"]),
+            remote_firms=RemoteFirms.load(state),
             screen_filings=screening,
         )
 

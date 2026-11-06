@@ -2,7 +2,7 @@
   "note": "Synthetic calendars for the scheduling simulation (ADR-005). Busy times are drawn from a seeded hash, so every run sees the same calendars. Judges' calendars stay in the court: only candidate slots are sent to the parties.",
   "seed": "lt-court-calendars-2026",
   "courtrooms": ["101", "102", "205"],
-  "interpreters": {"pl": ["int-pl-1", "int-pl-2"], "de": ["int-de-1"], "en": ["int-en-1", "int-en-2"]},
+  "interpreters": {"pl": ["int-pl-1", "int-pl-2"], "de": ["int-de-1"], "en": ["int-en-1", "int-en-2"], "lv": ["int-lv-1"], "fr": ["int-fr-1"], "es": ["int-es-1"], "it": ["int-it-1"]},
   "busy_rate": {"judge": 0.45, "courtroom": 0.35, "interpreter": 0.4},
   "firms": {
     "firm-kowalski": {

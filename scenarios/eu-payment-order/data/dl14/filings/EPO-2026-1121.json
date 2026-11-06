@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1121",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Mazury Logistyka Sp. z o.o.",
+    "address": "ul. Testowa 8, 10-001 Olsztyn",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Kuršių Logistika",
+    "address": "Bandomoji g. 4, LT-91100 Klaipėda",
+    "country": "LT"
+  },
+  "jurisdiction_ground": null,
+  "principal_amount": "32923.99",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-06-02"
+  },
+  "claim_description": "Sprzedaż 122 opon samochodowych na podstawie umowy nr V-91/2026 z dnia 11 marca 2026 r.. Towar dostarczono 2 maja 2026 r., a faktura RE/2026/6307 na kwotę 32 923,99 EUR, płatna do 1 czerwca 2026 r., pozostaje niezapłacona.",
+  "evidence_description": "Umowa nr V-91/2026, faktura RE/2026/6307, dowód dostawy BL-2838 oraz wezwanie do zapłaty z 12 czerwca 2026 r..",
+  "declaration_signed": true,
+  "signed_on": null
+}

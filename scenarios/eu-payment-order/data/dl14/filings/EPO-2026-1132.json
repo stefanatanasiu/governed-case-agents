@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1132",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "es",
+  "claimant": {
+    "name": "Ebro Componentes S.L.",
+    "address": "Calle Ejemplo 12, 50001 Zaragoza",
+    "country": "ES"
+  },
+  "defendant": {
+    "name": "UAB Aukštaitijos Maistas",
+    "address": "Pavyzdžių g. 22, LT-35100 Panevėžys",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "37273.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "6",
+    "basis": null,
+    "from_date": "2026-09-13"
+  },
+  "claim_description": "Suministro de 14 sillas de oficina conforme al contrato n.º U-75/2026 de 30 de mayo de 2026. La mercancía se entregó el 14 de julio de 2026; la factura F/2026/4989 por 37.273,00 EUR, con vencimiento el 12 de septiembre de 2026, sigue impagada.",
+  "evidence_description": "Contrato n.º U-75/2026, factura F/2026/4989, albarán DN-8327 y requerimiento de pago de 13 de octubre de 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-10-23"
+}

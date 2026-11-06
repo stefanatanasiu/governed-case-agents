@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1170",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "fr",
+  "claimant": {
+    "name": "Loire Équipements SARL",
+    "address": "12 rue de l'Exemple, 44000 Nantes",
+    "country": "FR"
+  },
+  "defendant": {
+    "name": "UAB Kauno Elektra",
+    "address": "Bandomoji g. 12, LT-44100 Kaunas",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "4567.99",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "9",
+    "basis": null,
+    "from_date": "2026-08-08"
+  },
+  "claim_description": "Livraison de 393 palettes de bois de pin en vertu du contrat n° S-48/2026 du 15 avril 2026. Les marchandises ont été livrées le 8 juin 2026 ; la facture FA/2026/9186 de 4 567,99 EUR, échue le 7 août 2026, reste impayée.",
+  "evidence_description": "Contrat n° S-48/2026, facture FA/2026/9186, bon de livraison BL-4663 et mise en demeure du 18 août 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-10-26"
+}

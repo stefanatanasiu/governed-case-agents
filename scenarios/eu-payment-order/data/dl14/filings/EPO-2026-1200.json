@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1200",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "it",
+  "claimant": {
+    "name": "Dolomiti Legno S.r.l.",
+    "address": "",
+    "country": "IT"
+  },
+  "defendant": {
+    "name": "UAB Aukštaitijos Maistas",
+    "address": "Pavyzdžių g. 22, LT-35100 Panevėžys",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "4190.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": false,
+    "rate_percent": null,
+    "basis": null,
+    "from_date": null
+  },
+  "claim_description": "Fornitura di 19 sedie da ufficio in base al contratto n. C-89/2026 del 8 febbraio 2026. La merce è stata consegnata il 23 febbraio 2026; la fattura INV/2026/2901 di 4.190,50 EUR, scaduta il 25 marzo 2026, non è stata pagata.",
+  "evidence_description": "",
+  "declaration_signed": true,
+  "signed_on": "2026-08-11"
+}

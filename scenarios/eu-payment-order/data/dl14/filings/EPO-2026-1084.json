@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1084",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "lv",
+  "claimant": {
+    "name": "SIA Rīgas Tehnika",
+    "address": "Piemēra iela 4, Rīga, LV-1010",
+    "country": "LV"
+  },
+  "defendant": {
+    "name": "UAB Aukštaitijos Maistas",
+    "address": "Pavyzdžių g. 22, LT-35100 Panevėžys",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "31364.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "8",
+    "basis": null,
+    "from_date": "2026-06-24"
+  },
+  "claim_description": "130 biroja krēslu piegāde saskaņā ar līgumu Nr. C-79/2026, kas noslēgts 2026. gada 15. maijā. Prece piegādāta 2026. gada 9. jūnijā; rēķins FA/2026/5793 par 31364,50 EUR, apmaksājams līdz 2026. gada 23. jūnijā, nav samaksāts.",
+  "evidence_description": "Līgums Nr. C-79/2026, rēķins FA/2026/5793, pavadzīme WZ-1828 un atgādinājums par maksājumu 2026. gada 11. jūlijā.",
+  "declaration_signed": true,
+  "signed_on": "2026-09-14"
+}

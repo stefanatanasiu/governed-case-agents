@@ -83,6 +83,14 @@ def test_queue_offers_the_seed_filings_under_a_strict_content_policy(console):
     assert "script-src 'self'" in response.headers["content-security-policy"]
 
 
+def test_the_signed_in_person_is_shown_only_behind_container_apps_authentication(console, monkeypatch):
+    header = {"X-MS-CLIENT-PRINCIPAL-NAME": "registrar@court.example"}
+    assert "registrar@court.example" not in console.client.get("/", headers=header).text, "locally, never trusted"
+    monkeypatch.setenv("GCA_SIGN_IN", "easyauth")
+    page = console.client.get("/", headers=header).text
+    assert "registrar@court.example" in page and "You signed in with Microsoft Entra ID" in page
+
+
 def test_a_deficient_filing_waits_for_the_registrar_and_approval_sends_form_b(console):
     case_id = console.lodge("EPO-2026-0002")
     page = console.page(f"/cases/{case_id}")

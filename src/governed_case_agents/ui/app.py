@@ -639,6 +639,17 @@ def _same_origin(request: Request) -> bool:
     return urlsplit(source).netloc == request.headers.get("host")
 
 
+def signed_in(request: Request) -> str | None:
+    """The person signed in with Microsoft Entra ID, when Container Apps authentication fronts the console.
+
+    The platform sets this header after sign-in and overwrites any value a client sends, so it is trusted only when
+    GCA_SIGN_IN says the console runs behind it. Locally there is no sign-in: "Acting as" stands in for it.
+    """
+    if os.environ.get("GCA_SIGN_IN") != "easyauth":
+        return None
+    return request.headers.get("x-ms-client-principal-name") or None
+
+
 def _parse_mode(value: str) -> str | None:
     if not value:
         return None
@@ -745,7 +756,7 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
             "rectification_days": reader.rules.rectification_days, "persona": acting_as(request),
             "personas": PERSONAS, "court_date": court_clock.now(),
             "court_days_ahead": round(offset / timedelta(days=1)) if offset else 0,
-            "here": request.url.path,
+            "here": request.url.path, "signed_in": signed_in(request),
         }
         return templates.TemplateResponse(request, name, {**common, **context}, status_code=status_code)
 

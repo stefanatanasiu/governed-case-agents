@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1009",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "lt",
+  "claimant": {
+    "name": "UAB Baltijos Prekyba",
+    "address": "Bandomoji g. 9, LT-92100 Klaipėda",
+    "country": "LT"
+  },
+  "defendant": {
+    "name": "UAB Vilniaus Biuras",
+    "address": "Pavyzdžių g. 41, LT-03100 Vilnius",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "37887.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-07-02"
+  },
+  "claim_description": "Atlyginimas už paslaugas (atsakovo gamybos linijos priežiūra) pagal 2026 m. balandžio 13 d. sutartį Nr. K-79/2026; darbai baigti 2026 m. birželio 1 d. ir atsakovo priimti. Sąskaita faktūra RE/2026/8499 už 37 887,50 EUR, kurią reikėjo apmokėti iki 2026 m. liepos 1 d., neapmokėta.",
+  "evidence_description": "Sutartis Nr. K-79/2026, sąskaita faktūra RE/2026/8499, važtaraštis WZ-7245 ir 2026 m. rugpjūčio 8 d. raginimas sumokėti.",
+  "declaration_signed": true,
+  "signed_on": "2026-09-01"
+}

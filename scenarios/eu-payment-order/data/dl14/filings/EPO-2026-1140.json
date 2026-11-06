@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1140",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "lv",
+  "claimant": {
+    "name": "SIA Daugava Koks",
+    "address": "Parauga iela 10, Rīga, LV-1050",
+    "country": "LV"
+  },
+  "defendant": {
+    "name": "UAB Kauno Elektra",
+    "address": "Bandomoji g. 12, LT-44100 Kaunas",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "06 - choice of court agreed by the parties",
+  "principal_amount": "13833.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "6",
+    "basis": null,
+    "from_date": "2026-04-04"
+  },
+  "claim_description": "124 auto riepu piegāde saskaņā ar līgumu Nr. S-87/2026, kas noslēgts 2026. gada 17. februārī. Prece piegādāta 2026. gada 4. martā; rēķins F/2026/9069 par 13833,00 EUR, apmaksājams līdz 2026. gada 3. aprīlī, nav samaksāts.",
+  "evidence_description": "Līgums Nr. S-87/2026, rēķins F/2026/9069, pavadzīme DN-3241 un atgādinājums par maksājumu 2026. gada 1. maijā.",
+  "declaration_signed": true,
+  "signed_on": "2026-08-11"
+}

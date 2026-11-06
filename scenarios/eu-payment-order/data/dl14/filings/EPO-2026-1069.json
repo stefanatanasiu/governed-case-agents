@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1069",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "de",
+  "claimant": {
+    "name": "Isar Software GmbH",
+    "address": "Beispielweg 4, 80331 München",
+    "country": "DE"
+  },
+  "defendant": {
+    "name": "UAB Kauno Elektra",
+    "address": "Bandomoji g. 12, LT-44100 Kaunas",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "28085.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": null
+  },
+  "claim_description": "Vergütung für Softwareentwicklung für das Lagersystem des Beklagten gemäß Vertrag Nr. C-25/2026 vom 11. Februar 2026, abgeschlossen am 26. Februar 2026 und vom Beklagten abgenommen. Die Rechnung INV/2026/2732 über 28.085,50 EUR, fällig am 27. April 2026, ist unbezahlt.",
+  "evidence_description": "Vertrag Nr. C-25/2026, Rechnung INV/2026/2732, Lieferschein DN-4035 und Mahnung vom 25. Mai 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-08-01"
+}

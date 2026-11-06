@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1152",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "de",
+  "claimant": {
+    "name": "Isar Software GmbH",
+    "address": "Beispielweg 4, 80331 München",
+    "country": "DE"
+  },
+  "defendant": {
+    "name": "UAB Neries Statyba",
+    "address": "Pavyzdžių g. 15, LT-01100 Vilnius",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": null,
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "6",
+    "basis": null,
+    "from_date": "2026-08-10"
+  },
+  "claim_description": "Lieferung von 21 Stahlträgern gemäß Vertrag Nr. V-63/2026 vom 18. Juni 2026. Die Ware wurde am 10. Juli 2026 geliefert; die Rechnung FA/2026/8758 über 36.489,00 EUR, fällig am 9. August 2026, ist unbezahlt.",
+  "evidence_description": "Vertrag Nr. V-63/2026, Rechnung FA/2026/8758, Lieferschein LS-3429 und Mahnung vom 28. August 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-09-15"
+}

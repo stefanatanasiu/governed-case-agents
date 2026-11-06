@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1039",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "lt",
+  "claimant": {
+    "name": "UAB Baltijos Prekyba",
+    "address": "Bandomoji g. 9, LT-92100 Klaipėda",
+    "country": "LT"
+  },
+  "defendant": {
+    "name": "SIA Latgales Būve",
+    "address": "Parauga iela 7, Daugavpils, LV-5401",
+    "country": "LV"
+  },
+  "jurisdiction_ground": "02 - place of performance of the obligation",
+  "principal_amount": "38658.99",
+  "currency": null,
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-08-08"
+  },
+  "claim_description": "379 LED šviestuvų pardavimas pagal 2026 m. balandžio 29 d. sutartį Nr. U-78/2026. Prekės pristatytos 2026 m. birželio 8 d.; sąskaita faktūra INV/2026/8008 už 38 658,99 EUR, kurią reikėjo apmokėti iki 2026 m. rugpjūčio 7 d., neapmokėta.",
+  "evidence_description": "Sutartis Nr. U-78/2026, sąskaita faktūra INV/2026/8008, važtaraštis DN-4006 ir 2026 m. rugpjūčio 21 d. raginimas sumokėti.",
+  "declaration_signed": true,
+  "signed_on": "2026-09-17"
+}

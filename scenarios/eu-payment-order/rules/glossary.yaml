@@ -1,15 +1,22 @@
 # Court glossary for machine translation into Lithuanian (ADR-006): terms Azure AI Translator must render this
 # way, enforced with its dynamic dictionary and checked afterwards. [verify] every term with a court translator; the
-# production glossary draws on IATE.
-version: glossary-0.1.0
+# production glossary draws on IATE. 0.2.0 adds the French, Spanish, Italian and Latvian terms DL-14 uses.
+version: glossary-0.2.0
 to_lt:
   faktura: sąskaita faktūra
   faktury: sąskaitos faktūros
   Rechnung: sąskaita faktūra
   invoice: sąskaita faktūra
   rēķins: sąskaita faktūra
+  facture: sąskaita faktūra
+  factura: sąskaita faktūra
+  fattura: sąskaita faktūra
   dowód dostawy: važtaraštis
   Lieferschein: važtaraštis
   delivery note: važtaraštis
+  pavadzīme: važtaraštis
+  bon de livraison: važtaraštis
+  albarán: važtaraštis
+  documento di trasporto: važtaraštis
   europejski nakaz zapłaty: Europos mokėjimo įsakymas
   European order for payment: Europos mokėjimo įsakymas

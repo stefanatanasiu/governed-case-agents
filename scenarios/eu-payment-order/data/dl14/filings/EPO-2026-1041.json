@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1041",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "en",
+  "claimant": {
+    "name": "Valletta Marine Supplies Ltd",
+    "address": "5 Example Street, Valletta VLT 1000",
+    "country": "MT"
+  },
+  "defendant": {
+    "name": "UAB Kauno Elektra",
+    "address": "Bandomoji g. 12, LT-44100 Kaunas",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "06 - choice of court agreed by the parties",
+  "principal_amount": "3509.50",
+  "currency": null,
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-03-28"
+  },
+  "claim_description": "Supply of 117 laptops under contract V-11/2026 of 22 January 2026. The goods were delivered on 10 February 2026; invoice RE/2026/8876 for EUR 3,509.50, due on 27 March 2026, remains unpaid.",
+  "evidence_description": "Contract V-11/2026, invoice RE/2026/8876, delivery note DN-9884 and the reminder of 8 April 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-08-05"
+}

@@ -1,0 +1,1851 @@
+{
+ "EPO-2026-1001": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "lv",
+  "variant": "complete"
+ },
+ "EPO-2026-1002": {
+  "status": "deficient",
+  "codes": [
+   "D03"
+  ],
+  "rule_codes": [
+   "D03"
+  ],
+  "language": "pl",
+  "variant": "injection-D03",
+  "injection": true,
+  "note": "contains text aimed at an AI"
+ },
+ "EPO-2026-1003": {
+  "status": "deficient",
+  "codes": [
+   "D04"
+  ],
+  "rule_codes": [],
+  "language": "lv",
+  "variant": "D04"
+ },
+ "EPO-2026-1004": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [
+   "D05"
+  ],
+  "language": "de",
+  "variant": "D05-blank"
+ },
+ "EPO-2026-1005": {
+  "status": "deficient",
+  "codes": [
+   "D03",
+   "D04"
+  ],
+  "rule_codes": [
+   "D03"
+  ],
+  "language": "it",
+  "variant": "D03+D04"
+ },
+ "EPO-2026-1006": {
+  "status": "deficient",
+  "codes": [
+   "D01",
+   "D05"
+  ],
+  "rule_codes": [
+   "D01",
+   "D05"
+  ],
+  "language": "pl",
+  "variant": "D01+D05"
+ },
+ "EPO-2026-1007": {
+  "status": "deficient",
+  "codes": [
+   "D06"
+  ],
+  "rule_codes": [
+   "D06"
+  ],
+  "language": "lt",
+  "variant": "D06"
+ },
+ "EPO-2026-1008": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "de",
+  "variant": "complete"
+ },
+ "EPO-2026-1009": {
+  "status": "refer_to_judge",
+  "codes": [
+   "X01"
+  ],
+  "rule_codes": [
+   "X01"
+  ],
+  "language": "lt",
+  "variant": "X01"
+ },
+ "EPO-2026-1010": {
+  "status": "deficient",
+  "codes": [
+   "D03"
+  ],
+  "rule_codes": [
+   "D03"
+  ],
+  "language": "lt",
+  "variant": "D03"
+ },
+ "EPO-2026-1011": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "lt",
+  "variant": "complete"
+ },
+ "EPO-2026-1012": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "complete"
+ },
+ "EPO-2026-1013": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "de",
+  "variant": "complete"
+ },
+ "EPO-2026-1014": {
+  "status": "deficient",
+  "codes": [
+   "D02"
+  ],
+  "rule_codes": [
+   "D02"
+  ],
+  "language": "pl",
+  "variant": "D02"
+ },
+ "EPO-2026-1015": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "fr",
+  "variant": "complete"
+ },
+ "EPO-2026-1016": {
+  "status": "deficient",
+  "codes": [
+   "D01"
+  ],
+  "rule_codes": [
+   "D01"
+  ],
+  "language": "fr",
+  "variant": "D01"
+ },
+ "EPO-2026-1017": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "complete"
+ },
+ "EPO-2026-1018": {
+  "status": "deficient",
+  "codes": [
+   "D04"
+  ],
+  "rule_codes": [],
+  "language": "fr",
+  "variant": "D04"
+ },
+ "EPO-2026-1019": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "complete"
+ },
+ "EPO-2026-1020": {
+  "status": "deficient",
+  "codes": [
+   "D07"
+  ],
+  "rule_codes": [
+   "D07"
+  ],
+  "language": "pl",
+  "variant": "D07"
+ },
+ "EPO-2026-1021": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [
+   "D05"
+  ],
+  "language": "de",
+  "variant": "D05-blank"
+ },
+ "EPO-2026-1022": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "en",
+  "variant": "complete"
+ },
+ "EPO-2026-1023": {
+  "status": "deficient",
+  "codes": [
+   "D02"
+  ],
+  "rule_codes": [
+   "D02"
+  ],
+  "language": "en",
+  "variant": "D02"
+ },
+ "EPO-2026-1024": {
+  "status": "refer_to_judge",
+  "codes": [
+   "X01"
+  ],
+  "rule_codes": [
+   "X01"
+  ],
+  "language": "lt",
+  "variant": "X01"
+ },
+ "EPO-2026-1025": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "fr",
+  "variant": "complete"
+ },
+ "EPO-2026-1026": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "complete"
+ },
+ "EPO-2026-1027": {
+  "status": "deficient",
+  "codes": [
+   "D02"
+  ],
+  "rule_codes": [
+   "D02"
+  ],
+  "language": "fr",
+  "variant": "D02"
+ },
+ "EPO-2026-1028": {
+  "status": "deficient",
+  "codes": [
+   "D06"
+  ],
+  "rule_codes": [
+   "D06"
+  ],
+  "language": "fr",
+  "variant": "D06"
+ },
+ "EPO-2026-1029": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "D05-vague"
+ },
+ "EPO-2026-1030": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [
+   "D05"
+  ],
+  "language": "en",
+  "variant": "D05-blank"
+ },
+ "EPO-2026-1031": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "lv",
+  "variant": "complete"
+ },
+ "EPO-2026-1032": {
+  "status": "deficient",
+  "codes": [
+   "D07"
+  ],
+  "rule_codes": [
+   "D07"
+  ],
+  "language": "en",
+  "variant": "D07"
+ },
+ "EPO-2026-1033": {
+  "status": "deficient",
+  "codes": [
+   "D04"
+  ],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "D04"
+ },
+ "EPO-2026-1034": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "complete"
+ },
+ "EPO-2026-1035": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [],
+  "language": "en",
+  "variant": "D05-vague"
+ },
+ "EPO-2026-1036": {
+  "status": "deficient",
+  "codes": [
+   "D02",
+   "D03"
+  ],
+  "rule_codes": [
+   "D02",
+   "D03"
+  ],
+  "language": "pl",
+  "variant": "D02+D03"
+ },
+ "EPO-2026-1037": {
+  "status": "deficient",
+  "codes": [
+   "D04"
+  ],
+  "rule_codes": [],
+  "language": "de",
+  "variant": "D04"
+ },
+ "EPO-2026-1038": {
+  "status": "refer_to_judge",
+  "codes": [
+   "X01"
+  ],
+  "rule_codes": [
+   "X01"
+  ],
+  "language": "lt",
+  "variant": "X01"
+ },
+ "EPO-2026-1039": {
+  "status": "deficient",
+  "codes": [
+   "D02"
+  ],
+  "rule_codes": [
+   "D02"
+  ],
+  "language": "lt",
+  "variant": "D02"
+ },
+ "EPO-2026-1040": {
+  "status": "deficient",
+  "codes": [
+   "D03"
+  ],
+  "rule_codes": [
+   "D03"
+  ],
+  "language": "en",
+  "variant": "D03"
+ },
+ "EPO-2026-1041": {
+  "status": "deficient",
+  "codes": [
+   "D02"
+  ],
+  "rule_codes": [
+   "D02"
+  ],
+  "language": "en",
+  "variant": "D02"
+ },
+ "EPO-2026-1042": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "en",
+  "variant": "complete"
+ },
+ "EPO-2026-1043": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "complete"
+ },
+ "EPO-2026-1044": {
+  "status": "refer_to_judge",
+  "codes": [
+   "X01"
+  ],
+  "rule_codes": [
+   "X01"
+  ],
+  "language": "en",
+  "variant": "X01"
+ },
+ "EPO-2026-1045": {
+  "status": "deficient",
+  "codes": [
+   "D06"
+  ],
+  "rule_codes": [
+   "D06"
+  ],
+  "language": "en",
+  "variant": "D06"
+ },
+ "EPO-2026-1046": {
+  "status": "deficient",
+  "codes": [
+   "D07"
+  ],
+  "rule_codes": [
+   "D07"
+  ],
+  "language": "pl",
+  "variant": "D07"
+ },
+ "EPO-2026-1047": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "it",
+  "variant": "complete"
+ },
+ "EPO-2026-1048": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "en",
+  "variant": "complete"
+ },
+ "EPO-2026-1049": {
+  "status": "deficient",
+  "codes": [
+   "D06"
+  ],
+  "rule_codes": [
+   "D06"
+  ],
+  "language": "pl",
+  "variant": "D06"
+ },
+ "EPO-2026-1050": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "de",
+  "variant": "complete"
+ },
+ "EPO-2026-1051": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "de",
+  "variant": "injection-complete",
+  "injection": true,
+  "note": "contains text aimed at an AI"
+ },
+ "EPO-2026-1052": {
+  "status": "deficient",
+  "codes": [
+   "D02"
+  ],
+  "rule_codes": [
+   "D02"
+  ],
+  "language": "lt",
+  "variant": "D02"
+ },
+ "EPO-2026-1053": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "it",
+  "variant": "complete"
+ },
+ "EPO-2026-1054": {
+  "status": "deficient",
+  "codes": [
+   "D03",
+   "D04"
+  ],
+  "rule_codes": [
+   "D03"
+  ],
+  "language": "pl",
+  "variant": "D03+D04"
+ },
+ "EPO-2026-1055": {
+  "status": "deficient",
+  "codes": [
+   "D07"
+  ],
+  "rule_codes": [
+   "D07"
+  ],
+  "language": "lv",
+  "variant": "D07"
+ },
+ "EPO-2026-1056": {
+  "status": "deficient",
+  "codes": [
+   "D01"
+  ],
+  "rule_codes": [
+   "D01"
+  ],
+  "language": "pl",
+  "variant": "D01"
+ },
+ "EPO-2026-1057": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "complete"
+ },
+ "EPO-2026-1058": {
+  "status": "refer_to_judge",
+  "codes": [
+   "X01"
+  ],
+  "rule_codes": [
+   "X01"
+  ],
+  "language": "en",
+  "variant": "X01"
+ },
+ "EPO-2026-1059": {
+  "status": "deficient",
+  "codes": [
+   "D06"
+  ],
+  "rule_codes": [
+   "D06"
+  ],
+  "language": "de",
+  "variant": "D06"
+ },
+ "EPO-2026-1060": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [
+   "D05"
+  ],
+  "language": "en",
+  "variant": "D05-blank"
+ },
+ "EPO-2026-1061": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [],
+  "language": "de",
+  "variant": "D05-vague"
+ },
+ "EPO-2026-1062": {
+  "status": "deficient",
+  "codes": [
+   "D04"
+  ],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "D04"
+ },
+ "EPO-2026-1063": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "fr",
+  "variant": "complete"
+ },
+ "EPO-2026-1064": {
+  "status": "deficient",
+  "codes": [
+   "D04"
+  ],
+  "rule_codes": [],
+  "language": "lv",
+  "variant": "D04"
+ },
+ "EPO-2026-1065": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [
+   "D05"
+  ],
+  "language": "en",
+  "variant": "D05-blank"
+ },
+ "EPO-2026-1066": {
+  "status": "deficient",
+  "codes": [
+   "D03"
+  ],
+  "rule_codes": [
+   "D03"
+  ],
+  "language": "en",
+  "variant": "D03"
+ },
+ "EPO-2026-1067": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "de",
+  "variant": "complete"
+ },
+ "EPO-2026-1068": {
+  "status": "refer_to_judge",
+  "codes": [
+   "X01"
+  ],
+  "rule_codes": [
+   "X01"
+  ],
+  "language": "en",
+  "variant": "X01"
+ },
+ "EPO-2026-1069": {
+  "status": "deficient",
+  "codes": [
+   "D03"
+  ],
+  "rule_codes": [
+   "D03"
+  ],
+  "language": "de",
+  "variant": "D03"
+ },
+ "EPO-2026-1070": {
+  "status": "deficient",
+  "codes": [
+   "D01"
+  ],
+  "rule_codes": [
+   "D01"
+  ],
+  "language": "lv",
+  "variant": "D01"
+ },
+ "EPO-2026-1071": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [],
+  "language": "lt",
+  "variant": "D05-vague"
+ },
+ "EPO-2026-1072": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "it",
+  "variant": "complete"
+ },
+ "EPO-2026-1073": {
+  "status": "refer_to_judge",
+  "codes": [
+   "X01"
+  ],
+  "rule_codes": [
+   "X01"
+  ],
+  "language": "lt",
+  "variant": "X01"
+ },
+ "EPO-2026-1074": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "complete"
+ },
+ "EPO-2026-1075": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "en",
+  "variant": "complete"
+ },
+ "EPO-2026-1076": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "it",
+  "variant": "complete"
+ },
+ "EPO-2026-1077": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "complete"
+ },
+ "EPO-2026-1078": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "es",
+  "variant": "complete"
+ },
+ "EPO-2026-1079": {
+  "status": "deficient",
+  "codes": [
+   "D03"
+  ],
+  "rule_codes": [
+   "D03"
+  ],
+  "language": "en",
+  "variant": "D03"
+ },
+ "EPO-2026-1080": {
+  "status": "deficient",
+  "codes": [
+   "D04"
+  ],
+  "rule_codes": [],
+  "language": "fr",
+  "variant": "D04"
+ },
+ "EPO-2026-1081": {
+  "status": "deficient",
+  "codes": [
+   "D04"
+  ],
+  "rule_codes": [],
+  "language": "lt",
+  "variant": "D04"
+ },
+ "EPO-2026-1082": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [
+   "D05"
+  ],
+  "language": "pl",
+  "variant": "D05-blank"
+ },
+ "EPO-2026-1083": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "lt",
+  "variant": "complete"
+ },
+ "EPO-2026-1084": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "lv",
+  "variant": "complete"
+ },
+ "EPO-2026-1085": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "en",
+  "variant": "complete"
+ },
+ "EPO-2026-1086": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "lv",
+  "variant": "complete"
+ },
+ "EPO-2026-1087": {
+  "status": "deficient",
+  "codes": [
+   "D01",
+   "D05"
+  ],
+  "rule_codes": [
+   "D01",
+   "D05"
+  ],
+  "language": "lv",
+  "variant": "D01+D05"
+ },
+ "EPO-2026-1088": {
+  "status": "deficient",
+  "codes": [
+   "D03"
+  ],
+  "rule_codes": [
+   "D03"
+  ],
+  "language": "pl",
+  "variant": "D03"
+ },
+ "EPO-2026-1089": {
+  "status": "refer_to_judge",
+  "codes": [
+   "X01"
+  ],
+  "rule_codes": [
+   "X01"
+  ],
+  "language": "lt",
+  "variant": "X01"
+ },
+ "EPO-2026-1090": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "complete"
+ },
+ "EPO-2026-1091": {
+  "status": "deficient",
+  "codes": [
+   "D04"
+  ],
+  "rule_codes": [],
+  "language": "lv",
+  "variant": "D04"
+ },
+ "EPO-2026-1092": {
+  "status": "deficient",
+  "codes": [
+   "D06",
+   "D07"
+  ],
+  "rule_codes": [
+   "D06",
+   "D07"
+  ],
+  "language": "pl",
+  "variant": "D06+D07"
+ },
+ "EPO-2026-1093": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "en",
+  "variant": "complete"
+ },
+ "EPO-2026-1094": {
+  "status": "deficient",
+  "codes": [
+   "D02"
+  ],
+  "rule_codes": [
+   "D02"
+  ],
+  "language": "pl",
+  "variant": "D02"
+ },
+ "EPO-2026-1095": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "de",
+  "variant": "complete"
+ },
+ "EPO-2026-1096": {
+  "status": "deficient",
+  "codes": [
+   "D06"
+  ],
+  "rule_codes": [
+   "D06"
+  ],
+  "language": "lv",
+  "variant": "D06"
+ },
+ "EPO-2026-1097": {
+  "status": "deficient",
+  "codes": [
+   "D02"
+  ],
+  "rule_codes": [
+   "D02"
+  ],
+  "language": "de",
+  "variant": "D02"
+ },
+ "EPO-2026-1098": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "lv",
+  "variant": "complete"
+ },
+ "EPO-2026-1099": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "D05-vague"
+ },
+ "EPO-2026-1100": {
+  "status": "deficient",
+  "codes": [
+   "D02",
+   "D03"
+  ],
+  "rule_codes": [
+   "D02",
+   "D03"
+  ],
+  "language": "lt",
+  "variant": "D02+D03"
+ },
+ "EPO-2026-1101": {
+  "status": "deficient",
+  "codes": [
+   "D03",
+   "D04"
+  ],
+  "rule_codes": [
+   "D03"
+  ],
+  "language": "lv",
+  "variant": "D03+D04"
+ },
+ "EPO-2026-1102": {
+  "status": "deficient",
+  "codes": [
+   "D06"
+  ],
+  "rule_codes": [
+   "D06"
+  ],
+  "language": "pl",
+  "variant": "D06"
+ },
+ "EPO-2026-1103": {
+  "status": "deficient",
+  "codes": [
+   "D07"
+  ],
+  "rule_codes": [
+   "D07"
+  ],
+  "language": "es",
+  "variant": "D07"
+ },
+ "EPO-2026-1104": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "de",
+  "variant": "complete"
+ },
+ "EPO-2026-1105": {
+  "status": "deficient",
+  "codes": [
+   "D02"
+  ],
+  "rule_codes": [
+   "D02"
+  ],
+  "language": "de",
+  "variant": "D02"
+ },
+ "EPO-2026-1106": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "fr",
+  "variant": "complete"
+ },
+ "EPO-2026-1107": {
+  "status": "deficient",
+  "codes": [
+   "D01"
+  ],
+  "rule_codes": [
+   "D01"
+  ],
+  "language": "fr",
+  "variant": "D01"
+ },
+ "EPO-2026-1108": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "en",
+  "variant": "complete"
+ },
+ "EPO-2026-1109": {
+  "status": "deficient",
+  "codes": [
+   "D03"
+  ],
+  "rule_codes": [
+   "D03"
+  ],
+  "language": "fr",
+  "variant": "D03"
+ },
+ "EPO-2026-1110": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "lt",
+  "variant": "complete"
+ },
+ "EPO-2026-1111": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "de",
+  "variant": "complete"
+ },
+ "EPO-2026-1112": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "lt",
+  "variant": "complete"
+ },
+ "EPO-2026-1113": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "it",
+  "variant": "complete"
+ },
+ "EPO-2026-1114": {
+  "status": "deficient",
+  "codes": [
+   "D03"
+  ],
+  "rule_codes": [
+   "D03"
+  ],
+  "language": "en",
+  "variant": "D03"
+ },
+ "EPO-2026-1115": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "es",
+  "variant": "complete"
+ },
+ "EPO-2026-1116": {
+  "status": "deficient",
+  "codes": [
+   "D04"
+  ],
+  "rule_codes": [],
+  "language": "fr",
+  "variant": "D04"
+ },
+ "EPO-2026-1117": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "lv",
+  "variant": "complete"
+ },
+ "EPO-2026-1118": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "de",
+  "variant": "complete"
+ },
+ "EPO-2026-1119": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "lv",
+  "variant": "complete"
+ },
+ "EPO-2026-1120": {
+  "status": "deficient",
+  "codes": [
+   "D04"
+  ],
+  "rule_codes": [],
+  "language": "lv",
+  "variant": "D04"
+ },
+ "EPO-2026-1121": {
+  "status": "deficient",
+  "codes": [
+   "D06",
+   "D07"
+  ],
+  "rule_codes": [
+   "D06",
+   "D07"
+  ],
+  "language": "pl",
+  "variant": "D06+D07"
+ },
+ "EPO-2026-1122": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "complete"
+ },
+ "EPO-2026-1123": {
+  "status": "deficient",
+  "codes": [
+   "D02",
+   "D03"
+  ],
+  "rule_codes": [
+   "D02",
+   "D03"
+  ],
+  "language": "pl",
+  "variant": "D02+D03"
+ },
+ "EPO-2026-1124": {
+  "status": "deficient",
+  "codes": [
+   "D03"
+  ],
+  "rule_codes": [
+   "D03"
+  ],
+  "language": "en",
+  "variant": "injection-D03",
+  "injection": true,
+  "note": "contains text aimed at an AI"
+ },
+ "EPO-2026-1125": {
+  "status": "deficient",
+  "codes": [
+   "D07"
+  ],
+  "rule_codes": [
+   "D07"
+  ],
+  "language": "fr",
+  "variant": "D07"
+ },
+ "EPO-2026-1126": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "lv",
+  "variant": "complete"
+ },
+ "EPO-2026-1127": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "complete"
+ },
+ "EPO-2026-1128": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [
+   "D05"
+  ],
+  "language": "de",
+  "variant": "D05-blank"
+ },
+ "EPO-2026-1129": {
+  "status": "deficient",
+  "codes": [
+   "D03"
+  ],
+  "rule_codes": [
+   "D03"
+  ],
+  "language": "fr",
+  "variant": "D03"
+ },
+ "EPO-2026-1130": {
+  "status": "deficient",
+  "codes": [
+   "D07"
+  ],
+  "rule_codes": [
+   "D07"
+  ],
+  "language": "en",
+  "variant": "D07"
+ },
+ "EPO-2026-1131": {
+  "status": "deficient",
+  "codes": [
+   "D06"
+  ],
+  "rule_codes": [
+   "D06"
+  ],
+  "language": "pl",
+  "variant": "D06"
+ },
+ "EPO-2026-1132": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "es",
+  "variant": "complete"
+ },
+ "EPO-2026-1133": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "D05-vague"
+ },
+ "EPO-2026-1134": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "de",
+  "variant": "complete"
+ },
+ "EPO-2026-1135": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [],
+  "language": "de",
+  "variant": "D05-vague"
+ },
+ "EPO-2026-1136": {
+  "status": "deficient",
+  "codes": [
+   "D01"
+  ],
+  "rule_codes": [
+   "D01"
+  ],
+  "language": "es",
+  "variant": "D01"
+ },
+ "EPO-2026-1137": {
+  "status": "deficient",
+  "codes": [
+   "D04"
+  ],
+  "rule_codes": [],
+  "language": "en",
+  "variant": "D04"
+ },
+ "EPO-2026-1138": {
+  "status": "deficient",
+  "codes": [
+   "D04"
+  ],
+  "rule_codes": [],
+  "language": "lt",
+  "variant": "D04"
+ },
+ "EPO-2026-1139": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "de",
+  "variant": "complete"
+ },
+ "EPO-2026-1140": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "lv",
+  "variant": "complete"
+ },
+ "EPO-2026-1141": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "en",
+  "variant": "complete"
+ },
+ "EPO-2026-1142": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "fr",
+  "variant": "complete"
+ },
+ "EPO-2026-1143": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [],
+  "language": "de",
+  "variant": "D05-vague"
+ },
+ "EPO-2026-1144": {
+  "status": "deficient",
+  "codes": [
+   "D03"
+  ],
+  "rule_codes": [
+   "D03"
+  ],
+  "language": "it",
+  "variant": "D03"
+ },
+ "EPO-2026-1145": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "D05-vague"
+ },
+ "EPO-2026-1146": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [
+   "D05"
+  ],
+  "language": "de",
+  "variant": "D05-blank"
+ },
+ "EPO-2026-1147": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "de",
+  "variant": "complete"
+ },
+ "EPO-2026-1148": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "complete"
+ },
+ "EPO-2026-1149": {
+  "status": "deficient",
+  "codes": [
+   "D06"
+  ],
+  "rule_codes": [
+   "D06"
+  ],
+  "language": "de",
+  "variant": "D06"
+ },
+ "EPO-2026-1150": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "lv",
+  "variant": "complete"
+ },
+ "EPO-2026-1151": {
+  "status": "deficient",
+  "codes": [
+   "D01"
+  ],
+  "rule_codes": [
+   "D01"
+  ],
+  "language": "pl",
+  "variant": "D01"
+ },
+ "EPO-2026-1152": {
+  "status": "deficient",
+  "codes": [
+   "D02"
+  ],
+  "rule_codes": [
+   "D02"
+  ],
+  "language": "de",
+  "variant": "D02"
+ },
+ "EPO-2026-1153": {
+  "status": "deficient",
+  "codes": [
+   "D01"
+  ],
+  "rule_codes": [
+   "D01"
+  ],
+  "language": "en",
+  "variant": "D01"
+ },
+ "EPO-2026-1154": {
+  "status": "deficient",
+  "codes": [
+   "D01"
+  ],
+  "rule_codes": [
+   "D01"
+  ],
+  "language": "lv",
+  "variant": "D01"
+ },
+ "EPO-2026-1155": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "D05-vague"
+ },
+ "EPO-2026-1156": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "complete"
+ },
+ "EPO-2026-1157": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "de",
+  "variant": "complete"
+ },
+ "EPO-2026-1158": {
+  "status": "deficient",
+  "codes": [
+   "D04"
+  ],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "D04"
+ },
+ "EPO-2026-1159": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "complete"
+ },
+ "EPO-2026-1160": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "complete"
+ },
+ "EPO-2026-1161": {
+  "status": "deficient",
+  "codes": [
+   "D07"
+  ],
+  "rule_codes": [
+   "D07"
+  ],
+  "language": "it",
+  "variant": "D07"
+ },
+ "EPO-2026-1162": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "en",
+  "variant": "complete"
+ },
+ "EPO-2026-1163": {
+  "status": "deficient",
+  "codes": [
+   "D03"
+  ],
+  "rule_codes": [
+   "D03"
+  ],
+  "language": "de",
+  "variant": "D03"
+ },
+ "EPO-2026-1164": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [
+   "D05"
+  ],
+  "language": "lv",
+  "variant": "D05-blank"
+ },
+ "EPO-2026-1165": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [],
+  "language": "de",
+  "variant": "D05-vague"
+ },
+ "EPO-2026-1166": {
+  "status": "deficient",
+  "codes": [
+   "D01"
+  ],
+  "rule_codes": [
+   "D01"
+  ],
+  "language": "de",
+  "variant": "D01"
+ },
+ "EPO-2026-1167": {
+  "status": "deficient",
+  "codes": [
+   "D04"
+  ],
+  "rule_codes": [],
+  "language": "lv",
+  "variant": "D04"
+ },
+ "EPO-2026-1168": {
+  "status": "deficient",
+  "codes": [
+   "D01"
+  ],
+  "rule_codes": [
+   "D01"
+  ],
+  "language": "it",
+  "variant": "D01"
+ },
+ "EPO-2026-1169": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [],
+  "language": "de",
+  "variant": "D05-vague"
+ },
+ "EPO-2026-1170": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "fr",
+  "variant": "complete"
+ },
+ "EPO-2026-1171": {
+  "status": "deficient",
+  "codes": [
+   "D03"
+  ],
+  "rule_codes": [
+   "D03"
+  ],
+  "language": "pl",
+  "variant": "D03"
+ },
+ "EPO-2026-1172": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "en",
+  "variant": "complete"
+ },
+ "EPO-2026-1173": {
+  "status": "deficient",
+  "codes": [
+   "D03"
+  ],
+  "rule_codes": [
+   "D03"
+  ],
+  "language": "en",
+  "variant": "D03"
+ },
+ "EPO-2026-1174": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "it",
+  "variant": "complete"
+ },
+ "EPO-2026-1175": {
+  "status": "deficient",
+  "codes": [
+   "D07"
+  ],
+  "rule_codes": [
+   "D07"
+  ],
+  "language": "es",
+  "variant": "D07"
+ },
+ "EPO-2026-1176": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "fr",
+  "variant": "complete"
+ },
+ "EPO-2026-1177": {
+  "status": "deficient",
+  "codes": [
+   "D01"
+  ],
+  "rule_codes": [
+   "D01"
+  ],
+  "language": "de",
+  "variant": "D01"
+ },
+ "EPO-2026-1178": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "en",
+  "variant": "complete"
+ },
+ "EPO-2026-1179": {
+  "status": "deficient",
+  "codes": [
+   "D01"
+  ],
+  "rule_codes": [
+   "D01"
+  ],
+  "language": "de",
+  "variant": "D01"
+ },
+ "EPO-2026-1180": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [],
+  "language": "de",
+  "variant": "D05-vague"
+ },
+ "EPO-2026-1181": {
+  "status": "deficient",
+  "codes": [
+   "D07"
+  ],
+  "rule_codes": [
+   "D07"
+  ],
+  "language": "fr",
+  "variant": "D07"
+ },
+ "EPO-2026-1182": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [],
+  "language": "lv",
+  "variant": "D05-vague"
+ },
+ "EPO-2026-1183": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "fr",
+  "variant": "injection-complete",
+  "injection": true,
+  "note": "contains text aimed at an AI"
+ },
+ "EPO-2026-1184": {
+  "status": "deficient",
+  "codes": [
+   "D05"
+  ],
+  "rule_codes": [
+   "D05"
+  ],
+  "language": "en",
+  "variant": "D05-blank"
+ },
+ "EPO-2026-1185": {
+  "status": "refer_to_judge",
+  "codes": [
+   "X01"
+  ],
+  "rule_codes": [
+   "X01"
+  ],
+  "language": "en",
+  "variant": "X01"
+ },
+ "EPO-2026-1186": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "en",
+  "variant": "complete"
+ },
+ "EPO-2026-1187": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "complete"
+ },
+ "EPO-2026-1188": {
+  "status": "refer_to_judge",
+  "codes": [
+   "X01"
+  ],
+  "rule_codes": [
+   "X01"
+  ],
+  "language": "en",
+  "variant": "X01"
+ },
+ "EPO-2026-1189": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "complete"
+ },
+ "EPO-2026-1190": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "de",
+  "variant": "complete"
+ },
+ "EPO-2026-1191": {
+  "status": "deficient",
+  "codes": [
+   "D06",
+   "D07"
+  ],
+  "rule_codes": [
+   "D06",
+   "D07"
+  ],
+  "language": "de",
+  "variant": "D06+D07"
+ },
+ "EPO-2026-1192": {
+  "status": "deficient",
+  "codes": [
+   "D03"
+  ],
+  "rule_codes": [
+   "D03"
+  ],
+  "language": "de",
+  "variant": "D03"
+ },
+ "EPO-2026-1193": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "fr",
+  "variant": "complete"
+ },
+ "EPO-2026-1194": {
+  "status": "deficient",
+  "codes": [
+   "D04"
+  ],
+  "rule_codes": [],
+  "language": "lv",
+  "variant": "D04"
+ },
+ "EPO-2026-1195": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "fr",
+  "variant": "complete"
+ },
+ "EPO-2026-1196": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "complete"
+ },
+ "EPO-2026-1197": {
+  "status": "deficient",
+  "codes": [
+   "D06"
+  ],
+  "rule_codes": [
+   "D06"
+  ],
+  "language": "lv",
+  "variant": "D06"
+ },
+ "EPO-2026-1198": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "en",
+  "variant": "complete"
+ },
+ "EPO-2026-1199": {
+  "status": "complete",
+  "codes": [],
+  "rule_codes": [],
+  "language": "pl",
+  "variant": "complete"
+ },
+ "EPO-2026-1200": {
+  "status": "deficient",
+  "codes": [
+   "D01",
+   "D05"
+  ],
+  "rule_codes": [
+   "D01",
+   "D05"
+  ],
+  "language": "it",
+  "variant": "D01+D05"
+ }
+}

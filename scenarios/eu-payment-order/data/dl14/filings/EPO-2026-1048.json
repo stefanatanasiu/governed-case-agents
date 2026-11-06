@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1048",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "en",
+  "claimant": {
+    "name": "Cork Analytics Ltd",
+    "address": "22 Model Street, Cork, T12 X000",
+    "country": "IE"
+  },
+  "defendant": {
+    "name": "UAB Kauno Elektra",
+    "address": "Bandomoji g. 12, LT-44100 Kaunas",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "27474.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "6",
+    "basis": null,
+    "from_date": "2026-05-17"
+  },
+  "claim_description": "Supply of 130 pallets of pine timber under contract V-87/2026 of 17 March 2026. The goods were delivered on 2 May 2026; invoice RE/2026/3758 for EUR 27,474.00, due on 16 May 2026, remains unpaid.",
+  "evidence_description": "Contract V-87/2026, invoice RE/2026/3758, delivery note DN-9891 and the reminder of 13 June 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-10-10"
+}

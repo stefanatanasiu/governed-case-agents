@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1053",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "it",
+  "claimant": {
+    "name": "Dolomiti Legno S.r.l.",
+    "address": "Via Modello 3, 39100 Bolzano",
+    "country": "IT"
+  },
+  "defendant": {
+    "name": "UAB Dzūkijos Medis",
+    "address": "Bandomoji g. 7, LT-62100 Alytus",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "16771.99",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-07-04"
+  },
+  "claim_description": "Corrispettivo per manutenzione della linea di produzione del convenuto in base al contratto n. K-60/2026 del 4 aprile 2026, completato il 4 maggio 2026 e accettato dal convenuto. La fattura FA/2026/7777 di 16.771,99 EUR, scaduta il 3 luglio 2026, non è stata pagata.",
+  "evidence_description": "Contratto n. K-60/2026, fattura FA/2026/7777, documento di trasporto BL-6703 e sollecito del 22 luglio 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-08-10"
+}

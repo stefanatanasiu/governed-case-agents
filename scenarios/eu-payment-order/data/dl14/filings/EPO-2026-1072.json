@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1072",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "it",
+  "claimant": {
+    "name": "Dolomiti Legno S.r.l.",
+    "address": "Via Modello 3, 39100 Bolzano",
+    "country": "IT"
+  },
+  "defendant": {
+    "name": "UAB Žemaitijos Transportas",
+    "address": "Pavyzdžių g. 30, LT-76100 Šiauliai",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "9716.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "6",
+    "basis": null,
+    "from_date": "2026-08-30"
+  },
+  "claim_description": "Fornitura di 98 lampade LED in base al contratto n. V-58/2026 del 26 maggio 2026. La merce è stata consegnata il 30 giugno 2026; la fattura RE/2026/0628 di 9.716,50 EUR, scaduta il 29 agosto 2026, non è stata pagata.",
+  "evidence_description": "Contratto n. V-58/2026, fattura RE/2026/0628, documento di trasporto LS-4069 e sollecito del 26 settembre 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-10-05"
+}

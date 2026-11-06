@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1029",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Polna Software Sp. z o.o.",
+    "address": "ul. Przykładowa 5, 60-001 Poznań",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Dzūkijos Medis",
+    "address": "Bandomoji g. 7, LT-62100 Alytus",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "3188.99",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-05-24"
+  },
+  "claim_description": "Sprzedaż 26 opon samochodowych na podstawie umowy nr S-27/2026 z dnia 29 marca 2026 r.. Towar dostarczono 23 kwietnia 2026 r., a faktura FV/2026/3584 na kwotę 3 188,99 EUR, płatna do 23 maja 2026 r., pozostaje niezapłacona.",
+  "evidence_description": "W załączeniu.",
+  "declaration_signed": true,
+  "signed_on": "2026-09-11"
+}

@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1033",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Wisła Trade Sp. z o.o.",
+    "address": "ul. Przykładowa 31, 31-147 Kraków",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Pajūrio Viešbučiai",
+    "address": "Bandomoji g. 2, LT-00100 Palanga",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "5815.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "10.15",
+    "basis": null,
+    "from_date": "2026-09-29"
+  },
+  "claim_description": "Niezapłacona faktura.",
+  "evidence_description": "Umowa nr S-22/2026, faktura RE/2026/6833, dowód dostawy BL-8324 oraz wezwanie do zapłaty z 25 października 2026 r..",
+  "declaration_signed": true,
+  "signed_on": "2026-10-12"
+}

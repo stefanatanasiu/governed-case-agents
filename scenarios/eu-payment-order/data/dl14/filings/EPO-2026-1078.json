@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1078",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "es",
+  "claimant": {
+    "name": "Distribuciones Tajo S.A.",
+    "address": "Avenida Modelo 4, 28001 Madrid",
+    "country": "ES"
+  },
+  "defendant": {
+    "name": "UAB Kauno Elektra",
+    "address": "Bandomoji g. 12, LT-44100 Kaunas",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "30315.99",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "6",
+    "basis": null,
+    "from_date": "2026-05-09"
+  },
+  "claim_description": "Honorarios por mantenimiento de la línea de producción del demandado conforme al contrato n.º U-91/2026 de 28 de febrero de 2026, finalizado el 8 de abril de 2026 y aceptado por el demandado. La factura RE/2026/2978 por 30.315,99 EUR, con vencimiento el 8 de mayo de 2026, sigue impagada.",
+  "evidence_description": "Contrato n.º U-91/2026, factura RE/2026/2978, albarán DN-6526 y requerimiento de pago de 8 de junio de 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-10-15"
+}

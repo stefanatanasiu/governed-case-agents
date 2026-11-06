@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1008",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "de",
+  "claimant": {
+    "name": "Donau Holz GmbH",
+    "address": "Beispielgasse 7, 1010 Wien",
+    "country": "AT"
+  },
+  "defendant": {
+    "name": "UAB Kauno Elektra",
+    "address": "Bandomoji g. 12, LT-44100 Kaunas",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "06 - choice of court agreed by the parties",
+  "principal_amount": "16952.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-06-25"
+  },
+  "claim_description": "Lieferung von 35 Stahlträgern gemäß Vertrag Nr. C-23/2026 vom 22. April 2026. Die Ware wurde am 10. Juni 2026 geliefert; die Rechnung FV/2026/6408 über 16.952,00 EUR, fällig am 24. Juni 2026, ist unbezahlt.",
+  "evidence_description": "Vertrag Nr. C-23/2026, Rechnung FV/2026/6408, Lieferschein DN-3623 und Mahnung vom 29. Juli 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-08-21"
+}

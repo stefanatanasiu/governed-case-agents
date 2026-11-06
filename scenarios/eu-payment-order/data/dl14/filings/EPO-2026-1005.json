@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1005",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "it",
+  "claimant": {
+    "name": "Officine Po S.r.l.",
+    "address": "Via Esempio 12, 10121 Torino",
+    "country": "IT"
+  },
+  "defendant": {
+    "name": "UAB Žemaitijos Transportas",
+    "address": "Pavyzdžių g. 30, LT-76100 Šiauliai",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "31361.99",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": null,
+    "from_date": null
+  },
+  "claim_description": "Credito non pagato.",
+  "evidence_description": "Contratto n. V-87/2026, fattura FA/2026/7326, documento di trasporto LS-8473 e sollecito del 20 luglio 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-10-21"
+}

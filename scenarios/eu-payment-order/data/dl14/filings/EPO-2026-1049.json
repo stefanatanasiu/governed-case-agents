@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1049",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Polna Software Sp. z o.o.",
+    "address": "ul. Przykładowa 5, 60-001 Poznań",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Kauno Elektra",
+    "address": "Bandomoji g. 12, LT-44100 Kaunas",
+    "country": "LT"
+  },
+  "jurisdiction_ground": null,
+  "principal_amount": "38501.50",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-04-24"
+  },
+  "claim_description": "Sprzedaż 331 palet drewna sosnowego na podstawie umowy nr U-35/2026 z dnia 24 lutego 2026 r.. Towar dostarczono 9 kwietnia 2026 r., a faktura INV/2026/3417 na kwotę 38 501,50 EUR, płatna do 23 kwietnia 2026 r., pozostaje niezapłacona.",
+  "evidence_description": "Umowa nr U-35/2026, faktura INV/2026/3417, dowód dostawy BL-4668 oraz wezwanie do zapłaty z 26 maja 2026 r..",
+  "declaration_signed": true,
+  "signed_on": "2026-10-07"
+}

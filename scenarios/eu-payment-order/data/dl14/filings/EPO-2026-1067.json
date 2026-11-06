@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1067",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "de",
+  "claimant": {
+    "name": "Isar Software GmbH",
+    "address": "Beispielweg 4, 80331 München",
+    "country": "DE"
+  },
+  "defendant": {
+    "name": "UAB Pajūrio Viešbučiai",
+    "address": "Bandomoji g. 2, LT-00100 Palanga",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "21837.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-06-13"
+  },
+  "claim_description": "Lieferung von 59 Bürostühlen gemäß Vertrag Nr. U-71/2026 vom 11. April 2026. Die Ware wurde am 13. Mai 2026 geliefert; die Rechnung FV/2026/8190 über 21.837,00 EUR, fällig am 12. Juni 2026, ist unbezahlt.",
+  "evidence_description": "Vertrag Nr. U-71/2026, Rechnung FV/2026/8190, Lieferschein BL-4520 und Mahnung vom 10. Juli 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-09-18"
+}

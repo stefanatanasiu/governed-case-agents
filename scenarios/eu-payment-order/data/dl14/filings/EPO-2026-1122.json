@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1122",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Polna Software Sp. z o.o.",
+    "address": "ul. Przykładowa 5, 60-001 Poznań",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Vilniaus Biuras",
+    "address": "Pavyzdžių g. 41, LT-03100 Vilnius",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "9645.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-07-21"
+  },
+  "claim_description": "Sprzedaż 398 lamp LED na podstawie umowy nr S-88/2026 z dnia 19 maja 2026 r.. Towar dostarczono 5 czerwca 2026 r., a faktura FV/2026/1524 na kwotę 9 645,00 EUR, płatna do 20 lipca 2026 r., pozostaje niezapłacona.",
+  "evidence_description": "Umowa nr S-88/2026, faktura FV/2026/1524, dowód dostawy LS-2915 oraz wezwanie do zapłaty z 22 sierpnia 2026 r..",
+  "declaration_signed": true,
+  "signed_on": "2026-10-10"
+}

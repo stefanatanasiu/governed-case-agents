@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1156",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Wisła Trade Sp. z o.o.",
+    "address": "ul. Przykładowa 31, 31-147 Kraków",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Neries Statyba",
+    "address": "Pavyzdžių g. 15, LT-01100 Vilnius",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "11852.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "9",
+    "basis": null,
+    "from_date": "2026-06-21"
+  },
+  "claim_description": "Sprzedaż 153 palet drewna sosnowego na podstawie umowy nr S-66/2026 z dnia 8 kwietnia 2026 r.. Towar dostarczono 6 czerwca 2026 r., a faktura INV/2026/8271 na kwotę 11 852,00 EUR, płatna do 20 czerwca 2026 r., pozostaje niezapłacona.",
+  "evidence_description": "Umowa nr S-66/2026, faktura INV/2026/8271, dowód dostawy LS-8178 oraz wezwanie do zapłaty z 6 lipca 2026 r..",
+  "declaration_signed": true,
+  "signed_on": "2026-08-08"
+}

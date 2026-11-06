@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1004",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "de",
+  "claimant": {
+    "name": "Elbtal Maschinen GmbH",
+    "address": "Musterstraße 12, 01067 Dresden",
+    "country": "DE"
+  },
+  "defendant": {
+    "name": "UAB Kauno Elektra",
+    "address": "Bandomoji g. 12, LT-44100 Kaunas",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "35595.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": false,
+    "rate_percent": null,
+    "basis": null,
+    "from_date": null
+  },
+  "claim_description": "Lieferung von 160 Stahlträgern gemäß Vertrag Nr. V-13/2026 vom 14. März 2026. Die Ware wurde am 3. April 2026 geliefert; die Rechnung FA/2026/7748 über 35.595,00 EUR, fällig am 18. Mai 2026, ist unbezahlt.",
+  "evidence_description": "",
+  "declaration_signed": true,
+  "signed_on": "2026-10-18"
+}

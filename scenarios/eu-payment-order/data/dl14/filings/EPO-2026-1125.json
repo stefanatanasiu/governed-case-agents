@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1125",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "fr",
+  "claimant": {
+    "name": "Loire Équipements SARL",
+    "address": "12 rue de l'Exemple, 44000 Nantes",
+    "country": "FR"
+  },
+  "defendant": {
+    "name": "UAB Aukštaitijos Maistas",
+    "address": "Pavyzdžių g. 22, LT-35100 Panevėžys",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "06 - choice of court agreed by the parties",
+  "principal_amount": "10110.99",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-07-20"
+  },
+  "claim_description": "Livraison de 30 lampes LED en vertu du contrat n° S-22/2026 du 28 mai 2026. Les marchandises ont été livrées le 5 juillet 2026 ; la facture F/2026/1558 de 10 110,99 EUR, échue le 19 juillet 2026, reste impayée.",
+  "evidence_description": "Contrat n° S-22/2026, facture F/2026/1558, bon de livraison LS-8856 et mise en demeure du 12 août 2026.",
+  "declaration_signed": true,
+  "signed_on": null
+}

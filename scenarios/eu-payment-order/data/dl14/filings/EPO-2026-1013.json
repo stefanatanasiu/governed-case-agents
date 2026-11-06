@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1013",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "de",
+  "claimant": {
+    "name": "Elbtal Maschinen GmbH",
+    "address": "Musterstraße 12, 01067 Dresden",
+    "country": "DE"
+  },
+  "defendant": {
+    "name": "UAB Žemaitijos Transportas",
+    "address": "Pavyzdžių g. 30, LT-76100 Šiauliai",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "32812.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-06-27"
+  },
+  "claim_description": "Lieferung von 91 Laptops gemäß Vertrag Nr. V-42/2026 vom 20. März 2026. Die Ware wurde am 12. Mai 2026 geliefert; die Rechnung RE/2026/9183 über 32.812,00 EUR, fällig am 26. Juni 2026, ist unbezahlt.",
+  "evidence_description": "Vertrag Nr. V-42/2026, Rechnung RE/2026/9183, Lieferschein WZ-1186 und Mahnung vom 29. Juli 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-09-20"
+}

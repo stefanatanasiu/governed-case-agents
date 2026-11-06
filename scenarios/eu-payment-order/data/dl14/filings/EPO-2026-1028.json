@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1028",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "fr",
+  "claimant": {
+    "name": "Meuse Emballages SA",
+    "address": "3 rue de l'Essai, 4000 Liège",
+    "country": "BE"
+  },
+  "defendant": {
+    "name": "UAB Aukštaitijos Maistas",
+    "address": "Pavyzdžių g. 22, LT-35100 Panevėžys",
+    "country": "LT"
+  },
+  "jurisdiction_ground": null,
+  "principal_amount": "40913.00",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": null,
+    "basis": "statutory late-payment interest",
+    "from_date": "2026-08-02"
+  },
+  "claim_description": "Livraison de 248 chaises de bureau en vertu du contrat n° S-51/2026 du 2 juin 2026. Les marchandises ont été livrées le 2 juillet 2026 ; la facture FA/2026/6059 de 40 913,00 EUR, échue le 1 août 2026, reste impayée.",
+  "evidence_description": "Contrat n° S-51/2026, facture FA/2026/6059, bon de livraison LS-1482 et mise en demeure du 7 septembre 2026.",
+  "declaration_signed": true,
+  "signed_on": "2026-10-03"
+}

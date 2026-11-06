@@ -1,0 +1,29 @@
+{
+  "filing_id": "EPO-2026-1189",
+  "court": "Vilniaus miesto apylinkės teismas (Vilnius City District Court)",
+  "court_country": "LT",
+  "language": "pl",
+  "claimant": {
+    "name": "Wisła Trade Sp. z o.o.",
+    "address": "ul. Przykładowa 31, 31-147 Kraków",
+    "country": "PL"
+  },
+  "defendant": {
+    "name": "UAB Žemaitijos Transportas",
+    "address": "Pavyzdžių g. 30, LT-76100 Šiauliai",
+    "country": "LT"
+  },
+  "jurisdiction_ground": "01 - domicile of the defendant",
+  "principal_amount": "12708.99",
+  "currency": "EUR",
+  "interest": {
+    "demanded": true,
+    "rate_percent": "9",
+    "basis": null,
+    "from_date": "2026-05-04"
+  },
+  "claim_description": "Sprzedaż 350 palet drewna sosnowego na podstawie umowy nr K-92/2026 z dnia 6 lutego 2026 r.. Towar dostarczono 3 kwietnia 2026 r., a faktura F/2026/9528 na kwotę 12 708,99 EUR, płatna do 3 maja 2026 r., pozostaje niezapłacona.",
+  "evidence_description": "Umowa nr K-92/2026, faktura F/2026/9528, dowód dostawy DN-7831 oraz wezwanie do zapłaty z 20 maja 2026 r..",
+  "declaration_signed": true,
+  "signed_on": "2026-10-01"
+}
