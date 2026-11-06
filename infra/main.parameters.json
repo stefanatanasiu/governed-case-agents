@@ -13,6 +13,9 @@
     },
     "consoleImageName": {
       "value": "${SERVICE_CONSOLE_IMAGE_NAME=}"
+    },
+    "deployLedger": {
+      "value": "${GCA_DEPLOY_LEDGER=false}"
     }
   }
 }

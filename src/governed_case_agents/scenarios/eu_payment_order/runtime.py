@@ -13,7 +13,9 @@ from typing import Any
 import yaml
 from agent_framework import CheckpointStorage
 
+from ...core import anchors as anchoring_module
 from ...core import rulepack, statefs
+from ...core.anchors import Anchoring, Anchors
 from ...core.audit import AuditLog
 from ...core.autonomy import AutonomyRules, Governance
 from ...core.checkpoints import StateCheckpointStorage
@@ -86,6 +88,7 @@ class Runtime:
     remote_firms: RemoteFirms | None = None  # law firms onboarded with an A2A endpoint; otherwise they run in process
     deny_threshold: int = 3
     runs: Runs | None = None  # each run of a matter commits as a unit (core/runs.py); built from the stores
+    anchoring: Anchoring | None = None  # audit heads and ledger entries anchored in Confidential Ledger, if any
 
     def __post_init__(self) -> None:
         if self.runs is None:
@@ -109,6 +112,7 @@ class Runtime:
         autonomy_profile: str | None = None,
         model_id: str | None = None,
         checkpoints: CheckpointStorage | None = None,
+        anchors: Anchors | None = None,
     ) -> Runtime:
         """Build a runtime. Pass `client` to share one model client, and its cached token, across runtimes.
 
@@ -129,7 +133,10 @@ class Runtime:
         that never restarts.
         With GCA_STATE_BLOB_URL set, as in Azure, the state directory lives in Blob Storage (core/statefs.py): case
         records, checkpoints and runs in one container, and the audit trails and the ledger in a container that only
-        lets them grow (WP-10). GCA_STATE_BLOB_PREFIX keeps several deployments apart in one account.
+        lets them grow (WP-10). GCA_STATE_COSMOS_URL as well puts the records, runs and checkpoints in Cosmos DB.
+        GCA_STATE_BLOB_PREFIX keeps several deployments apart in one account.
+        `anchors` is the independent ledger that audit heads and ledger entries are anchored in: by default Azure
+        Confidential Ledger when GCA_ANCHOR_LEDGER_URL is set, otherwise none (core/anchors.py).
         """
         pack = Path(pack_dir or default_pack_dir())
         approved = rulepack.check(pack)  # refuses a pack that two people did not approve (ADR-012)
@@ -148,7 +155,8 @@ class Runtime:
         engine = governance.apply()  # the modes as governed: the policy file, then every recorded change
         if mode is not None:
             engine = engine.with_mode(AGENT_ID, Mode(mode))  # one run's override, recorded in the policy version
-        ledger = Ledger(state / "ledger" / "ledger.jsonl")
+        anchoring = Anchoring(state, anchors if anchors is not None else anchoring_module.from_environment())
+        ledger = Ledger(state / "ledger" / "ledger.jsonl", anchoring=anchoring if anchoring.enabled else None)
         if approved:
             ledger.append("rules.approved", {
                 "pack": approved["pack"], "pack_version": approved["pack_version"],
@@ -172,7 +180,7 @@ class Runtime:
             pack_dir=pack,
             state_dir=state,
             store=CaseStore(state),
-            audit=AuditLog(state / "audit", clock=clock),
+            audit=AuditLog(state / "audit", clock=clock, anchoring=anchoring if anchoring.enabled else None),
             engine=engine,
             graph=StateGraph.from_yaml(pack / manifest["graph"]),
             rule_versions=rulepack.dated(pack, manifest["rules"], RulePack.from_yaml),
@@ -202,6 +210,7 @@ class Runtime:
             message_gate=MessageGate.from_yaml(pack / manifest["decisions"]),
             remote_firms=RemoteFirms.load(state),
             screen_filings=screening,
+            anchoring=anchoring,
         )
 
     def _case_day(self) -> date | None:

@@ -4,8 +4,12 @@ param tags object
 param principalId string
 param consoleImageName string
 
+@description('Anchor audit heads and ledger entries in Azure Confidential Ledger (ADR-010, tier 3): "true" or "false". It costs about $0.149 an hour while it exists.')
+param deployLedger string = 'false'
+
 var token = toLower(uniqueString(subscription().id, resourceGroup().id, location))
 var placeholder = empty(consoleImageName)
+var ledgerOn = toLower(deployLedger) == 'true'
 
 // Built-in role definitions, granted to the console's identity only where it needs them.
 var roles = {
@@ -406,6 +410,131 @@ resource blobAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
+// Case records, runs, journals and checkpoints (WP-10, ADR-001, ADR-002): a serverless Cosmos DB account with one
+// container, one item per file and a partition per kind of file (core/statefs.py, CosmosBackend). Microsoft Entra ID
+// only, and private. The audit trails and the ledger stay append blobs in 'audit-log' above, under the immutability
+// policy that Cosmos DB has no equivalent of.
+resource cosmos 'Microsoft.DocumentDB/databaseAccounts@2024-11-15' = {
+  name: 'cosmos-${token}'
+  location: location
+  tags: tags
+  kind: 'GlobalDocumentDB'
+  properties: {
+    databaseAccountOfferType: 'Standard'
+    locations: [
+      {
+        locationName: location
+        failoverPriority: 0
+        isZoneRedundant: false
+      }
+    ]
+    capabilities: [
+      {
+        name: 'EnableServerless'
+      }
+    ]
+    consistencyPolicy: {
+      defaultConsistencyLevel: 'Session'
+    }
+    disableLocalAuth: true
+    disableKeyBasedMetadataWriteAccess: true
+    publicNetworkAccess: 'Disabled'
+    minimalTlsVersion: 'Tls12'
+  }
+}
+
+resource cosmosDatabase 'Microsoft.DocumentDB/databaseAccounts/sqlDatabases@2024-11-15' = {
+  parent: cosmos
+  name: 'gca'
+  properties: {
+    resource: {
+      id: 'gca'
+    }
+  }
+}
+
+resource cosmosState 'Microsoft.DocumentDB/databaseAccounts/sqlDatabases/containers@2024-11-15' = {
+  parent: cosmosDatabase
+  name: 'state'
+  properties: {
+    resource: {
+      id: 'state'
+      partitionKey: {
+        paths: [
+          '/pk'
+        ]
+        kind: 'Hash'
+      }
+    }
+  }
+}
+
+// Data-plane access for the console's identity, on this one container: Cosmos DB Built-in Data Contributor.
+resource cosmosAccess 'Microsoft.DocumentDB/databaseAccounts/sqlRoleAssignments@2024-11-15' = {
+  parent: cosmos
+  name: guid(cosmos.id, identity.id, 'data-contributor')
+  properties: {
+    principalId: identity.properties.principalId
+    roleDefinitionId: '${cosmos.id}/sqlRoleDefinitions/00000000-0000-0000-0000-000000000002'
+    scope: '${cosmos.id}/dbs/${cosmosDatabase.name}/colls/${cosmosState.name}'
+  }
+}
+
+resource cosmosZone 'Microsoft.Network/privateDnsZones@2024-06-01' = {
+  name: 'privatelink.documents.azure.com'
+  location: 'global'
+  tags: tags
+}
+
+resource cosmosZoneLink 'Microsoft.Network/privateDnsZones/virtualNetworkLinks@2024-06-01' = {
+  parent: cosmosZone
+  name: 'vnet-${token}'
+  location: 'global'
+  properties: {
+    registrationEnabled: false
+    virtualNetwork: {
+      id: vnet.id
+    }
+  }
+}
+
+resource cosmosEndpoint 'Microsoft.Network/privateEndpoints@2024-05-01' = {
+  name: 'pe-cosmos-${token}'
+  location: location
+  tags: tags
+  properties: {
+    subnet: {
+      id: endpointSubnet
+    }
+    privateLinkServiceConnections: [
+      {
+        name: 'cosmos'
+        properties: {
+          privateLinkServiceId: cosmos.id
+          groupIds: [
+            'Sql'
+          ]
+        }
+      }
+    ]
+  }
+}
+
+resource cosmosEndpointDns 'Microsoft.Network/privateEndpoints/privateDnsZoneGroups@2024-05-01' = {
+  parent: cosmosEndpoint
+  name: 'default'
+  properties: {
+    privateDnsZoneConfigs: [
+      {
+        name: 'cosmos'
+        properties: {
+          privateDnsZoneId: cosmosZone.id
+        }
+      }
+    ]
+  }
+}
+
 // Secrets (WP-10): the console reads them from Key Vault with its managed identity when it starts, never from its
 // configuration.
 resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
@@ -483,6 +612,31 @@ resource secretsUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
+// Anchors (ADR-010, tier 3; core/anchors.py): every local ledger entry and each case's audit head after every run,
+// in a ledger that runs in trusted execution environments outside the operators' reach. The console's identity
+// writes and reads; the person deploying may read, to verify. Created only when deployLedger is "true".
+resource anchorLedger 'Microsoft.ConfidentialLedger/ledgers@2022-05-13' = if (ledgerOn) {
+  name: 'acl-${token}'
+  location: location
+  tags: tags
+  properties: {
+    ledgerType: 'Public'
+    aadBasedSecurityPrincipals: concat([
+      {
+        principalId: identity.properties.principalId
+        tenantId: subscription().tenantId
+        ledgerRoleName: 'Contributor'
+      }
+    ], empty(principalId) ? [] : [
+      {
+        principalId: principalId
+        tenantId: subscription().tenantId
+        ledgerRoleName: 'Reader'
+      }
+    ])
+  }
+}
+
 // The Container Apps environment joins the virtual network, so the console resolves the private endpoints.
 resource appEnvironment 'Microsoft.App/managedEnvironments@2025-07-01' = {
   name: 'cae-vnet-${token}'
@@ -491,6 +645,7 @@ resource appEnvironment 'Microsoft.App/managedEnvironments@2025-07-01' = {
   dependsOn: [
     blobZoneLink
     vaultZoneLink
+    cosmosZoneLink
   ]
   properties: {
     vnetConfiguration: {
@@ -531,6 +686,8 @@ resource console 'Microsoft.App/containerApps@2025-07-01' = {
     critic
     blobAccess
     blobEndpointDns
+    cosmosAccess
+    cosmosEndpointDns
     insightsSecret
     secretsUser
     vaultEndpointDns
@@ -563,7 +720,7 @@ resource console 'Microsoft.App/containerApps@2025-07-01' = {
             cpu: json('1.0')
             memory: '2Gi'
           }
-          env: [
+          env: concat([
             { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
             { name: 'GCA_AZURE_OPENAI_BASE_URL', value: 'https://${ai.properties.customSubDomainName}.services.ai.azure.com/openai/v1' }
             { name: 'GCA_AZURE_OPENAI_MODEL', value: generative.name }
@@ -577,9 +734,14 @@ resource console 'Microsoft.App/containerApps@2025-07-01' = {
             // platform's Key Vault references cannot reach a vault that accepts no public traffic.
             { name: 'GCA_KEY_VAULT_URL', value: vault.properties.vaultUri }
             { name: 'GCA_STATE_BLOB_URL', value: storage.properties.primaryEndpoints.blob }
+            // Everything but the append-only files in Cosmos DB (core/statefs.py), and checkpoints never pickled.
+            { name: 'GCA_STATE_COSMOS_URL', value: cosmos.properties.documentEndpoint }
+            { name: 'GCA_CHECKPOINT_PICKLE', value: 'refuse' }
             // The rule authority's key from deployment configuration, not from the image (ADR-012).
             { name: 'GCA_RULES_AUTHORITY', value: trim(loadTextContent('../scenarios/eu-payment-order/rules.authority.pub')) }
-          ]
+          ], ledgerOn ? [
+            { name: 'GCA_ANCHOR_LEDGER_URL', value: anchorLedger!.properties.ledgerUri }
+          ] : [])
         }
       ]
       scale: {
@@ -601,4 +763,7 @@ output insightsName string = insights.name
 output identityClientId string = identity.properties.clientId
 output storageName string = storage.name
 output stateBlobUrl string = storage.properties.primaryEndpoints.blob
+output stateCosmosUrl string = cosmos.properties.documentEndpoint
+output cosmosName string = cosmos.name
+output anchorLedgerUrl string = ledgerOn ? anchorLedger!.properties.ledgerUri : ''
 output vaultName string = vault.name

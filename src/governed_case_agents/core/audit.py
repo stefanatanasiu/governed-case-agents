@@ -47,11 +47,13 @@ class AuditLog:
         *,
         source: str = "urn:governed-case-agents",
         clock: Callable[[], datetime] | None = None,
+        anchoring: Any = None,
     ) -> None:
         self.root = Path(root)
         statefs.mkdir(self.root)
         self.source = source
         self._clock = clock or (lambda: datetime.now(UTC))
+        self.anchoring = anchoring  # core/anchors.Anchoring: each new head anchored in an independent ledger
 
     def _path(self, case_id: str) -> Path:
         return self.root / f"{case_id}.jsonl"
@@ -124,14 +126,17 @@ class AuditLog:
             run.events.append(json.loads(json.dumps(event, ensure_ascii=False, default=str)))
             return event
         with WRITE_LOCK:
-            event["prevhash"] = self.head(case_id)
+            committed = self._committed(case_id)
+            event["prevhash"] = committed[-1]["hash"] if committed else GENESIS
             event["hash"] = sha256_of(event)
-            self._write(case_id, [event])
+            self._write(case_id, [event], before=len(committed))
         return event
 
-    def _write(self, case_id: str, events: list[dict[str, Any]]) -> None:
+    def _write(self, case_id: str, events: list[dict[str, Any]], *, before: int) -> None:
         statefs.append_text(self._path(case_id), "".join(json.dumps(event, ensure_ascii=False) + "\n"
                                                          for event in events))
+        if self.anchoring is not None:
+            self.anchoring.audit_head(case_id, before + len(events), events[-1]["hash"])
 
     def write(self, case_id: str, events: list[dict[str, Any]]) -> None:
         """Apply a committed run's events, chained on to the committed head. Applying them again adds nothing.
@@ -150,7 +155,7 @@ class AuditLog:
             event["hash"] = head = sha256_of(event)
             chained.append(event)
         if chained:
-            self._write(case_id, chained)
+            self._write(case_id, chained, before=len(committed))
 
     def verify(self, case_id: str) -> ChainVerification:
         return verify_chain(self.events(case_id))

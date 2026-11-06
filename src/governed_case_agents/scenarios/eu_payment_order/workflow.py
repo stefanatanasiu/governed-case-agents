@@ -30,7 +30,7 @@ from agent_framework import (
 )
 from pydantic import BaseModel
 
-from ...core import telemetry
+from ...core import checkpoints, telemetry
 from ...core.audit import sha256_of
 from ...core.autonomy import DENIED, JUDGED, MONITOR
 from ...core.draw import DrawRefused, complete, draw, next_sequence, unfinished
@@ -83,13 +83,16 @@ from .rules import render_form_b, render_form_d, run_checklist
 from .runtime import Runtime
 from .scheduling import SchedulingConflict, Slot, candidates, resolve, still_free
 
-for _type in (Filing, Party, Interest, MatterRef, GateRequest, GateDecision, MatterOutcome, CompletenessResult,
-              CompletenessStatus, Deficiency, RectificationRequest, RectificationEvent, SignatureRequest,
-              SignatureDecision, AllocationRequest, AllocationDecision, OrderRequest, OrderDecision, ServiceRequest,
-              ServiceEvent, OppositionRequest, OppositionEvent, AdmissibilityRequest, AdmissibilityDecision, Takeover,
-              ScreeningRequest, ScreeningDecision, ResponsesRequest, ResponsesEvent, SlotAnswerEntry, BookingRequest,
-              BookingDecision, HearingRequest, HearingEvent, AdjournmentRequest, AdjournmentDecision, Decimal):
-    register_checkpoint_type(_type)
+CHECKPOINT_TYPES = (Filing, Party, Interest, MatterRef, GateRequest, GateDecision, MatterOutcome, CompletenessResult,
+                    CompletenessStatus, Deficiency, RectificationRequest, RectificationEvent, SignatureRequest,
+                    SignatureDecision, AllocationRequest, AllocationDecision, OrderRequest, OrderDecision,
+                    ServiceRequest, ServiceEvent, OppositionRequest, OppositionEvent, AdmissibilityRequest,
+                    AdmissibilityDecision, Takeover, ScreeningRequest, ScreeningDecision, ResponsesRequest,
+                    ResponsesEvent, SlotAnswerEntry, BookingRequest, BookingDecision, HearingRequest, HearingEvent,
+                    AdjournmentRequest, AdjournmentDecision)
+checkpoints.register(*CHECKPOINT_TYPES)  # the only types a checkpoint can rebuild (core/checkpoints.py)
+for _type in (*CHECKPOINT_TYPES, Decimal):
+    register_checkpoint_type(_type)  # for checkpoints in Agent Framework's encoding, from older sessions
 
 SYSTEM = {"kind": "system", "id": "supervisor", "role": "case supervisor"}
 INTAKE = {"kind": "system", "id": "intake", "role": "e-filing"}

@@ -20,6 +20,9 @@ param principalId string = ''
 @description('The console image. azd sets it after the first deploy, so that provisioning again keeps it.')
 param consoleImageName string = ''
 
+@description('Create Azure Confidential Ledger and anchor to it: "true" or "false" (ADR-010, tier 3). About $0.149 an hour while it exists.')
+param deployLedger string = 'false'
+
 var tags = {
   'azd-env-name': environmentName
   workload: 'governed-case-agents'
@@ -39,6 +42,7 @@ module resources 'resources.bicep' = {
     tags: tags
     principalId: principalId
     consoleImageName: consoleImageName
+    deployLedger: deployLedger
   }
 }
 
@@ -55,4 +59,7 @@ output GCA_DECISION_MODEL string = resources.outputs.decisionDeployment
 output APPLICATIONINSIGHTS_NAME string = resources.outputs.insightsName
 output AZURE_STORAGE_ACCOUNT string = resources.outputs.storageName
 output GCA_STATE_BLOB_URL string = resources.outputs.stateBlobUrl
+output GCA_STATE_COSMOS_URL string = resources.outputs.stateCosmosUrl
+output AZURE_COSMOS_ACCOUNT string = resources.outputs.cosmosName
+output GCA_ANCHOR_LEDGER_URL string = resources.outputs.anchorLedgerUrl
 output AZURE_KEY_VAULT_NAME string = resources.outputs.vaultName

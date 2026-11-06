@@ -729,6 +729,41 @@ def _serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _anchors(args: argparse.Namespace) -> int:
+    from .core.anchors import LEDGER_COLLECTION, audit_collection, verify_case, verify_ledger
+
+    rt = Runtime.create(args.state)
+    anchoring = rt.anchoring
+    pending = anchoring.pending()
+    if not anchoring.enabled:
+        print("Anchoring is off: set GCA_ANCHOR_LEDGER_URL to an Azure Confidential Ledger (ADR-010, tier 3).")
+        if pending:
+            print(f"{len(pending)} anchor(s) are kept, to be written once a ledger is configured.")
+        return 0
+    if args.action == "retry":
+        written, left = anchoring.retry()
+        print(f"Anchors written: {written}; still kept: {left}")
+        return 0 if left == 0 else 1
+    ok = True
+    for case_id in [args.case_id] if args.case_id else rt.store.case_ids():
+        check = verify_case(rt.audit.events(case_id), anchoring.anchors.records(audit_collection(case_id)))
+        print(check.describe(f"Audit trail of {case_id}"))
+        ok = ok and check.ok
+    anchored = anchoring.anchors.records(LEDGER_COLLECTION)
+    check = verify_ledger(rt.ledger.entries(), anchored)
+    print(check.describe(f"Ledger ({len(rt.ledger.entries())} entries)"))
+    ok = ok and check.ok
+    if pending:
+        print(f"{len(pending)} anchor(s) not written yet, while the ledger could not be reached: gca anchors retry")
+    if args.receipt and anchored and hasattr(anchoring.anchors, "receipt"):
+        latest = anchored[-1]
+        _, valid = anchoring.anchors.receipt(latest["transaction_id"])
+        verdict = "verifies against the ledger's certificate" if valid else "DOES NOT VERIFY"
+        print(f"Receipt for ledger entry {latest['seq']} (transaction {latest['transaction_id']}): {verdict}")
+        ok = ok and valid
+    return 0 if ok else 1
+
+
 def _rules(args: argparse.Namespace) -> int:
     from .core import rulepack
     from .core.a2a import SigningKey
@@ -1209,6 +1244,12 @@ def build_parser() -> argparse.ArgumentParser:
     evi.add_argument("--redteam", metavar="PATH", help="a red-team report from gca redteam --json")
     evi.add_argument("--out", default="evidence-pack", help="the folder to write annex-iv.md and evidence.json to")
     trc = sub.add_parser("trace", help="print a case's OpenTelemetry trace, written by serve or by --trace")
+    anc = sub.add_parser("anchors", help="compare the audit trails and the ledger with their anchors in Azure "
+                                         "Confidential Ledger, or write the anchors kept while it was unreachable")
+    anc.add_argument("action", nargs="?", default="verify", choices=["verify", "retry"])
+    anc.add_argument("case_id", nargs="?", help="one case; by default every case")
+    anc.add_argument("--receipt", action="store_true",
+                     help="also fetch the latest ledger anchor's receipt and verify it")
     trc.add_argument("case_id")
     trc.add_argument("--all", action="store_true", help="include the workflow's internal message routing")
     return parser
@@ -1243,7 +1284,7 @@ def main(argv: list[str] | None = None) -> int:
         return _serve(args)
     synchronous = {"ops": _ops, "trace": _trace, "autonomy": _autonomy, "evidence": _evidence, "hearing": _hearing,
                    "simulate-scheduling": _simulate_scheduling, "a2a-onboard": _a2a_onboard, "firm-serve": _firm_serve,
-                   "simulate": _simulate, "rules": _rules}
+                   "simulate": _simulate, "rules": _rules, "anchors": _anchors}
     if args.command in synchronous:
         return synchronous[args.command](args)
     try:
