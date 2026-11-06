@@ -64,6 +64,24 @@ async def test_a_time_limit_for_a_matter_that_moved_on_is_spent_without_effect(t
     assert (after["state"], after["version"]) == (before["state"], before["version"])
 
 
+async def test_a_time_limit_that_arrives_early_or_names_another_request_ends_nothing(tmp_path, filing):
+    """Whoever can send to the queue cannot end a wait before the court clock reaches its deadline (T-17)."""
+    bus = MemoryBus()
+    await waiting_for_the_claimant(tmp_path, filing, bus)
+    before = Runtime.create(tmp_path).store.get(CASE)
+    pending = before["pending_gate"]
+    early = {"case_id": CASE, "request_id": pending["request_id"], "gate": pending["gate"],
+             "deadline": pending["deadline"]}
+    assert await deliver_time_limit(Runtime.create(tmp_path, bus=bus), early)
+    assert await deliver_time_limit(Runtime.create(tmp_path, bus=bus), {**early, "request_id": "req-forged"})
+    after = Runtime.create(tmp_path).store.get(CASE)
+    assert (after["state"], after["version"]) == (before["state"], before["version"]), "nothing moved"
+    timers = bus.peek(TIME_LIMITS)
+    assert len(timers) == 2, "the early one was placed again for the deadline; the forged one was spent"
+    deadline = datetime.fromisoformat(pending["deadline"])
+    assert all(abs(timer["at"] - deadline) < timedelta(seconds=5) for timer in timers)
+
+
 async def test_a_court_clock_ahead_of_real_time_places_the_time_limit_earlier_in_real_time(tmp_path, filing):
     CourtClock(tmp_path / "clock.json").advance(timedelta(days=10))
     bus = MemoryBus()

@@ -128,6 +128,7 @@ What the first deployments ran into, in a subscription that keeps storage and Ke
 | `az containerapp exec` fails with *UnicodeEncodeError*, or with *429 Too Many Requests* | Set `$env:PYTHONIOENCODING = "utf-8"` and `[Console]::OutputEncoding = [Text.Encoding]::UTF8`. Exec sessions are rate-limited: after a 429, wait the ten minutes the response asks for |
 | `az containerapp logs show` fails with *KeyError: 'eventStreamEndpoint'* | Query the workspace instead: tables `ContainerAppConsoleLogs_CL` and `ContainerAppSystemLogs_CL` |
 | A new revision stays *Activating*: its replica shows *NotRunning* with no containers, and the old revision keeps the traffic | Seen once, for 14 minutes, with no event in the logs. `az containerapp revision restart --revision <new revision>` brought it up within five minutes |
+| After the first `azd up` in a new environment, the console's container runs but never becomes ready, and restarts | The app was created with a placeholder image on port 80, and `azd deploy` changes only the image. The post-deploy hook points the ingress at port 8000; by hand: `az containerapp ingress update --target-port 8000`. Found by the acceptance run on 6 Nov 2026 |
 | Creating the ledger fails with *AadBasedSecurityPrincipals ... must contain at least one administrator* | A Confidential Ledger needs an administrator. The template makes the person deploying the administrator and the console's identity a contributor, or the console's identity the administrator when no person is known |
 
 ## Designed, not deployed
