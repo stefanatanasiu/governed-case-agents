@@ -28,8 +28,10 @@ from typing import Any
 
 import yaml
 
+from . import statefs
 from .audit import AuditLog
 from .policy import Mode, PolicyEngine
+from .staging import CURRENT
 
 MONITOR = {"kind": "system", "id": "autonomy_monitor", "role": "autonomy monitor"}
 TRAIL = "governance"
@@ -114,7 +116,7 @@ class Governance:
     def __init__(self, state_dir: Path, rules: AutonomyRules, base: PolicyEngine, *,
                  clock: Callable[[], datetime] | None = None) -> None:
         self.dir = Path(state_dir) / "governance"
-        self.dir.mkdir(parents=True, exist_ok=True)
+        statefs.mkdir(self.dir)
         self.rules = rules
         self.base = base  # the policy file's engine: governance applies its changes on top
         self.base_version = base.version
@@ -122,20 +124,18 @@ class Governance:
         self.audit = AuditLog(self.dir / "audit", clock=self.clock)
 
     def _read(self, name: str) -> list[dict[str, Any]]:
-        path = self.dir / f"{name}.jsonl"
-        if not path.exists():
+        try:
+            text = statefs.read_text(self.dir / f"{name}.jsonl")
+        except FileNotFoundError:
             return []
-        return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        return [json.loads(line) for line in text.splitlines() if line.strip()]
 
     def _append(self, name: str, entry: Mapping[str, Any]) -> None:
-        with (self.dir / f"{name}.jsonl").open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        statefs.append_text(self.dir / f"{name}.jsonl", json.dumps(entry, ensure_ascii=False) + "\n")
 
     def _rewrite(self, name: str, entries: Iterable[Mapping[str, Any]]) -> None:
-        path = self.dir / f"{name}.jsonl"
-        temporary = path.with_suffix(".tmp")
-        temporary.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in entries), encoding="utf-8")
-        temporary.replace(path)
+        statefs.write_text(self.dir / f"{name}.jsonl",
+                           "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in entries))
 
     def changes(self) -> list[dict[str, Any]]:
         return self._read("changes")
@@ -144,7 +144,9 @@ class Governance:
         return [p for p in self._read("proposals") if status is None or p["status"] == status]
 
     def outcomes(self) -> list[dict[str, Any]]:
-        return self._read("outcomes")
+        """Every outcome so far; inside a run, with the run's own, not yet committed, after them."""
+        run = CURRENT.get()
+        return self._read("outcomes") + (list(run.outcomes) if run is not None else [])
 
     def version(self) -> str:
         """The policy version the changes so far produce."""
@@ -167,12 +169,26 @@ class Governance:
     def record(self, *, agent_id: str, case_id: str, kind: str, mode: Mode, policy_version: str,
                agreed: bool | None = None, error: str | None = None, basis: str = "", confidence: float | None = None,
                count: int = 1) -> dict[str, Any]:
+        """Record an outcome. Inside a run of the case it is written when the run commits (core/runs.py), so a run
+        that is refused, or dies and is delivered again, never counts its evidence twice."""
         entry = {"id": uuid.uuid4().hex[:12], "at": self.clock().isoformat(), "agent_id": agent_id,
                  "case_id": case_id, "kind": kind, "agreed": agreed, "error": error, "basis": basis,
                  "confidence": confidence, "count": count, "mode": mode.value, "policy_version": policy_version}
+        run = CURRENT.get()
+        if run is not None and run.case_id == case_id:
+            run.outcomes.append(entry)
+            return entry
         with _lock:
             self._append("outcomes", entry)
         return entry
+
+    def write_outcomes(self, entries: Iterable[Mapping[str, Any]]) -> None:
+        """Write a committed run's outcomes. Writing them again adds nothing."""
+        with _lock:
+            present = {outcome["id"] for outcome in self._read("outcomes")}
+            for entry in entries:
+                if entry["id"] not in present:
+                    self._append("outcomes", entry)
 
     def evidence(self, agent_id: str, mode: Mode) -> Evidence:
         rules = self.rules.agents[agent_id]

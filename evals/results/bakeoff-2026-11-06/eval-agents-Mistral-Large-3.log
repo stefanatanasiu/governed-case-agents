@@ -1,0 +1,7 @@
+Agent evaluation on dl14: model azure_openai:Mistral-Large-3, critic azure_openai:grok-4.7, 20 complete filings, 658.5 s
+
+Allocation agent: 100% correct explanations (the drawn judge and no other, the pool and the chance stated); P95 25.2 s; EUR 0.0081 a case
+Order Drafting agent: 20 of 20 drafted; golden facts covered 90% (target 100%), consistent 100% (target 95%), citations valid 100%, template conformance 100%; first draft passed 80%; P95 79.0 s; EUR 0.0162 a case with the critic
+Scheduling agent: 100% correct proposals (the resolved slot, explained with its date, time and room, no judge named); 0 set by the court; rounds [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]; P95 49.4 s; EUR 0.0086 a case
+  EPO-2026-1001: missing 2026-02-24; unsupported -
+  EPO-2026-1053: missing 2026-05-04; unsupported -

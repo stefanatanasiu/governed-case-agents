@@ -1,0 +1,7 @@
+Agent evaluation on dl14: model azure_openai:gpt-oss-120b, critic azure_openai:grok-4.7, 20 complete filings, 476.1 s
+
+Allocation agent: 5% correct explanations (the drawn judge and no other, the pool and the chance stated); P95 13.3 s; EUR 0.0066 a case
+Order Drafting agent: 19 of 20 drafted; golden facts covered 90% (target 100%), consistent 95% (target 95%), citations valid 100%, template conformance 100%; first draft passed 79%; P95 79.3 s; EUR 0.0214 a case with the critic
+Scheduling agent: 84% correct proposals (the resolved slot, explained with its date, time and room, no judge named); 0 set by the court; rounds [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3]; P95 24.1 s; EUR 0.0081 a case
+  EPO-2026-1011: missing 2026-04-17; unsupported -
+  EPO-2026-1031: no draft (NeedsAttention)

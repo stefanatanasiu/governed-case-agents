@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from . import statefs
 from .audit import GENESIS, sha256_of
 
 _WRITE = threading.Lock()
@@ -27,26 +28,35 @@ def receipt(entry: dict[str, Any]) -> dict[str, Any]:
 class Ledger:
     def __init__(self, path: Path, *, clock: Callable[[], datetime] | None = None) -> None:
         self.path = Path(path)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        statefs.mkdir(self.path.parent)
         self._clock = clock or (lambda: datetime.now(UTC))
 
     def entries(self, kind: str | None = None, **match: Any) -> list[dict[str, Any]]:
         """Entries in order, optionally of one kind and with body fields equal to `match`."""
-        if not self.path.exists():
+        try:
+            text = statefs.read_text(self.path)
+        except FileNotFoundError:
             return []
-        rows = [json.loads(line) for line in self.path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        rows = [json.loads(line) for line in text.splitlines() if line.strip()]
         return [row for row in rows if (kind is None or row["kind"] == kind)
                 and all(row["body"].get(key) == value for key, value in match.items())]
 
-    def append(self, kind: str, body: dict[str, Any]) -> dict[str, Any]:
-        """Write an entry and return its receipt."""
+    def append(self, kind: str, body: dict[str, Any], *, unique: tuple[str, ...] = ()) -> dict[str, Any]:
+        """Write an entry and return its receipt.
+
+        With `unique`, an entry of the same kind whose body has the same values for those fields is the entry: its
+        receipt is returned and nothing is written. A run delivered again after a crash records its decision once.
+        """
         with _WRITE:
             rows = self.entries()
+            if unique:
+                for row in rows:
+                    if row["kind"] == kind and all(row["body"].get(key) == body.get(key) for key in unique):
+                        return receipt(row)
             entry = {"seq": len(rows) + 1, "kind": kind, "time": self._clock().isoformat(), "body": body,
                      "prev": rows[-1]["digest"] if rows else GENESIS}
             entry["digest"] = sha256_of(entry)
-            with self.path.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+            statefs.append_text(self.path, json.dumps(entry, ensure_ascii=False) + "\n")
         return receipt(entry)
 
     def verify(self) -> str | None:

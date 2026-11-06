@@ -14,7 +14,6 @@ from governed_case_agents.scenarios.eu_payment_order.models import (
     AdmissibilityDecision,
     AdmissibilityRequest,
     AllocationRequest,
-    Filing,
     GateDecision,
     GateRequest,
     RectificationRequest,
@@ -23,7 +22,6 @@ from governed_case_agents.scenarios.eu_payment_order.models import (
     SignatureDecision,
     SignatureRequest,
     Takeover,
-    apply_corrections,
 )
 from governed_case_agents.scenarios.eu_payment_order.rules import run_checklist
 from governed_case_agents.scenarios.eu_payment_order.runtime import Runtime
@@ -273,17 +271,6 @@ async def test_no_notice_without_approval_or_post_review_on_any_path(tmp_path, l
         assert sent == (labels[case_id]["status"] == "deficient" and (approved or acted))
         assert run.state in rt.graph.states and run.state not in rt.graph.decision_states
         assert rt.audit.verify(case_id).ok
-
-
-@pytest.fixture
-def corrected(filing, pack_dir):
-    """A seed filing with the claimant's corrections from the scenario pack's demonstration data."""
-    corrections = json.loads((pack_dir / "data" / "rectifications.json").read_text(encoding="utf-8"))
-
-    def make(case_id: str) -> Filing:
-        return Filing.model_validate(apply_corrections(filing(case_id).model_dump(mode="json"), corrections[case_id]))
-
-    return make
 
 
 async def waiting_for_reply(rt, filing, case_id):

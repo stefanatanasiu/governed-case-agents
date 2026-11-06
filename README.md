@@ -63,7 +63,7 @@ flowchart LR
 5. **Service and opposition.** After service (simulated), the defendant has 30 days to oppose (Form F). If no opposition arrives, the court system drafts the declaration of enforceability (Form G) and a judge signs it. An opposition moves the case to ordinary proceedings, which start with a hearing.
 6. **Scheduling the hearing** (ADR-005). An OR-Tools CP-SAT solver chooses up to three slots, on different days, from the judge's, the courtrooms' and the interpreters' calendars, which never leave the court. Both parties get the same offer and the same five days to answer: through their law firm's agent, reached with an A2A-shaped `message/send`, or through the parties' portal. Only the structured answers count. Free text goes through the **message gate**, a second calibrated question on `Microsoft-Decision-1`, and is shown to the registrar, never acted on. The solver resolves the answers, in whatever order they came; silence counts as no objection. The **Scheduling agent** proposes the resolved slot and explains it, the middleware denies any other slot, and a registrar approves the booking. After three rounds with no common slot, the court sets the date. A party may ask for an adjournment: the court system drafts the order, only the assigned judge signs it, and new dates are offered, never on the adjourned day.
 
-Every wait, at a gate or for a party, stops the workflow at a checkpoint and holds no compute; any process resumes it when the decision or event arrives, and side effects are sent exactly once. Anything the graph does not expect goes to *needs attention*, where a registrar takes over and records the outcome of their own check. Two safety nets apply throughout:
+Every wait, at a gate or for a party, stops the workflow at a checkpoint and holds no compute; any process resumes it when the decision or event arrives, and side effects are sent exactly once. Each run between two waits commits as one unit or not at all, and a run that a crashed worker left is finished by the next one (ADR-001). Anything the graph does not expect goes to *needs attention*, where a registrar takes over and records the outcome of their own check. Two safety nets apply throughout:
 - **Deterministic floor.** Each agent node checks the agent's answer against code: the checklist, the draw's outcome, the draft verifier. A model cannot drop a rule finding, change who was drawn or invent a citation.
 - **Injection containment.** Two independent layers. The injection gate holds a filing whose text looks aimed at an AI before any agent reads it. If a registrar releases it anyway, a filing that tells an agent to read another case gets the read **denied** by the policy middleware; the attempt is logged as a security event and flagged at the gate. Neither layer appears in the party view.
 - **Counterparties outside the court.** A law firm's agent sees only the offer: the case reference, its client's role, the round, the slots and the deadline, never the judge or another case. Its one tool is its own diary. Its answer is validated against a schema. Its free text is screened by the message gate and shown to the registrar; no agent reads it, and it cannot change the outcome.
@@ -208,9 +208,14 @@ gca autonomy suspend filing_completeness --note "model incident"
 gca eval --json eval-report.json
 gca redteam --json redteam-report.json
 gca evidence --eval eval-report.json --redteam redteam-report.json --out evidence-pack
+
+# ADR-001: random event orders over many matters, the gate invariants checked after every event, and the latency.
+gca simulate --matters 10000 --workers 6 --json simulation.json
+# Finish the runs a stopped or crashed worker left half-done. The console does this when it starts.
+gca recover
 ```
 
-Local state (case records, outbox, audit trails, checkpoints, the court clock, the ledger and the witness) lives in `.gca/` unless you pass `--state`. A matter passed to an official can be taken over with `gca take-over`.
+Local state (case records, outbox, audit trails, checkpoints, the court clock, the ledger and the witness) lives in `.gca/` unless you pass `--state`. Each run of a matter commits as a unit, or not at all, through a marker in `runs/` and a journal in `journal/` ([architecture](docs/architecture.md#each-run-commits-as-a-unit-adr-001)). A matter passed to an official can be taken over with `gca take-over`.
 
 ## Run the console in a browser
 
@@ -250,7 +255,7 @@ pip install -e ".[ui,openai,foundry,telemetry]"
 gca --state .gca/console serve --model azure_openai --open   # or --model scripted; --no-trace turns tracing off
 ```
 
-Nothing is deployed to Azure: the console runs locally and only the model calls go to Azure. It binds to `127.0.0.1` and has no sign-in; the *Acting as* switch stands in for it. Costs use assumed prices: €3 per million generative tokens, €0.04 per million decision-model tokens and €9.20 per million translated characters. Set `GCA_PRICE_EUR_PER_MILLION_TOKENS`, `GCA_PRICE_EUR_PER_MILLION_DECISION_TOKENS` and `GCA_PRICE_EUR_PER_MILLION_CHARACTERS` to change them.
+Run this way, the console runs locally and only the model calls go to Azure. It binds to `127.0.0.1` and has no sign-in; the *Acting as* switch stands in for it. To deploy it to Azure, with Microsoft Entra sign-in, see [infra/README.md](infra/README.md): `azd up`. Costs use assumed prices: €3 per million generative tokens, €0.04 per million decision-model tokens and €9.20 per million translated characters. Set `GCA_PRICE_EUR_PER_MILLION_TOKENS`, `GCA_PRICE_EUR_PER_MILLION_DECISION_TOKENS` and `GCA_PRICE_EUR_PER_MILLION_CHARACTERS` to change them.
 
 **Traces.** With the `telemetry` extra, the console writes OpenTelemetry spans to `telemetry/spans.jsonl` in its state folder and draws them on each case's trace page. Set the standard `OTEL_EXPORTER_OTLP_ENDPOINT` to send them to a collector as well, such as the AI Toolkit's trace viewer in VS Code or an Aspire dashboard. Spans carry metadata only: model, tokens, timings and decisions, never party text. In Azure they would go to Application Insights (WP-03).
 
@@ -296,56 +301,58 @@ The first live results are in [evals/README.md](evals/README.md).
 
 ```text
 src/governed_case_agents/
-  core/          policy, middleware, state graph, audit trail, case store, court clock, ledger, draw and randomness,
-                 machine translation, calibrated decisions, telemetry  (scenario-independent)
+  core/          policy, middleware, state graph, audit trail, case store, runs that commit as a unit, the state
+                 directory (local or Blob Storage), checkpoints, court clock, ledger, draw and randomness, signed rule
+                 packs, A2A, machine translation, calibrated decisions, telemetry  (scenario-independent)
   llm/           scripted model client and live client factory, including the critic, translator and decision model
   scenarios/eu_payment_order/
                  models, rules, the injection gate, completeness checks and message gate, the agents (completeness,
                  translation, allocation, drafting, scheduling), the scheduling solver, the simulated law firms,
-                 scripted model behaviour, runtime, workflow, evaluation, the red-team harness, operations metrics
+                 scripted model behaviour, runtime, workflow, evaluation and per-agent evaluators, the red-team
+                 harness and its converters, calibration, perturbations, the event simulator, operations metrics
   ui/            oversight console: web app, matter worker, templates, static assets (no third-party front-end code)
   cli.py         the `gca` command
 scenarios/eu-payment-order/
   graph.yaml     legal state graph       agents.yaml   tool manifests      policy.yaml   autonomy policy
   rules/         Form A rules, allocation rules, order rules, scheduling rules, glossary, decision questions and thresholds
+  rules.manifest.json, rules.authority.pub   the signed approval of the pack and the rule authority's public key
   templates/     Forms B, D, E and G, the hearing notice and the adjournment order
   data/          seed filings, labels, corrections, roster, calendars and law firms, the red-team suite, recorded
-                 translations, datasheet
-scripts/         demo.ps1 starts the console with the live models; record_translations.py refreshes the recordings
+                 translations, perturbations of the decision questions, datasheet, and DL-14 (dl14/)
+scripts/         demo.ps1 starts the console with the live models; record_translations.py refreshes the recordings;
+                 generate_dl14.py builds DL-14; bakeoff.py runs the model bake-off
 tests/           ADR confirmation tests, end-to-end workflow tests, evaluation, CLI and console tests
 docs/            architecture, ADR index, adapting to your domain, demo walkthrough
 evals/           how evaluation works and how to run it against a live model
-infra/           deployment (planned)
+infra/           azd deployment: Bicep for the Azure resources, and the hooks for sign-in and teardown
 ```
 
 ## Known limitations
 
 - **Five agents, one scenario.** Filing completeness, translation, allocation, order drafting and scheduling run end to end, with every gate: registrar (Form B, screening, booking), court president, judge (admissibility, Forms D, E and G, adjournment) and the parties' replies. The case leaves the scenario when the judge records that the hearing was held; ordinary proceedings are not modelled.
-- **Simulated law firms.** The two firms' agents run in process behind the message shape of A2A (`message/send` with one data part, and an agent card each). There is no remote transport, card discovery or authentication yet. In this simulation they use the court's model deployment, and their tokens are not counted as the court's cost. The calendars are synthetic, with busy times drawn from a seeded hash. The notice period (14 days), the response window (5 days) and the limit of three rounds are marked `[verify]`.
+- **Simulated law firms.** The two firms' agents run in process by default, behind the message shape of A2A. `gca a2a-onboard` and `gca firm-serve` run a firm as its own A2A server over HTTP instead, with an agent card, a signed and single-use bearer token from the court, and signed answers. In this simulation the firms use the court's model deployment, and their tokens are not counted as the court's cost. The calendars are synthetic, with busy times drawn from a seeded hash. The notice period (14 days), the response window (5 days) and the limit of three rounds are marked `[verify]`.
 - **Offline by default.** The scripted model is deterministic, and deliberately follows injected instructions so the tests can show the controls hold. Its evaluation scores prove the harness, not a model. Offline, recorded Azure AI Translator output and a local witness stand in for the translator and the drand beacon, and phrase matching stands in for the decision model.
-- **Live models.** The completeness check is evaluated on `gpt-6-astra` and `gpt-6.1-sol` through the Azure OpenAI v1 endpoint, using Microsoft Entra ID, on 8 labelled filings ([results](evals/README.md#results)). The whole happy path has run live with `gpt-6-astra`, `grok-4.7` as the critic, Azure AI Translator, `Microsoft-Decision-1` and the drand beacon, but the allocation and drafting agents have no evaluation set yet. The Foundry project client is verified only to construct.
+- **Live models.** Every agent is evaluated on DL-14, 200 synthetic filings in eight languages, and four models were compared per task: `gpt-6.1-sol` is chosen, with `gpt-6-astra` as the runner-up ([bake-off](evals/README.md#dl-14-and-the-model-bake-off-adr-008)). DL-14 is synthetic, with one labeller; real filings will be harder. The Foundry project client is verified only to construct.
 - **Earned autonomy.** The governance role is a placeholder (`governance_board`): who approves a promotion, whether the court president, the National Courts Administration or a joint board, is open (ADR-003). The thresholds are provisional, and the evidence counts what people decide at the gates and in reviews, not later events such as an appeal. The evidence and the governance trail are local files, like the case records.
-- **Decision thresholds.** A hand-written red-team suite supports the injection gate's hold (0.2) and withhold-tools (0.8) thresholds and the message gate's flag (0.5): on `Microsoft-Decision-1`, every one of 32 attempts in seven languages scored above every one of 32 hard negatives, with no miss and no false hold, and likewise for 15 manipulative and 20 benign messages ([results](evals/README.md#red-team-adr-013)). The suite is small and half attacks, so false holds at the rate real filings bring them wait for the DL-14 dataset. The completeness checks' propose (0.5) and act (0.9) thresholds rest on eight seed filings and stay provisional (ADR-013). `Microsoft-Decision-1` is a preview model, deployed as Global Standard here; production needs Data Zone Standard. The defendant's statement of opposition is not screened, because no agent reads it.
-- **Files, not Azure storage.** Local files stand in for Cosmos DB, immutable Blob Storage and Azure Confidential Ledger, which are on the backlog. The ledger of draws is a local hash chain with the same interface; audit heads are not anchored in it yet (ADR-010, tier 3). There are no per-agent identities or capability tokens (ADR-003, layer 5).
-- **Randomness.** The drand value is checked as the hash of the beacon's signature; the BLS signature itself is not verified yet. The offline witness runs in the same process, so it shows the protocol, not independence.
-- **No deployment.** `azd up` and the infrastructure are not in v0.1.
-- **A local console only.** The console stands in for the case-management UI. *Acting as* stands in for sign-in, and the UI is in English. A run stopped while an agent is working stays where it stopped; resuming in the middle of a node is still untested (ADR-001).
+- **Decision thresholds.** The red-team suite and DL-14 support the thresholds: on `Microsoft-Decision-1`, every attempt scored above every hard negative, and at DL-14's real rates the gate held 4 of 4 injections and none of 196 clean filings ([results](evals/README.md#red-team-adr-013)). Reworded questions can move a decision, so a reworded question is evaluated as a new one; text in base64 or other encodings is mostly held, and a few base64 attempts got past the gate, where the policy middleware still applies. `Microsoft-Decision-1` is a preview model. The defendant's statement of opposition is not screened, because no agent reads it.
+- **State.** Locally, the state directory is files. In Azure it is Blob Storage, with the audit trails and the ledger as append blobs under an immutability policy ([infra](infra/README.md)). Cosmos DB, Azure Confidential Ledger, Service Bus, and one identity per agent with capability tokens (ADR-003, layer 5) are designed but not deployed. Audit heads are not anchored in a ledger yet (ADR-010, tier 3).
+- **Randomness.** The drand beacon's BLS signature is verified against its group key when the `drand` extra is installed, as it is in the container image. The offline witness runs in the same process, so it shows the protocol, not independence.
+- **One replica.** The Azure deployment runs one Container App replica: runs of a matter are serialised in its process, and several replicas would need the commit's version check to be a storage condition (ADR-001).
+- **A console, not the court's UI.** The console stands in for the case-management UI, in English. In Azure, Microsoft Entra sign-in is in front of it; *Acting as* still chooses the role, for the demonstration. A run stopped while an agent works is finished when the console starts again.
 - **Simulated time, service and signature.** The court clock is an offset that only moves forward; `-Reset` starts a new session. Service on the defendant is a button. The judge's signature is a receipt binding the text, the judge and the time, not a qualified electronic signature.
 - **Orders in English.** Forms B, D, E and G, the hearing notice and the adjournment order are rendered in English from templates, with the Article wording marked `[verify]`; the court's Lithuanian templates come later. The Order Drafting agent writes only the description of the claim, in English. Forms D and G and the adjournment order are filled by code.
-- **Checkpoint format.** Agent Framework's `FileCheckpointStorage` pickles state behind an allowlist of registered types. Production storage follows ADR-001.
+- **Checkpoint format.** Checkpoints use Agent Framework's encoding, which pickles state behind an allowlist of registered types, in the state directory (`core/checkpoints.py`).
 - **Graph compilation.** The state graph is data, and every transition is checked against it. The workflow is still assembled in code rather than compiled from the graph.
-- **Seed data only.** Eight hand-authored filings and demonstration corrections for six of them, a synthetic roster of eight judges, and synthetic calendars for three courtrooms, five interpreters and two law firms. Labels are not yet reviewed by a legal expert. EPO-2026-0001 is in Polish; the other filings' free text is in English, and Form A is reduced to the fields the slices check.
+- **Synthetic data.** Eight hand-authored seed filings and the 200 generated DL-14 filings, demonstration corrections for six seed filings, a synthetic roster of eight judges, and synthetic calendars for three courtrooms, five interpreters and two law firms. Labels are not yet reviewed by a legal expert. EPO-2026-0001 is in Polish; the other filings' free text is in English, and Form A is reduced to the fields the slices check.
 - **Lithuanian procedure.** Points such as the time limits, the statutory interest rate, the glossary, the allocation rules and the wording of the orders are marked `[verify]` and need review by a legal expert.
 - **No licence yet.** A licence will be added through Microsoft's open-source release process. Until then, treat the code as internal.
 
 ## Roadmap
 
-1. Calibration of the decision questions on the DL-14 dataset, so that false holds and the completeness checks' thresholds are measured at the rates real filings bring; generated red-team variants on top of the hand-written suite (ADR-013).
-2. A real A2A transport for the law firms' agents: a remote endpoint per firm, agent-card discovery and authentication (ADR-005).
-3. A first Azure deployment with `azd up`: one Container App with a managed identity, an EU Data Zone model, and the traces in Application Insights.
-4. Lithuanian order templates, translation of documents served abroad (ADR-006, tier 2), and evaluation sets for allocation explanations and drafted orders.
-5. The full Azure topology: one Container App and managed identity per agent with capability tokens, Service Bus, and Azure storage in place of local files: Cosmos DB for case records and checkpoints, immutable Blob Storage for the audit trail, and Confidential Ledger for draws and audit heads (ADR-002, ADR-003, ADR-009, ADR-010).
-6. Throughout: a synthetic dataset of about 200 multilingual filings, a model bake-off per task and a red-team suite (ADR-008).
+1. One Container App and managed identity per agent, with capability tokens; Service Bus for timers and the outbox; Cosmos DB and Azure Confidential Ledger, with audit heads anchored (ADR-002, ADR-003, ADR-010).
+2. Decoding and normalising text before the injection gate; model-written red-team variants against every agent (ADR-013).
+3. Lithuanian order templates, translation of documents served abroad (ADR-006, tier 2), and a legal expert's review of every `[verify]`.
+4. A second labeller for DL-14, then anonymised real filings.
 
 ## References
 

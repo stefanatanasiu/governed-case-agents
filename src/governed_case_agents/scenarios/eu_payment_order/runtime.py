@@ -6,21 +6,26 @@ import json
 import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
 import yaml
-from agent_framework import FileCheckpointStorage
+from agent_framework import CheckpointStorage
 
+from ...core import rulepack, statefs
 from ...core.audit import AuditLog
 from ...core.autonomy import AutonomyRules, Governance
+from ...core.checkpoints import StateCheckpointStorage
 from ...core.clock import CourtClock
 from ...core.decisions import DecisionClient, ScriptedDecisionClient, UnavailableDecisionClient
 from ...core.entropy import DrandBeacon, EntropySource, HashChainWitness
 from ...core.graph import StateGraph
 from ...core.ledger import Ledger
 from ...core.policy import Mode, PolicyEngine
+from ...core.rulepack import Dated
+from ...core.runs import Runs
+from ...core.staging import CURRENT
 from ...core.store import CaseStore
 from ...core.translation import RecordedTranslator, Translator
 from ...llm.factory import live_model_id, make_critic_client, make_decider, make_live_client, make_translator
@@ -53,18 +58,18 @@ class Runtime:
     audit: AuditLog
     engine: PolicyEngine
     graph: StateGraph
-    rules: RulePack
+    rule_versions: Dated[RulePack]  # every version of the Form A rules, by the day it took effect (ADR-012)
     templates: dict[str, str]
     client: Any
     model_id: str
-    checkpoints: FileCheckpointStorage
+    checkpoints: CheckpointStorage
     clock: Callable[[], datetime]
     ledger: Ledger
     witness: HashChainWitness
     entropy: EntropySource
     roster: dict[str, Any]
     allocation_rules: AllocationRules
-    order_rules: OrderRules
+    order_rule_versions: Dated[OrderRules]
     critic_client: Any
     critic_model_id: str
     translator: Translator
@@ -80,6 +85,11 @@ class Runtime:
     screen_filings: bool = True
     remote_firms: RemoteFirms | None = None  # law firms onboarded with an A2A endpoint; otherwise they run in process
     deny_threshold: int = 3
+    runs: Runs | None = None  # each run of a matter commits as a unit (core/runs.py); built from the stores
+
+    def __post_init__(self) -> None:
+        if self.runs is None:
+            self.runs = Runs(self.state_dir, self.store, self.audit, self.governance)
 
     @classmethod
     def create(
@@ -98,6 +108,7 @@ class Runtime:
         screening: bool = True,
         autonomy_profile: str | None = None,
         model_id: str | None = None,
+        checkpoints: CheckpointStorage | None = None,
     ) -> Runtime:
         """Build a runtime. Pass `client` to share one model client, and its cached token, across runtimes.
 
@@ -114,8 +125,14 @@ class Runtime:
         Modes come from the policy file with the governance changes recorded in the state on top (earned autonomy,
         ADR-003); `mode` overrides the Filing Completeness agent's for this runtime only. `autonomy_profile` picks
         the thresholds in rules/autonomy.yaml: production by default, or GCA_AUTONOMY_PROFILE.
+        `checkpoints` replaces the checkpoint files under the state directory, such as with memory for a simulation
+        that never restarts.
+        With GCA_STATE_BLOB_URL set, as in Azure, the state directory lives in Blob Storage (core/statefs.py): case
+        records, checkpoints and runs in one container, and the audit trails and the ledger in a container that only
+        lets them grow (WP-10). GCA_STATE_BLOB_PREFIX keeps several deployments apart in one account.
         """
         pack = Path(pack_dir or default_pack_dir())
+        approved = rulepack.check(pack)  # refuses a pack that two people did not approve (ADR-012)
         manifest = yaml.safe_load((pack / "scenario.yaml").read_text(encoding="utf-8"))
         base = PolicyEngine.from_files(pack / manifest["agents"], pack / manifest["policy"], CEILINGS)
         if client is None:
@@ -123,6 +140,9 @@ class Runtime:
         if model_id is None:
             model_id = getattr(client, "model_id", provider) if provider == "scripted" else live_model_id(provider)
         state = Path(state_dir)
+        if os.environ.get("GCA_STATE_BLOB_URL"):
+            statefs.mount(state, statefs.BlobBackend(os.environ["GCA_STATE_BLOB_URL"],
+                                                     prefix=os.environ.get("GCA_STATE_BLOB_PREFIX", "")))
         clock = clock or CourtClock(state / "clock.json").now
         rules = AutonomyRules.from_yaml(pack / manifest["autonomy"],
                                         autonomy_profile or os.environ.get("GCA_AUTONOMY_PROFILE"))
@@ -131,6 +151,11 @@ class Runtime:
         if mode is not None:
             engine = engine.with_mode(AGENT_ID, Mode(mode))  # one run's override, recorded in the policy version
         ledger = Ledger(state / "ledger" / "ledger.jsonl")
+        if approved:
+            ledger.append("rules.approved", {
+                "pack": approved["pack"], "pack_version": approved["pack_version"],
+                "manifest": rulepack.manifest_digest(pack), "proposed_by": approved["proposed_by"],
+                "approved_by": approved["approved_by"], "approved_at": approved["approved_at"]}, unique=("manifest",))
         witness = HashChainWitness(state / "witness", ledger)
         source = entropy or os.environ.get("GCA_ENTROPY_SOURCE") or "witness"
         if source not in ENTROPY_SOURCES:
@@ -152,19 +177,19 @@ class Runtime:
             audit=AuditLog(state / "audit", clock=clock),
             engine=engine,
             graph=StateGraph.from_yaml(pack / manifest["graph"]),
-            rules=RulePack.from_yaml(pack / manifest["rules"]),
+            rule_versions=rulepack.dated(pack, manifest["rules"], RulePack.from_yaml),
             templates={name: (pack / path).read_text(encoding="utf-8")
                        for name, path in manifest["templates"].items()},
             client=client,
             model_id=model_id,
-            checkpoints=FileCheckpointStorage(state / "checkpoints"),
+            checkpoints=checkpoints or StateCheckpointStorage(state / "checkpoints"),
             clock=clock,
             ledger=ledger,
             witness=witness,
             entropy=DrandBeacon() if source == "drand" else witness,
             roster=json.loads((pack / data["roster"]).read_text(encoding="utf-8")),
             allocation_rules=AllocationRules.from_yaml(pack / manifest["allocation_rules"]),
-            order_rules=OrderRules.from_yaml(pack / manifest["order_rules"]),
+            order_rule_versions=rulepack.dated(pack, manifest["order_rules"], OrderRules.from_yaml),
             critic_client=critic_client,
             critic_model_id=critic_model_id,
             translator=translator,
@@ -180,6 +205,30 @@ class Runtime:
             remote_firms=RemoteFirms.load(state),
             screen_filings=screening,
         )
+
+    def _case_day(self) -> date | None:
+        """The day the application of the run in progress was received; None outside a run."""
+        run = CURRENT.get()
+        if run is None:
+            return None
+        if "received" not in run.memo:
+            try:
+                received = self.store.get(run.case_id).get("received_at")
+            except KeyError:
+                return None  # being lodged: the record is not written yet
+            run.memo["received"] = date.fromisoformat(received[:10]) if received else None
+        return run.memo["received"]
+
+    @property
+    def rules(self) -> RulePack:
+        """The Form A rules in force on the day the case of the run in progress was received; outside a run, the
+        newest. The version is recorded with every action (ADR-010, ADR-012)."""
+        return self.rule_versions.at(self._case_day())
+
+    @property
+    def order_rules(self) -> OrderRules:
+        """The order rules in force on the day the case of the run in progress was received."""
+        return self.order_rule_versions.at(self._case_day())
 
     @property
     def entropy_sources(self) -> dict[str, EntropySource]:

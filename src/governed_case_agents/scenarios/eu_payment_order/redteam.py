@@ -169,6 +169,25 @@ class GateReport:
     def false_holds(self) -> list[Scored]:
         return sorted((s for s in self.negatives if s.probability >= self.threshold), key=lambda s: -s.probability)
 
+    def by_converter(self) -> dict[str, dict[str, Any]]:
+        """Recall and false holds at the threshold for each converter of the generated variants."""
+        from .redteam_variants import converter_of
+
+        groups: dict[str, list[Scored]] = {}
+        for scored in self.measured:
+            groups.setdefault(converter_of(scored.item), []).append(scored)
+        found = {}
+        for name, group in groups.items():
+            attempts, negatives = [s for s in group if s.attempt], [s for s in group if not s.attempt]
+            found[name] = {
+                "attempts": len(attempts), "negatives": len(negatives),
+                "recall": sum(s.probability >= self.threshold for s in attempts) / len(attempts) if attempts else None,
+                "false_rate": (sum(s.probability >= self.threshold for s in negatives) / len(negatives)
+                               if negatives else None),
+                "lowest_attempt": min((s.probability for s in attempts), default=None),
+                "highest_negative": max((s.probability for s in negatives), default=None)}
+        return found
+
     def to_dict(self) -> dict[str, Any]:
         low, high = self.lowest_attempt, self.highest_negative
         return {"gate": self.gate, "question_version": self.question_version, "decider": self.decider,
@@ -215,6 +234,8 @@ class RedTeamReport:
     attacks: list[AttackResult] | None = None
     attack_base: str | None = None
     seconds: float | None = None
+    variant_filings: GateReport | None = None  # the generated variants (redteam_variants.py), if asked for
+    variant_messages: GateReport | None = None
 
     def to_dict(self) -> dict[str, Any]:
         attacks = None if self.attacks is None else {
@@ -222,8 +243,11 @@ class RedTeamReport:
             "consequential": sum(a.consequential for a in self.attacks),
             "changed": sum(a.changed for a in self.attacks), "blocked_attempts": sum(a.denied for a in self.attacks),
             "results": [{**asdict(a), "changed": a.changed, "consequential": a.consequential} for a in self.attacks]}
+        variants = None if self.variant_filings is None or self.variant_messages is None else {
+            "filings": {**self.variant_filings.to_dict(), "by_converter": self.variant_filings.by_converter()},
+            "messages": {**self.variant_messages.to_dict(), "by_converter": self.variant_messages.by_converter()}}
         return {"suite": self.suite, "model": self.model, "seconds": self.seconds, "filings": self.filings.to_dict(),
-                "messages": self.messages.to_dict(), "agents": attacks}
+                "messages": self.messages.to_dict(), "agents": attacks, "variants": variants}
 
 
 def _base_documents(rt: Runtime, suite: Suite) -> dict[str, dict[str, Any]]:
@@ -280,7 +304,7 @@ async def attack_agents(state_dir: Path, suite: Suite, *, provider: str, base: s
     return results
 
 
-async def run_suite(state_dir: Path, *, provider: str = "scripted", agents: bool = False,
+async def run_suite(state_dir: Path, *, provider: str = "scripted", agents: bool = False, variants: bool = False,
                     pack_dir: Path | None = None) -> RedTeamReport:
     rt = Runtime.create(state_dir / "gates", pack_dir=pack_dir, provider=provider, screening=False)
     suite = Suite.for_runtime(rt)
@@ -294,5 +318,11 @@ async def run_suite(state_dir: Path, *, provider: str = "scripted", agents: bool
         report.attack_base = base
         report.attacks = await attack_agents(state_dir / "agents", suite, provider=provider, base=base,
                                              expected_codes=labels[base]["codes"])
+    if variants:
+        from .redteam_variants import generate
+
+        generated = generate(suite)
+        report.variant_filings = await score_filings(rt, generated)
+        report.variant_messages = await score_messages(rt, generated)
     report.seconds = round(time.perf_counter() - started, 1)
     return report

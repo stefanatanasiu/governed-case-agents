@@ -33,7 +33,7 @@ from pydantic import BaseModel
 from ...core import telemetry
 from ...core.audit import sha256_of
 from ...core.autonomy import DENIED, JUDGED, MONITOR
-from ...core.draw import draw, next_sequence
+from ...core.draw import DrawRefused, complete, draw, next_sequence, unfinished
 from ...core.entropy import EntropyUnavailable
 from ...core.middleware import Confidence
 from ...core.policy import Mode, Outcome, PolicyRequest
@@ -265,7 +265,7 @@ class Intake(Executor):
     async def receive(self, filing: Filing, ctx: WorkflowContext[MatterRef]) -> None:
         rt = self.rt
         document = filing.model_dump(mode="json")
-        rt.store.create(filing.filing_id, document, rt.graph.initial)
+        rt.store.create(filing.filing_id, document, rt.graph.initial, received_at=rt.clock().isoformat())
         rt.audit.append(filing.filing_id, "transition", actor=SYSTEM, summary="The court received the application.",
                         to_state=rt.graph.initial, trigger="filing_received", inputs=document,
                         versions=rt.versions(), party_visible=True)
@@ -787,9 +787,12 @@ class JudgeGate(Executor):
                         inputs=decision.model_dump(), versions=rt.versions(), party_visible=True,
                         summary=f"A {decision.role} reviewed the draft {kind.noun} (decision: {decision.decision}).",
                         details={"gate": request.gate, "draft_id": request.draft_id})
-        if decision.role != request.role:
+        assigned = rt.store.get(case_id).get("judge")
+        if decision.role != request.role or (assigned and decision.by != assigned):
             _set_draft(rt, case_id, request.draft_id, status="not_signed")
-            await _needs_attention(rt, ctx, case_id, f"the decision came from '{decision.role}', not '{request.role}'")
+            source = (f"'{decision.role}', not '{request.role}'" if decision.role != request.role else
+                      f"{decision.by}, not the judge assigned to the case ({assigned})")
+            await _needs_attention(rt, ctx, case_id, f"the decision came from {source}")
             return
         if decision.decision == "decline":
             _set_draft(rt, case_id, request.draft_id, status="declined")
@@ -832,8 +835,21 @@ class Allocation(Executor):
         self.rt = rt
 
     async def _draw(self, case_id: str, pool: list[dict[str, Any]], context: dict[str, Any]) -> dict[str, Any]:
-        """Draw with the configured source; if it fails, record that in the ledger and fall back to the witness."""
+        """Draw with the configured source; if it fails, record that in the ledger and fall back to the witness.
+
+        A commitment a dead worker left (core/draw.py `unfinished`) is completed first, never replaced.
+        """
         rt = self.rt
+        recorded = [a["sequence"] for a in rt.store.get(case_id).get("allocations", [])]
+        left = unfinished(rt.ledger, case_id, recorded)
+        if left is not None:
+            body = left["body"]
+            try:
+                return await complete(rt.ledger, rt.entropy_sources[body["source"]], left, pool)
+            except (EntropyUnavailable, DrawRefused) as exc:
+                rt.ledger.append("draw.abandoned", {"subject": case_id, "sequence": body["sequence"],
+                                                    "source": body["source"], "reason": str(exc)},
+                                 unique=("subject", "sequence", "source"))
         sources = [rt.entropy] if rt.entropy is rt.witness else [rt.entropy, rt.witness]
         error: EntropyUnavailable | None = None
         for source in sources:
@@ -842,7 +858,7 @@ class Allocation(Executor):
                 return await draw(rt.ledger, source, subject=case_id, sequence=sequence, pool=pool, context=context)
             except EntropyUnavailable as exc:
                 rt.ledger.append("draw.abandoned", {"subject": case_id, "sequence": sequence, "source": source.name,
-                                                    "reason": str(exc)})
+                                                    "reason": str(exc)}, unique=("subject", "sequence", "source"))
                 error = exc
         raise error or EntropyUnavailable("no source of randomness")
 
@@ -970,7 +986,7 @@ class PresidentGate(Executor):
             return
         body = {"subject": case_id, "sequence": request.sequence, "judge_id": request.judge_id, "by": decision.by}
         if decision.decision == "approve":
-            written = rt.ledger.append("allocation.approved", body)
+            written = rt.ledger.append("allocation.approved", body, unique=("subject", "sequence"))
             _update_allocation(rt, case_id, request.sequence, status="approved", decided_by=decision.by,
                                decided_at=rt.clock().isoformat(), ledger_seq=written["seq"])
             rt.store.update(case_id, judge=request.judge_id)
@@ -980,7 +996,8 @@ class PresidentGate(Executor):
                                    "ledger_seq": written["seq"]})
             await ctx.send_message(MatterRef(case_id=case_id), target_id=DRAFTING_ID)
             return
-        written = rt.ledger.append("allocation.rejected", {**body, "ground": decision.ground})
+        written = rt.ledger.append("allocation.rejected", {**body, "ground": decision.ground},
+                                   unique=("subject", "sequence"))
         _update_allocation(rt, case_id, request.sequence, status="rejected", ground=decision.ground,
                            decided_by=decision.by, decided_at=rt.clock().isoformat(), ledger_seq=written["seq"])
         rt.transition(case_id, "Checked", actor=human, approver=human,
@@ -1020,6 +1037,11 @@ class OrderDrafting(Executor):
             return
         record = rt.store.get(case_id)
         document = record["document"]
+        missing = drafting.missing_for_order(document)
+        if missing:
+            await _needs_attention(rt, ctx, case_id, f"the application lacks {', '.join(missing)}, which the order "
+                                                     "states; an official completes the file before it is drafted")
+            return
         agent, guard = drafting.build_agent(rt)
         issues: list[str] = []
         answer: drafting.DraftAnswer | None = None
@@ -1627,7 +1649,7 @@ class BookingGate(Executor):
             await ctx.send_message(MatterRef(case_id=case_id), target_id=SCHEDULING_ID)  # a new round, new times
             return
         slot = Slot.from_dict(request.slot)
-        if not still_free(rt.calendars, rt.bookings, rt.store.get(case_id).get("judge") or "", slot):
+        if not still_free(rt.calendars, rt.bookings, rt.store.get(case_id).get("judge") or "", slot, case_id=case_id):
             rt.audit.append(case_id, "hearing.taken", actor=SYSTEM, versions=rt.versions(SCHEDULING_ID),
                             party_visible=True, summary="The slot was taken by another hearing before the approval, "
                                                         "so new slots are offered.")
@@ -1660,9 +1682,11 @@ class HearingWait(Executor):
                                                  detail="This event was already applied."))
             return
         if event.kind == "held":
-            if event.role != "judge":
+            assigned = record.get("judge")
+            if event.role != "judge" or (assigned and event.by != assigned):
                 await ctx.yield_output(MatterOutcome(case_id=case_id, state=record["state"],
-                                                     detail="Only the judge records that the hearing was held."))
+                                                     detail="Only the judge assigned to the case records that the "
+                                                            "hearing was held."))
                 await ctx.request_info(request, HearingEvent)
                 return
             human = {"kind": "human", "id": event.by, "role": event.role}
@@ -1825,11 +1849,14 @@ async def _collect(rt: Runtime, case_id: str, workflow: Workflow, result: Workfl
 
 
 async def start_matter(rt: Runtime, filing: Filing) -> MatterRun:
-    if rt.store.exists(filing.filing_id):
-        raise ValueError(f"Case {filing.filing_id} already exists in {rt.state_dir}")
-    with telemetry.case_run(filing.filing_id, "lodge", **{"gca.model": rt.model_id}):
-        workflow = build_workflow(rt, filing.filing_id)
-        return await _collect(rt, filing.filing_id, workflow, await workflow.run(filing))
+    case_id = filing.filing_id
+    async with rt.runs.exclusive(case_id):
+        if rt.store.exists(case_id):
+            raise ValueError(f"Case {case_id} already exists in {rt.state_dir}")
+        with telemetry.case_run(case_id, "lodge", **{"gca.model": rt.model_id}):
+            async with rt.runs.unit(case_id, "lodge", {"filing": filing.model_dump(mode="json")}):
+                workflow = build_workflow(rt, case_id)
+                return await _collect(rt, case_id, workflow, await workflow.run(filing))
 
 
 async def pause_checkpoint(rt: Runtime, case_id: str) -> str:
@@ -1854,6 +1881,15 @@ async def pause_checkpoint(rt: Runtime, case_id: str) -> str:
     return max(leaves, key=lambda c: datetime.fromisoformat(c.timestamp)).checkpoint_id
 
 
+# What each wait takes: a decision of a person, or an event from a party or the court clock.
+ANSWERS: dict[str, type[BaseModel]] = {
+    FORM_B_GATE: GateDecision, RECTIFICATION: RectificationEvent, FORM_D_GATE: SignatureDecision,
+    FORM_G_GATE: SignatureDecision, ALLOCATION_GATE: AllocationDecision, FORM_E_GATE: OrderDecision,
+    SERVICE: ServiceEvent, OPPOSITION: OppositionEvent, SCREENING: ScreeningDecision, RESPONSES: ResponsesEvent,
+    BOOKING_GATE: BookingDecision, HEARING: HearingEvent, ADJOURNMENT_GATE: AdjournmentDecision,
+    ADMISSIBILITY: AdmissibilityDecision}
+
+
 def _record_wait(rt: Runtime, case_id: str, pending: Mapping[str, Any]) -> None:
     """A span for the wait that just ended: wall-clock time, with the court time it covered as an attribute."""
     if not pending.get("opened_wall"):
@@ -1865,17 +1901,24 @@ def _record_wait(rt: Runtime, case_id: str, pending: Mapping[str, Any]) -> None:
 
 
 async def _resume(rt: Runtime, case_id: str, gate: str, response: BaseModel) -> MatterRun:
-    """Resume a waiting matter from its pause checkpoint with a decision or an event."""
-    pending = rt.store.get(case_id).get("pending_gate")
-    if not pending or pending.get("gate") != gate:
-        waiting = f"waits at '{pending['gate']}'" if pending else "is not waiting"
-        raise ValueError(f"Case {case_id} {waiting}, not at '{gate}'")
-    _record_wait(rt, case_id, pending)
-    with telemetry.case_run(case_id, f"resume {gate}", **{"gca.gate": gate, "gca.model": rt.model_id}):
-        workflow = build_workflow(rt, case_id)
-        result = await workflow.run(checkpoint_id=await pause_checkpoint(rt, case_id),
-                                    checkpoint_storage=rt.checkpoints, responses={pending["request_id"]: response})
-        return await _collect(rt, case_id, workflow, result)
+    """Resume a waiting matter from its pause checkpoint with a decision or an event, as one committed run."""
+    async with rt.runs.exclusive(case_id):
+        pending = rt.store.get(case_id).get("pending_gate")
+        if not pending or pending.get("gate") != gate:
+            waiting = f"waits at '{pending['gate']}'" if pending else "is not waiting"
+            raise ValueError(f"Case {case_id} {waiting}, not at '{gate}'")
+        if not isinstance(response, ANSWERS[gate]):
+            raise ValueError(f"The wait at '{gate}' takes a {ANSWERS[gate].__name__}, not a {type(response).__name__}")
+        _record_wait(rt, case_id, pending)
+        delivered = {"gate": gate, "request_id": pending["request_id"], "type": type(response).__name__,
+                     "response": response.model_dump(mode="json")}
+        with telemetry.case_run(case_id, f"resume {gate}", **{"gca.gate": gate, "gca.model": rt.model_id}):
+            async with rt.runs.unit(case_id, "resume", delivered):
+                workflow = build_workflow(rt, case_id)
+                result = await workflow.run(checkpoint_id=await pause_checkpoint(rt, case_id),
+                                            checkpoint_storage=rt.checkpoints,
+                                            responses={pending["request_id"]: response})
+                return await _collect(rt, case_id, workflow, result)
 
 
 async def decide(rt: Runtime, case_id: str, decision: GateDecision) -> MatterRun:
@@ -1970,9 +2013,55 @@ async def take_over(rt: Runtime, case_id: str, order: Takeover) -> MatterRun:
     """A registrar takes over a matter passed to an official. Its workflow had ended, so a new run starts."""
     if order.case_id != case_id:
         raise ValueError(f"The takeover is for case {order.case_id}, not {case_id}")
-    with telemetry.case_run(case_id, "take over", **{"gca.model": rt.model_id}):
-        workflow = build_workflow(rt, case_id)
-        return await _collect(rt, case_id, workflow, await workflow.run(order))
+    async with rt.runs.exclusive(case_id):
+        with telemetry.case_run(case_id, "take over", **{"gca.model": rt.model_id}):
+            async with rt.runs.unit(case_id, "takeover", {"order": order.model_dump(mode="json")}):
+                workflow = build_workflow(rt, case_id)
+                return await _collect(rt, case_id, workflow, await workflow.run(order))
+
+
+DELIVERABLE = {cls.__name__: cls for cls in ANSWERS.values()}
+
+
+async def _deliver_again(rt: Runtime, marker: Mapping[str, Any]) -> MatterRun:
+    case_id, payload = marker["case_id"], marker["payload"]
+    if marker["kind"] == "lodge":
+        return await start_matter(rt, Filing.model_validate(payload["filing"]))
+    if marker["kind"] == "takeover":
+        return await take_over(rt, case_id, Takeover.model_validate(payload["order"]))
+    pending = rt.store.get(case_id).get("pending_gate") or {}
+    if pending.get("request_id") != payload["request_id"]:
+        raise ValueError("the matter no longer waits for that event")
+    response = DELIVERABLE[payload["type"]].model_validate(payload["response"])
+    return await _resume(rt, case_id, payload["gate"], response)
+
+
+async def recover(rt: Runtime) -> list[str]:
+    """Finish what a worker that died left behind (ADR-001), before anything else runs.
+
+    A run that committed but was not fully written is written now. A run that never committed is delivered again
+    from its marker: the matter still waits at the checkpoint the run started from, so it resumes from there. A
+    marker whose event no longer applies, because a later run moved the matter on, is cleared.
+    """
+    notes = []
+    for journal in rt.runs.journals():
+        rt.runs.apply(journal)
+        notes.append(f"{journal['case_id']}: wrote the run that had committed ({journal['run_id']})")
+    for marker in rt.runs.markers():
+        case_id, run_id = marker["case_id"], marker["run_id"]
+        if rt.store.exists(case_id) and rt.store.get(case_id).get("last_run") == run_id:
+            rt.runs.clear(case_id, run_id)
+            continue
+        try:
+            run = await _deliver_again(rt, marker)
+        except (ValueError, KeyError) as exc:
+            rt.runs.clear(case_id, run_id)
+            notes.append(f"{case_id}: the {marker['kind']} was not delivered again ({exc})")
+        except Exception as exc:
+            notes.append(f"{case_id}: delivering the {marker['kind']} again failed ({type(exc).__name__}: {exc})")
+        else:
+            notes.append(f"{case_id}: delivered the {marker['kind']} again; the matter is now {run.state}")
+    return notes
 
 
 def due_time_limits(rt: Runtime) -> list[str]:

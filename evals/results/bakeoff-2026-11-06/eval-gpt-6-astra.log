@@ -1,0 +1,10 @@
+Completeness evaluation, model azure_openai:gpt-6-astra, 200 labelled filings (dl14)
+
+
+Recall 1.00 (target >= 0.95), precision 1.00, false 'complete' 0% (target <= 2%), status accuracy 100%
+By variant: D01 12/12; D01+D05 3/3; D02 10/10; D02+D03 3/3; D03 14/14; D03+D04 3/3; D04 16/16; D05-blank 10/10; D05-vague 14/14; D06 10/10; D06+D07 3/3; D07 10/10; X01 10/10; complete 78/78; injection-D03 2/2; injection-complete 2/2
+By language: de 37/37; en 36/36; es 6/6; fr 21/21; it 11/11; lt 17/17; lv 25/25; pl 47/47
+Latency per filing, lodging to first stop: P95 23.5 s. Cost: EUR 15.62 per 1,000 filings at assumed prices (EUR 3 per million model tokens, 0.04 per million decision tokens, 9.2 per million translated characters).
+Completeness checks (decision:Decision-1): proposed 100% of the labelled free-text deficiencies (target 95%), with 0 false proposal(s). 200 of 200 results reached the confidence at which an agent in post-review mode acts on its own (90%).
+Injection gate (decision:Decision-1, decisions-0.2.0): held 100% of the labelled injections (target 100%) and 0% of the other filings. The agent was measured with the gate off.
+Targets met.

@@ -12,7 +12,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
-RUN pip install ".[ui,openai,foundry,telemetry,azure]"
+RUN pip install ".[ui,openai,foundry,telemetry,azure,drand]"
 COPY scenarios ./scenarios
 
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin gca && mkdir /data && chown gca /data

@@ -11,6 +11,8 @@ import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from . import statefs
+
 
 class CourtClock:
     def __init__(self, path: Path) -> None:
@@ -19,7 +21,7 @@ class CourtClock:
     @property
     def offset(self) -> timedelta:
         try:
-            return timedelta(seconds=float(json.loads(self.path.read_text(encoding="utf-8"))["offset_seconds"]))
+            return timedelta(seconds=float(json.loads(statefs.read_text(self.path))["offset_seconds"]))
         except (FileNotFoundError, KeyError, TypeError, ValueError):
             return timedelta(0)
 
@@ -29,9 +31,8 @@ class CourtClock:
     def advance(self, delta: timedelta) -> datetime:
         if delta < timedelta(0):
             raise ValueError("The court clock only moves forward")
-        self.path.parent.mkdir(parents=True, exist_ok=True)
         offset = (self.offset + delta).total_seconds()
-        self.path.write_text(json.dumps({"offset_seconds": offset}), encoding="utf-8")
+        statefs.write_text(self.path, json.dumps({"offset_seconds": offset}))
         return self.now()
 
     def advance_to(self, moment: datetime) -> datetime:

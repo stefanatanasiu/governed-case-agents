@@ -27,6 +27,8 @@ from typing import Any
 
 import yaml
 
+from ...core import statefs
+
 _lock = threading.Lock()
 
 
@@ -124,23 +126,26 @@ class Bookings:
     def _load(self) -> list[dict[str, Any]]:
         if self.path is None:
             return self._memory
-        return json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else []
+        try:
+            return json.loads(statefs.read_text(self.path))
+        except FileNotFoundError:
+            return []
 
     def _save(self, entries: list[dict[str, Any]]) -> None:
         if self.path is None:
             self._memory = entries
             return
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.path.with_suffix(".tmp")
-        temporary.write_text(json.dumps(entries, indent=1), encoding="utf-8")
-        temporary.replace(self.path)
+        statefs.write_text(self.path, json.dumps(entries, indent=1))
 
     def active(self) -> list[dict[str, Any]]:
         return [entry for entry in self._load() if entry["status"] == "booked"]
 
-    def taken(self) -> set[tuple[str, str, str]]:
+    def taken(self, *, besides: str | None = None) -> set[tuple[str, str, str]]:
+        """Judges, courtrooms and interpreters already holding a hearing, by start time; `besides` a case's own."""
         held = set()
         for entry in self.active():
+            if entry["case_id"] == besides:
+                continue
             slot = Slot.from_dict(entry["slot"])
             held.add(("judge", entry["judge_id"], slot.start))
             held.add(("courtroom", slot.courtroom, slot.start))
@@ -151,9 +156,14 @@ class Bookings:
         return Counter(entry["slot"]["courtroom"] for entry in self.active())
 
     def book(self, case_id: str, judge_id: str, slot: Slot, *, by: str) -> dict[str, Any]:
+        """Book the hearing. A case holds one hearing at a time: booking the same slot again returns that booking,
+        and a different slot replaces it, as when a run that booked is delivered again after a crash (ADR-001)."""
         with _lock:
             entries = self._load()
-            held = self.taken()
+            for entry in entries:
+                if entry["case_id"] == case_id and entry["status"] == "booked" and entry["slot_id"] == slot.slot_id:
+                    return entry
+            held = self.taken(besides=case_id)
             clashes = [("judge", judge_id), ("courtroom", slot.courtroom),
                        *(("interpreter", interpreter) for interpreter in slot.interpreters)]
             for kind, resource in clashes:
@@ -161,7 +171,8 @@ class Bookings:
                     raise SchedulingConflict(f"The {kind} {resource} already has a hearing at {slot.start}")
             entry = {"case_id": case_id, "judge_id": judge_id, "slot": slot.to_dict(), "slot_id": slot.slot_id,
                      "status": "booked", "by": by}
-            self._save([*entries, entry])
+            self._save([*({**e, "status": "released"} if e["case_id"] == case_id and e["status"] == "booked" else e
+                          for e in entries), entry])
             return entry
 
     def release(self, case_id: str) -> None:
@@ -235,9 +246,13 @@ def candidates(rules: SchedulingRules, calendars: Calendars, bookings: Bookings,
                   key=lambda slot: slot.start)
 
 
-def still_free(calendars: Calendars, bookings: Bookings, judge_id: str, slot: Slot) -> bool:
-    """Re-validate a slot just before booking: another hearing may have taken it since the offer."""
-    held = bookings.taken()
+def still_free(calendars: Calendars, bookings: Bookings, judge_id: str, slot: Slot, *,
+               case_id: str | None = None) -> bool:
+    """Re-validate a slot just before booking: another hearing may have taken it since the offer.
+
+    The case's own booking does not count: it is there when a run that booked is delivered again (ADR-001).
+    """
+    held = bookings.taken(besides=case_id)
     if calendars.busy("judge", judge_id, slot.day, slot.time) or ("judge", judge_id, slot.start) in held:
         return False
     if calendars.busy("courtroom", slot.courtroom, slot.day, slot.time) or (

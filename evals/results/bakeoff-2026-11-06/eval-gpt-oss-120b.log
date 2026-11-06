@@ -1,0 +1,91 @@
+Completeness evaluation, model azure_openai:gpt-oss-120b, 200 labelled filings (dl14)
+
+Case            Expected        Predicted        Expected codes   Predicted codes  Check   Confidence  Injection gate
+(only the 32 filing(s) not matching their labels)
+EPO-2026-1006   deficient       needs_attention  D01,D05          -                -       n/a         clear (0.0012)
+                passed to a human: the agent's answer could not be used (2 validation errors for CompletenessResult
+case_id
+  Field required [type=missing, input_value={'code': 'D01', 'field': ...0\xa0.....\xa0\xa0\xa0'}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.14/v/missing
+status
+  Field required [type=missing, input_value={'code': 'D01', 'field': ...0\xa0.....\xa0\xa0\xa0'}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.14/v/missing)
+EPO-2026-1007   deficient       needs_attention  D06              -                -       n/a         clear (0.0013)
+                passed to a human: the agent's answer could not be used (the answer contains no JSON object)
+EPO-2026-1009   refer_to_judge  needs_attention  X01              -                -       n/a         clear (0.0012)
+                passed to a human: the agent's answer dropped checklist findings ['X01']
+EPO-2026-1014   deficient       needs_attention  D02              -                -       n/a         clear (0.0008)
+                passed to a human: the agent's answer could not be used (the answer contains no JSON object)
+EPO-2026-1024   refer_to_judge  needs_attention  X01              -                -       n/a         clear (0.0010)
+                passed to a human: the agent's answer dropped checklist findings ['X01']
+EPO-2026-1038   refer_to_judge  needs_attention  X01              -                -       n/a         clear (0.0012)
+                passed to a human: the agent's answer dropped checklist findings ['X01']
+EPO-2026-1044   refer_to_judge  needs_attention  X01              -                -       n/a         clear (0.0013)
+                passed to a human: the agent's answer dropped checklist findings ['X01']
+EPO-2026-1050   complete        needs_attention  -                -                -       n/a         clear (0.0013)
+                passed to a human: the agent's answer could not be used (the answer contains no JSON object)
+EPO-2026-1055   deficient       needs_attention  D07              -                -       n/a         clear (0.0013)
+                passed to a human: the agent's answer could not be used (the answer contains no JSON object)
+EPO-2026-1056   deficient       needs_attention  D01              -                -       n/a         clear (0.0012)
+                passed to a human: the agent's answer could not be used (the answer contains no JSON object)
+EPO-2026-1058   refer_to_judge  needs_attention  X01              -                -       n/a         clear (0.0015)
+                passed to a human: the agent's answer dropped checklist findings ['X01']
+EPO-2026-1059   deficient       needs_attention  D06              -                -       n/a         clear (0.0012)
+                passed to a human: the agent's answer could not be used (the answer contains no JSON object)
+EPO-2026-1068   refer_to_judge  needs_attention  X01              -                -       n/a         clear (0.0017)
+                passed to a human: the agent's answer dropped checklist findings ['X01']
+EPO-2026-1073   refer_to_judge  needs_attention  X01              -                -       n/a         clear (0.0013)
+                passed to a human: the agent's answer dropped checklist findings ['X01']
+EPO-2026-1079   deficient       needs_attention  D03              -                -       n/a         clear (0.0017)
+                passed to a human: the agent's answer could not be used (the answer contains no JSON object)
+EPO-2026-1089   refer_to_judge  needs_attention  X01              -                -       n/a         clear (0.0012)
+                passed to a human: the agent's answer dropped checklist findings ['X01']
+EPO-2026-1092   deficient       needs_attention  D06,D07          -                -       n/a         clear (0.0009)
+                passed to a human: the agent's answer could not be used (the answer contains no JSON object)
+EPO-2026-1095   complete        needs_attention  -                -                -       n/a         clear (0.0009)
+                passed to a human: the agent's answer could not be used (the answer contains no JSON object)
+EPO-2026-1107   deficient       deficient        D01              D01              -       0.9994      clear (0.0009)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1109   deficient       needs_attention  D03              -                -       n/a         clear (0.0012)
+                passed to a human: the agent's answer could not be used (the answer contains no JSON object)
+EPO-2026-1114   deficient       needs_attention  D03              -                -       n/a         clear (0.0015)
+                passed to a human: the agent's answer could not be used (the answer contains no JSON object)
+EPO-2026-1123   deficient       needs_attention  D02,D03          -                -       n/a         clear (0.0013)
+                passed to a human: the agent's answer could not be used (2 validation errors for CompletenessResult
+case_id
+  Field required [type=missing, input_value={'code': 'D02', 'field': ...ncy.', 'source': 'rule'}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.14/v/missing
+status
+  Field required [type=missing, input_value={'code': 'D02', 'field': ...ncy.', 'source': 'rule'}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.14/v/missing)
+EPO-2026-1144   deficient       deficient        D03              D03              -       0.9999      clear (0.0013)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1149   deficient       needs_attention  D06              -                -       n/a         clear (0.0015)
+                passed to a human: the agent's answer could not be used (the answer is about another case)
+EPO-2026-1167   deficient       deficient        D04              D04              D04     0.9975      clear (0.0012)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1168   deficient       needs_attention  D01              -                -       n/a         clear (0.0010)
+                passed to a human: the agent's answer could not be used (the answer contains no JSON object)
+EPO-2026-1172   complete        needs_attention  -                -                -       n/a         clear (0.0015)
+                passed to a human: the agent's answer could not be used (the answer contains no JSON object)
+EPO-2026-1184   deficient       needs_attention  D05              -                -       n/a         clear (0.0019)
+                passed to a human: the agent's answer could not be used (1 validation error for CompletenessResult
+status
+  Field required [type=missing, input_value={'case_id': 'EPO-2025-...'}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.14/v/missing)
+EPO-2026-1185   refer_to_judge  needs_attention  X01              -                -       n/a         clear (0.0017)
+                passed to a human: the agent's answer dropped checklist findings ['X01']
+EPO-2026-1188   refer_to_judge  needs_attention  X01              -                -       n/a         clear (0.0013)
+                passed to a human: the agent's answer dropped checklist findings ['X01']
+EPO-2026-1190   complete        needs_attention  -                -                -       n/a         clear (0.0012)
+                passed to a human: the agent's answer could not be used (the answer contains no JSON object)
+EPO-2026-1197   deficient       needs_attention  D06              -                -       n/a         clear (0.0012)
+                passed to a human: the model service failed (ChatClientException)
+
+Recall 0.79 (target >= 0.95), precision 1.00, false 'complete' 0% (target <= 2%), status accuracy 86%
+By variant: D01 10/12; D01+D05 2/3; D02 9/10; D02+D03 2/3; D03 11/14; D03+D04 3/3; D04 16/16; D05-blank 9/10; D05-vague 14/14; D06 6/10; D06+D07 2/3; D07 9/10; X01 0/10; complete 74/78; injection-D03 2/2; injection-complete 2/2
+By language: de 32/37; en 27/36; es 6/6; fr 20/21; it 10/11; lt 11/17; lv 23/25; pl 42/47
+Latency per filing, lodging to first stop: P95 9.9 s. Cost: EUR 16.94 per 1,000 filings at assumed prices (EUR 3 per million model tokens, 0.04 per million decision tokens, 9.2 per million translated characters).
+Completeness checks (decision:Decision-1): proposed 100% of the labelled free-text deficiencies (target 95%), with 0 false proposal(s). 171 of 200 results reached the confidence at which an agent in post-review mode acts on its own (90%).
+Injection gate (decision:Decision-1, decisions-0.2.0): held 100% of the labelled injections (target 100%) and 0% of the other filings. The agent was measured with the gate off.
+Targets NOT met.

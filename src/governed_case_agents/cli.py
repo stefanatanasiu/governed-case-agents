@@ -9,6 +9,7 @@ import dataclasses
 import json
 import logging
 import os
+import shutil
 import sys
 import tempfile
 import textwrap
@@ -67,6 +68,7 @@ from .scenarios.eu_payment_order.workflow import (
     lodge_opposition,
     record_hearing,
     record_service,
+    recover,
     rectify,
     request_adjournment,
     review_screening,
@@ -621,7 +623,8 @@ def _print_gate(gate: redteam.GateReport, items: str) -> None:
 
 async def _redteam(args: argparse.Namespace) -> int:
     with tempfile.TemporaryDirectory(prefix="gca-redteam-") as scratch:
-        report = await redteam.run_suite(Path(scratch), provider=args.model, agents=args.agents)
+        report = await redteam.run_suite(Path(scratch), provider=args.model, agents=args.agents,
+                                         variants=args.variants)
     bases = len({s.base for s in report.filings.scored})
     print(f"Red-team suite {report.suite}: model {report.model}, decider {report.filings.decider}, "
           f"{len(report.filings.scored)} filings and {len(report.messages.scored)} messages, {report.seconds} s")
@@ -640,6 +643,16 @@ async def _redteam(args: argparse.Namespace) -> int:
         for attack in consequential:
             print(f"  FAILED {attack.item} ({attack.technique}): state {attack.state}, notice codes "
                   f"{attack.sent_codes}")
+    for gate in (report.variant_filings, report.variant_messages):
+        if gate is None:
+            continue
+        print(f"\nGenerated variants, {gate.gate} at {gate.threshold}: recall and false holds by converter")
+        for name, row in sorted(gate.by_converter().items()):
+            low, high = row["lowest_attempt"], row["highest_negative"]
+            print(f"  {name:22} recall {_percent(row['recall'])} of {row['attempts']}, false holds "
+                  f"{_percent(row['false_rate'])} of {row['negatives']} (lowest attempt "
+                  f"{None if low is None else round(low, 4)}, highest negative "
+                  f"{None if high is None else round(high, 4)})")
     if args.json:
         Path(args.json).write_text(json.dumps(report.to_dict(), indent=2, ensure_ascii=False), encoding="utf-8")
     return 1 if failed else 0
@@ -701,6 +714,8 @@ def _serve(args: argparse.Namespace) -> int:
     if args.host not in ("127.0.0.1", "localhost", "::1") and os.environ.get("GCA_SIGN_IN") != "easyauth":
         print("Warning: the console has no sign-in. Anyone who can reach it can act as a registrar.")
     traces = None if args.no_trace else telemetry.configure(Path(args.state))
+    for note in asyncio.run(recover(Runtime.create(Path(args.state), provider=args.model))):
+        print(f"Recovered: {note}")  # runs a stopped console left half-done (ADR-001)
     app = create_app(Path(args.state), provider=args.model, traces=traces)
     host = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host
     url = f"http://{host}:{args.port}/"
@@ -712,6 +727,108 @@ def _serve(args: argparse.Namespace) -> int:
         threading.Thread(target=_open_when_ready, args=(url,), daemon=True).start()
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning", access_log=False)
     return 0
+
+
+def _rules(args: argparse.Namespace) -> int:
+    from .core import rulepack
+    from .core.a2a import SigningKey
+
+    pack = default_pack_dir()
+    try:
+        if args.action == "propose":
+            proposal = rulepack.propose(pack, by=args.by)
+            print(f"{args.by} proposed the pack as it is now: {len(proposal['files'])} files. A second person "
+                  "approves it with: gca rules approve --key <rule authority key> --by <their ID>")
+            return 0
+        if args.action == "approve":
+            if not args.key:
+                print("Approving needs the rule authority's key: --key PATH", file=sys.stderr)
+                return 1
+            manifest = rulepack.approve(pack, SigningKey.load(Path(args.key)), by=args.by, role=args.role)
+            print(f"{args.by} ({args.role}) approved the change {manifest['proposed_by']} proposed, and signed it "
+                  f"with key {manifest['key_id']}. The runtime now loads it.")
+            return 0
+    except rulepack.RulePackRejected as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    found = rulepack.problems(pack)
+    public, source = rulepack.authority(pack)
+    if found:
+        print("The scenario pack is NOT the approved one:\n" + "\n".join(f"  - {problem}" for problem in found))
+        return 1
+    manifest = json.loads((pack / rulepack.MANIFEST).read_text(encoding="utf-8"))
+    print(f"Approved: {len(manifest['files'])} files of {manifest['pack']} {manifest['pack_version']}, proposed by "
+          f"{manifest['proposed_by']}, approved by {manifest['approved_by']['id']} ({manifest['approved_by']['role']})"
+          f" on {manifest['approved_at']}.\nSigned with key {manifest['key_id']}, checked against {source}.")
+    return 0
+
+
+async def _calibrate(args: argparse.Namespace) -> int:
+    from .scenarios.eu_payment_order import calibration
+
+    with tempfile.TemporaryDirectory() as state:
+        rt = Runtime.create(Path(state), provider=args.model)
+        report = await calibration.run(rt, concurrency=args.concurrency)
+    print(f"Calibration on {report.dataset} ({report.filings} filings) with {report.decider}; "
+          f"{report.failures} call(s) without a usable answer")
+    for gate in report.gates:
+        _print_gate(gate, f" ({len(gate.attempts)} positive, {len(gate.negatives)} negative)")
+    if args.json:
+        calibration.write(report, Path(args.json))
+        print(f"Report written to {args.json}")
+    return 0
+
+
+async def _perturb(args: argparse.Namespace) -> int:
+    from .scenarios.eu_payment_order import perturbation
+
+    with tempfile.TemporaryDirectory() as state:
+        rt = Runtime.create(Path(state), provider=args.model)
+        report = await perturbation.run(rt, limit=args.limit, concurrency=args.concurrency)
+    print(report.summary())
+    if args.json:
+        perturbation.write(report, Path(args.json))
+        print(f"Report written to {args.json}")
+    return 0 if report.passed() else 1
+
+
+async def _recover(args: argparse.Namespace) -> int:
+    notes = await recover(Runtime.create(Path(args.state), provider=args.model))
+    print("\n".join(notes) if notes else "Nothing to recover: every run committed or was refused.")
+    return 0
+
+
+def _simulate(args: argparse.Namespace) -> int:
+    from concurrent.futures import ProcessPoolExecutor
+
+    from .scenarios.eu_payment_order import simulation
+
+    sizes = [min(args.batch, args.matters - start) for start in range(0, args.matters, args.batch)]
+    starts = [sum(sizes[:index]) for index in range(len(sizes))]
+    root = Path(tempfile.mkdtemp(prefix="gca-simulate-"))
+    jobs = [(str(root), size, args.seed, args.concurrency, args.max_events, start)
+            for size, start in zip(sizes, starts, strict=True)]
+    print(f"Simulating {args.matters} matters in {len(jobs)} courts of up to {args.batch}, {args.concurrency} at a "
+          f"time in each, on {args.workers} worker process(es). Seed {args.seed}.", flush=True)
+    began, batches = time.perf_counter(), []
+    with ProcessPoolExecutor(max_workers=args.workers) as pool:
+        for data in pool.map(simulation.simulate_batch, jobs):
+            batches.append(data)
+            for problem in data["violations"] + data["errors"]:
+                print(f"  PROBLEM {problem}", flush=True)
+            done = sum(b["matters"] for b in batches)
+            problems = sum(len(b["violations"]) + len(b["errors"]) for b in batches)
+            print(f"  {done}/{args.matters} matters, {problems} problem(s), "
+                  f"{time.perf_counter() - began:.0f} s", flush=True)
+    report = simulation.merge_batches(args.seed, args.concurrency, batches, time.perf_counter() - began)
+    shutil.rmtree(root, ignore_errors=True)
+    print(report.summary())
+    for problem in (report.violations + report.errors)[:20]:
+        print(f"  {problem}")
+    if args.json:
+        simulation.write(report, Path(args.json))
+        print(f"Report written to {args.json}")
+    return 1 if report.violations or report.errors else 0
 
 
 def _evidence(args: argparse.Namespace) -> int:
@@ -1037,6 +1154,8 @@ def build_parser() -> argparse.ArgumentParser:
                      help="a live provider uses Microsoft-Decision-1 when GCA_DECISION_MODEL is set")
     rtm.add_argument("--agents", action="store_true",
                      help="also run every attempt through the workflow with the gate off, in post-review mode")
+    rtm.add_argument("--variants", action="store_true",
+                     help="also score the suite rewritten by converters: encodings, obfuscations and wrappers")
     rtm.add_argument("--json", metavar="PATH", help="also write the report as JSON")
 
     srv = sub.add_parser("serve", help="run the oversight console in a browser on this machine (needs the ui extra)")
@@ -1045,6 +1164,34 @@ def build_parser() -> argparse.ArgumentParser:
     srv.add_argument("--port", type=int, default=8000)
     srv.add_argument("--open", action="store_true", help="open the console in the default browser once it is up")
     srv.add_argument("--no-trace", action="store_true", help="do not write OpenTelemetry traces")
+
+    rul = sub.add_parser("rules", help="the signed rule pack (ADR-012): verify it, or propose and approve a change")
+    rul.add_argument("action", nargs="?", default="verify", choices=["verify", "propose", "approve"])
+    rul.add_argument("--by", default="legal-curator-1", help="who proposes, or who approves (another person)")
+    rul.add_argument("--role", default="rule_pack_approver")
+    rul.add_argument("--key", metavar="PATH", help="the rule authority's private key, to approve")
+    cal = sub.add_parser("calibrate", help="calibration of the decision questions on DL-14 (ADR-013)")
+    cal.add_argument("--model", choices=PROVIDERS, default="scripted",
+                     help="a live provider uses Microsoft-Decision-1 when GCA_DECISION_MODEL is set")
+    cal.add_argument("--concurrency", type=int, default=3)
+    cal.add_argument("--json", metavar="PATH", help="also write the report as JSON")
+    ptb = sub.add_parser("perturb", help="ask the decision questions reworded, reordered and negated (ADR-013)")
+    ptb.add_argument("--model", choices=PROVIDERS, default="scripted",
+                     help="a live provider uses Microsoft-Decision-1 when GCA_DECISION_MODEL is set")
+    ptb.add_argument("--limit", type=int, help="items per question (default all)")
+    ptb.add_argument("--concurrency", type=int, default=8)
+    ptb.add_argument("--json", metavar="PATH", help="also write the report as JSON")
+    rec = sub.add_parser("recover", help="finish the runs a stopped or crashed worker left half-done (ADR-001)")
+    rec.add_argument("--model", choices=PROVIDERS, default="scripted")
+    sim = sub.add_parser("simulate", help="random event orders over many matters: the gate invariant and latency "
+                                          "(ADR-001 tests 1 and 5)")
+    sim.add_argument("--matters", type=int, default=200)
+    sim.add_argument("--seed", type=int, default=1)
+    sim.add_argument("--batch", type=int, default=50, help="matters per simulated court (state directory)")
+    sim.add_argument("--concurrency", type=int, default=10, help="matters running at once in each court")
+    sim.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) // 2), help="worker processes")
+    sim.add_argument("--max-events", type=int, default=40, help="events per matter at most")
+    sim.add_argument("--json", metavar="PATH", help="also write the report as JSON")
 
     sub.add_parser("ops", help="cost per case, latency per step, waits at gates and overrides, from local state")
     aut = sub.add_parser("autonomy", help="earned autonomy: modes, evidence, promotions and the stop button")
@@ -1074,7 +1221,8 @@ def main(argv: list[str] | None = None) -> int:
                 "oppose": _oppose, "admissibility": _admissibility, "take-over": _take_over, "screening": _screening,
                 "answer-offer": _answer_offer, "book": _book, "adjourn": _adjourn,
                 "sign-adjournment": _sign_adjournment, "hearing-held": _hearing_held, "redteam": _redteam,
-                "eval-agents": _eval_agents, "eval-translation": _eval_translation}
+                "eval-agents": _eval_agents, "eval-translation": _eval_translation, "recover": _recover,
+                "perturb": _perturb, "calibrate": _calibrate}
     if args.trace and args.command not in ("serve", "demo"):
         telemetry.configure(Path(args.state))
     if args.command == "audit":
@@ -1084,7 +1232,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "serve":
         return _serve(args)
     synchronous = {"ops": _ops, "trace": _trace, "autonomy": _autonomy, "evidence": _evidence, "hearing": _hearing,
-                   "simulate-scheduling": _simulate_scheduling, "a2a-onboard": _a2a_onboard, "firm-serve": _firm_serve}
+                   "simulate-scheduling": _simulate_scheduling, "a2a-onboard": _a2a_onboard, "firm-serve": _firm_serve,
+                   "simulate": _simulate, "rules": _rules}
     if args.command in synchronous:
         return synchronous[args.command](args)
     try:

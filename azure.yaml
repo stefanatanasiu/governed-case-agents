@@ -18,3 +18,10 @@ hooks:
     run: ./infra/hooks/postprovision.ps1
     interactive: false
     continueOnError: false
+  # The audit-log container's immutability policy is unlocked in the demonstration; remove it so `azd down` can delete
+  # the resource group within the retention period (WP-10).
+  predown:
+    shell: pwsh
+    run: ./infra/hooks/predown.ps1
+    interactive: false
+    continueOnError: false

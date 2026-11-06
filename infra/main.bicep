@@ -2,6 +2,8 @@
 // removes it. One Container App runs the oversight console and the supervisor workflow under a user-assigned managed
 // identity. The models are EU Data Zone deployments in an AI Services account of its own, with local keys disabled.
 // Traces go to Application Insights. Nothing uses a key: every service is reached with Microsoft Entra ID.
+// WP-10 adds the case state in Blob Storage, with the audit trails and the ledger in an append-only container, secrets
+// in Key Vault, both behind private endpoints in a virtual network, and a policy that allows EU regions only.
 targetScope = 'subscription'
 
 @minLength(1)
@@ -51,3 +53,6 @@ output GCA_AZURE_OPENAI_MODEL string = resources.outputs.generativeDeployment
 output GCA_CRITIC_MODEL string = resources.outputs.criticDeployment
 output GCA_DECISION_MODEL string = resources.outputs.decisionDeployment
 output APPLICATIONINSIGHTS_NAME string = resources.outputs.insightsName
+output AZURE_STORAGE_ACCOUNT string = resources.outputs.storageName
+output GCA_STATE_BLOB_URL string = resources.outputs.stateBlobUrl
+output AZURE_KEY_VAULT_NAME string = resources.outputs.vaultName

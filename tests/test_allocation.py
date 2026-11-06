@@ -20,7 +20,13 @@ from governed_case_agents.core.draw import (
     uniform,
     verify,
 )
-from governed_case_agents.core.entropy import DrandBeacon, Entropy, EntropyUnavailable, HashChainWitness
+from governed_case_agents.core.entropy import (
+    DrandBeacon,
+    Entropy,
+    EntropyUnavailable,
+    HashChainWitness,
+    quicknet_signature_problem,
+)
 from governed_case_agents.core.ledger import Ledger
 from governed_case_agents.llm.scripted import ScriptedChatClient, first_user_text, tool_results
 from governed_case_agents.scenarios.eu_payment_order.models import AllocationDecision, AllocationRequest
@@ -121,6 +127,22 @@ def test_a_drand_value_is_the_hash_of_its_signature_and_must_follow_the_commitme
     assert beacon.target_round(published - timedelta(seconds=1)) == 33607949
 
 
+def test_a_drand_signature_must_verify_against_the_quicknet_group_key():
+    pytest.importorskip("py_ecc")
+    from py_ecc.bls.g2_primitives import G1_to_pubkey
+    from py_ecc.optimized_bls12_381 import G1, multiply
+
+    signed = "83ad29e4c409f9470fc2ef02f90214df49e02b441a1a241a82d622d9f608ef98fd8b11a029f1bee9d9e83b45088abe72"
+    assert quicknet_signature_problem(1_000_000, signed) is None, "round 1,000,000 as the beacon published it"
+    assert "does not verify" in quicknet_signature_problem(1_000_001, signed), "a signature is for one round"
+    beacon = DrandBeacon()
+    forged = G1_to_pubkey(multiply(G1, 7)).hex()  # a valid point that the group never signed
+    entropy = Entropy(beacon.name, 1_000_000, hashlib.sha256(bytes.fromhex(forged)).hexdigest(),
+                      beacon.round_time(1_000_000).isoformat(), {"signature": forged})
+    assert "does not verify" in beacon.authentic(entropy), "a matching hash is not enough"
+    assert "not a valid curve point" in quicknet_signature_problem(1_000_000, "00" * 48)
+
+
 @pytest.fixture
 def court(tmp_path):
     def make(client=None, when=COURT_DATE):
@@ -144,8 +166,8 @@ async def test_the_president_approves_a_verifiable_allocation(court, filing):
     assert run.state == "OrderDrafted" and rt.store.get("EPO-2026-0001")["judge"] == request.judge_id
     checks = verify(allocation["bundle"], rt.ledger, rt.entropy_sources, allocation["pool"])
     assert all(c.ok for c in checks)
-    assert [e["kind"] for e in rt.ledger.entries()] == ["entropy.anchor", "draw.commit", "entropy.reveal",
-                                                        "draw.reveal", "allocation.approved"]
+    assert [e["kind"] for e in rt.ledger.entries()] == ["rules.approved", "entropy.anchor", "draw.commit",
+                                                        "entropy.reveal", "draw.reveal", "allocation.approved"]
     assert rt.audit.verify("EPO-2026-0001").ok
 
 

@@ -1,4 +1,4 @@
-// Everything inside the resource group (WP-03). See main.bicep.
+// Everything inside the resource group (WP-03, WP-10). See main.bicep.
 param location string
 param tags object
 param principalId string
@@ -13,6 +13,36 @@ var roles = {
   openAiUser: '5e0bd9bd-7b93-4f28-af87-19fc36ad61bd'
   aiUser: '53ca6127-db72-4b80-b1b0-d745d6d5456d'
   metricsPublisher: '3913510d-42f4-4e42-8a64-420c390055eb'
+  blobDataContributor: 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
+  secretsUser: '4633458b-17de-408a-b874-0445c86b69e6'
+}
+
+// The EU regions the deployment may use (ADR-009). Resources whose location is 'global', such as DNS zones, are exempt.
+var euRegions = [
+  'swedencentral'
+  'swedensouth'
+  'westeurope'
+  'northeurope'
+  'francecentral'
+  'francesouth'
+  'germanywestcentral'
+  'germanynorth'
+  'italynorth'
+  'polandcentral'
+  'spaincentral'
+]
+
+resource euOnly 'Microsoft.Authorization/policyAssignments@2024-04-01' = {
+  name: 'eu-only-${token}'
+  properties: {
+    displayName: 'Allowed locations: EU regions only (ADR-009)'
+    policyDefinitionId: tenantResourceId('Microsoft.Authorization/policyDefinitions', 'e56962a6-4747-49cd-b67b-bf8b01975c4c')
+    parameters: {
+      listOfAllowedLocations: {
+        value: euRegions
+      }
+    }
+  }
 }
 
 resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
@@ -96,9 +126,10 @@ resource ai 'Microsoft.CognitiveServices/accounts@2025-06-01' = {
 }
 
 // Deployments on one account are created one after another: the service refuses concurrent changes.
+// The agents' model is the bake-off's choice, gpt-6.1-sol; gpt-6-astra is the runner-up (ADR-008).
 resource generative 'Microsoft.CognitiveServices/accounts/deployments@2025-06-01' = {
   parent: ai
-  name: 'gpt-6-astra'
+  name: 'gpt-6.1-sol'
   sku: {
     name: 'DataZoneStandard'
     capacity: 50
@@ -106,8 +137,8 @@ resource generative 'Microsoft.CognitiveServices/accounts/deployments@2025-06-01
   properties: {
     model: {
       format: 'OpenAI'
-      name: 'gpt-6-astra'
-      version: '2026-09-03'
+      name: 'gpt-6.1-sol'
+      version: '2026-09-29'
     }
     versionUpgradeOption: 'NoAutoUpgrade'
   }
@@ -193,14 +224,278 @@ resource deployerOpenAi 'Microsoft.Authorization/roleAssignments@2022-04-01' = i
   }
 }
 
-// Case state lives in the container's /data until WP-10 moves it to Cosmos DB and immutable Blob Storage, reached with
-// the managed identity. An Azure Files mount would need the storage account key, and this deployment uses no keys.
-
-resource environment 'Microsoft.App/managedEnvironments@2025-07-01' = {
-  name: 'cae-${token}'
+// The network (WP-10). The subscription keeps storage accounts and key vaults off the public network, so the console
+// reaches them over private endpoints from a virtual network its Container Apps environment joins.
+resource vnet 'Microsoft.Network/virtualNetworks@2024-05-01' = {
+  name: 'vnet-${token}'
   location: location
   tags: tags
   properties: {
+    addressSpace: {
+      addressPrefixes: [
+        '10.60.0.0/16'
+      ]
+    }
+    subnets: [
+      {
+        name: 'apps'
+        properties: {
+          addressPrefix: '10.60.0.0/23'
+          delegations: [
+            {
+              name: 'apps'
+              properties: {
+                serviceName: 'Microsoft.App/environments'
+              }
+            }
+          ]
+        }
+      }
+      {
+        name: 'endpoints'
+        properties: {
+          addressPrefix: '10.60.2.0/24'
+          privateEndpointNetworkPolicies: 'Disabled'
+        }
+      }
+    ]
+  }
+}
+
+var endpointSubnet = '${vnet.id}/subnets/endpoints'
+var zones = {
+  blob: 'privatelink.blob.${environment().suffixes.storage}'
+  vault: 'privatelink.vaultcore.azure.net'
+}
+
+resource blobZone 'Microsoft.Network/privateDnsZones@2024-06-01' = {
+  name: zones.blob
+  location: 'global'
+  tags: tags
+}
+
+resource vaultZone 'Microsoft.Network/privateDnsZones@2024-06-01' = {
+  name: zones.vault
+  location: 'global'
+  tags: tags
+}
+
+resource blobZoneLink 'Microsoft.Network/privateDnsZones/virtualNetworkLinks@2024-06-01' = {
+  parent: blobZone
+  name: 'vnet-${token}'
+  location: 'global'
+  properties: {
+    registrationEnabled: false
+    virtualNetwork: {
+      id: vnet.id
+    }
+  }
+}
+
+resource vaultZoneLink 'Microsoft.Network/privateDnsZones/virtualNetworkLinks@2024-06-01' = {
+  parent: vaultZone
+  name: 'vnet-${token}'
+  location: 'global'
+  properties: {
+    registrationEnabled: false
+    virtualNetwork: {
+      id: vnet.id
+    }
+  }
+}
+
+// Case state (WP-10): the state directory in Blob Storage (core/statefs.py), reached with the managed identity only.
+// Case records, checkpoints and runs go in 'state'. The audit trails and the ledger go in 'audit-log', as append blobs
+// under a time-based immutability policy that allows appends only: nothing written there can be changed or deleted
+// while the policy holds. It is unlocked and one day long for the demonstration; production locks it for years.
+resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
+  name: 'st${token}'
+  location: location
+  tags: tags
+  kind: 'StorageV2'
+  sku: {
+    name: 'Standard_LRS'
+  }
+  properties: {
+    allowSharedKeyAccess: false
+    allowBlobPublicAccess: false
+    minimumTlsVersion: 'TLS1_2'
+    supportsHttpsTrafficOnly: true
+    publicNetworkAccess: 'Disabled'
+    networkAcls: {
+      defaultAction: 'Deny'
+      bypass: 'None'
+    }
+  }
+}
+
+resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = {
+  parent: storage
+  name: 'default'
+}
+
+resource stateContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+  parent: blobService
+  name: 'state'
+  properties: {
+    publicAccess: 'None'
+  }
+}
+
+resource logContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+  parent: blobService
+  name: 'audit-log'
+  properties: {
+    publicAccess: 'None'
+  }
+}
+
+resource logRetention 'Microsoft.Storage/storageAccounts/blobServices/containers/immutabilityPolicies@2023-05-01' = {
+  parent: logContainer
+  name: 'default'
+  properties: {
+    immutabilityPeriodSinceCreationInDays: 1
+    allowProtectedAppendWrites: true
+  }
+}
+
+resource blobEndpoint 'Microsoft.Network/privateEndpoints@2024-05-01' = {
+  name: 'pe-blob-${token}'
+  location: location
+  tags: tags
+  properties: {
+    subnet: {
+      id: endpointSubnet
+    }
+    privateLinkServiceConnections: [
+      {
+        name: 'blob'
+        properties: {
+          privateLinkServiceId: storage.id
+          groupIds: [
+            'blob'
+          ]
+        }
+      }
+    ]
+  }
+}
+
+resource blobEndpointDns 'Microsoft.Network/privateEndpoints/privateDnsZoneGroups@2024-05-01' = {
+  parent: blobEndpoint
+  name: 'default'
+  properties: {
+    privateDnsZoneConfigs: [
+      {
+        name: 'blob'
+        properties: {
+          privateDnsZoneId: blobZone.id
+        }
+      }
+    ]
+  }
+}
+
+resource blobAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(storage.id, identity.id, roles.blobDataContributor)
+  scope: storage
+  properties: {
+    principalId: identity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.blobDataContributor)
+  }
+}
+
+// Secrets (WP-10): the console reads them from Key Vault with its managed identity, never from its configuration.
+resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
+  name: 'kv-${token}'
+  location: location
+  tags: tags
+  properties: {
+    tenantId: subscription().tenantId
+    sku: {
+      family: 'A'
+      name: 'standard'
+    }
+    enableRbacAuthorization: true
+    softDeleteRetentionInDays: 7
+    publicNetworkAccess: 'Disabled'
+    networkAcls: {
+      defaultAction: 'Deny'
+      bypass: 'None'
+    }
+  }
+}
+
+resource insightsSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
+  parent: vault
+  name: 'appinsights-connection-string'
+  properties: {
+    value: insights.properties.ConnectionString
+  }
+}
+
+resource vaultEndpoint 'Microsoft.Network/privateEndpoints@2024-05-01' = {
+  name: 'pe-vault-${token}'
+  location: location
+  tags: tags
+  properties: {
+    subnet: {
+      id: endpointSubnet
+    }
+    privateLinkServiceConnections: [
+      {
+        name: 'vault'
+        properties: {
+          privateLinkServiceId: vault.id
+          groupIds: [
+            'vault'
+          ]
+        }
+      }
+    ]
+  }
+}
+
+resource vaultEndpointDns 'Microsoft.Network/privateEndpoints/privateDnsZoneGroups@2024-05-01' = {
+  parent: vaultEndpoint
+  name: 'default'
+  properties: {
+    privateDnsZoneConfigs: [
+      {
+        name: 'vault'
+        properties: {
+          privateDnsZoneId: vaultZone.id
+        }
+      }
+    ]
+  }
+}
+
+resource secretsUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(vault.id, identity.id, roles.secretsUser)
+  scope: vault
+  properties: {
+    principalId: identity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.secretsUser)
+  }
+}
+
+// The Container Apps environment joins the virtual network, so the console resolves the private endpoints.
+resource appEnvironment 'Microsoft.App/managedEnvironments@2025-07-01' = {
+  name: 'cae-net-${token}'
+  location: location
+  tags: tags
+  dependsOn: [
+    blobZoneLink
+    vaultZoneLink
+  ]
+  properties: {
+    vnetConfiguration: {
+      infrastructureSubnetId: '${vnet.id}/subnets/apps'
+      internal: false
+    }
     appLogsConfiguration: {
       destination: 'log-analytics'
       logAnalyticsConfiguration: {
@@ -217,7 +512,7 @@ resource environment 'Microsoft.App/managedEnvironments@2025-07-01' = {
   }
 }
 
-// One replica: until WP-10, case state is in files, and files have one writer.
+// One replica: runs of a matter are serialised in the process, and the state directory has one writer.
 resource console 'Microsoft.App/containerApps@2025-07-01' = {
   name: 'ca-console-${token}'
   location: location
@@ -233,9 +528,14 @@ resource console 'Microsoft.App/containerApps@2025-07-01' = {
     consoleAi
     consoleOpenAi
     critic
+    blobAccess
+    blobEndpointDns
+    secretsUser
+    vaultEndpointDns
+    euOnly
   ]
   properties: {
-    managedEnvironmentId: environment.id
+    managedEnvironmentId: appEnvironment.id
     workloadProfileName: 'Consumption'
     configuration: {
       activeRevisionsMode: 'Single'
@@ -254,7 +554,8 @@ resource console 'Microsoft.App/containerApps@2025-07-01' = {
       secrets: [
         {
           name: 'appinsights'
-          value: insights.properties.ConnectionString
+          keyVaultUrl: insightsSecret.properties.secretUri
+          identity: identity.id
         }
       ]
     }
@@ -278,6 +579,9 @@ resource console 'Microsoft.App/containerApps@2025-07-01' = {
             { name: 'GCA_SIGN_IN', value: 'easyauth' }
             { name: 'GCA_TELEMETRY_ENTRA', value: '1' }
             { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', secretRef: 'appinsights' }
+            { name: 'GCA_STATE_BLOB_URL', value: storage.properties.primaryEndpoints.blob }
+            // The rule authority's key from deployment configuration, not from the image (ADR-012).
+            { name: 'GCA_RULES_AUTHORITY', value: trim(loadTextContent('../scenarios/eu-payment-order/rules.authority.pub')) }
           ]
         }
       ]
@@ -298,3 +602,6 @@ output criticDeployment string = critic.name
 output decisionDeployment string = decision.name
 output insightsName string = insights.name
 output identityClientId string = identity.properties.clientId
+output storageName string = storage.name
+output stateBlobUrl string = storage.properties.primaryEndpoints.blob
+output vaultName string = vault.name

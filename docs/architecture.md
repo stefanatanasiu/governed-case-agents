@@ -63,6 +63,21 @@ The wait after Form B is a third kind of stop, besides the two human gates: it e
 | Ledger: draw commitments and reveals, abandoned draws, the president's decisions | `.gca/ledger/ledger.jsonl`, hash-chained, with receipts; wall-clock time | Azure Confidential Ledger (ADR-004, ADR-010) |
 | Offline witness for randomness | `.gca/witness/witness.json`: the secret chain seed, never in a bundle | An independent witness run by another authority, or the drand beacon alone (ADR-004) |
 | Hearing bookings: judge, courtroom and interpreter per start time | `.gca/calendar/bookings.json`, written under a lock; a booking that clashes is refused | The court's calendar in the case-management system, booked in a transaction (ADR-005) |
+| Runs in progress, and committed runs not yet written out | `.gca/runs/<case>.json` (the marker) and `.gca/journal/<case>.json` | One Cosmos DB transactional batch per run on the case's partition; Service Bus redelivery in place of the marker scan (ADR-001) |
+
+## Each run commits as a unit (ADR-001)
+
+A run is the work between two pauses: a filing, an event or a decision arrives, the workflow resumes from the matter's pause checkpoint, and it stops at the next gate or wait. `core/runs.py` makes every run all or nothing:
+
+1. **Marker.** Before the run starts, `runs/<case>.json` records what was delivered (the filing, or the event or decision with the request it answers) and the version of the record. One run of a case at a time in a process; a run that started from an older version than the record now has cannot commit (`RunConflict`).
+2. **Staging.** While the run works, the case store and the audit trail hold the case's writes in memory (`core/staging.py`), and so does the governance store for the earned-autonomy outcomes the run produces. Only code inside the run sees them, through a context variable; the console and every other process read the last committed record, so nobody sees half a step.
+3. **Commit.** When the run ends, its record, messages, audit events and outcomes go into `journal/<case>.json` in one atomic file replace, which is the commit point. They are then written out and the journal and marker removed. Writing out is safe to repeat: events by ID, messages by idempotency key, outcomes by ID.
+4. **Failure.** A run that raises leaves nothing and clears its marker. The decision was refused, and the matter still waits where it waited.
+5. **Recovery.** A worker that dies leaves its marker, and perhaps its journal. `recover()` (`gca recover`, and `gca serve` at start) writes out every journal, then delivers each remaining marker's event again. The matter still waits at the checkpoint the run started from, so the run starts again from there.
+
+Writes outside the case cannot wait for the commit, because other matters must see them at once. Each is made safe to repeat instead. A draw's commitment is written before its randomness exists, so a commitment that a dead worker left is completed with its committed round and pool, never replaced: killing a worker cannot buy a second draw (`draw.unfinished`, `draw.complete`). The president's decision is written to the ledger once per draw. The witness keeps its seed before it publishes the anchor. A case holds one hearing booking at most, and its own booking never counts as a clash.
+
+`tests/test_orchestration.py` kills the worker before every write that outlives it, in every step of three scenarios (order to enforceability, rectification, and opposition to the hearing), and once inside the first node. A new worker recovers, and the matter must be exactly where an uninterrupted run is: the same messages once each, the same audit trail, ledger, bookings and evidence, and one commitment per draw. Random event orders over many matters, with the invariants checked after every event, are in `simulation.py` (`gca simulate`, ADR-001 tests 1 and 5).
 
 ## Sequence after the completeness check
 

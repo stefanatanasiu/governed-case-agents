@@ -16,6 +16,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from . import statefs
+from .staging import WRITE_LOCK, staging
+
 GENESIS = "0" * 64
 INTERNAL_TYPE_PREFIXES = ("gca.policy.", "gca.security.", "gca.tool.", "gca.decision.", "gca.autonomy.")
 
@@ -46,18 +49,24 @@ class AuditLog:
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self.root = Path(root)
-        self.root.mkdir(parents=True, exist_ok=True)
+        statefs.mkdir(self.root)
         self.source = source
         self._clock = clock or (lambda: datetime.now(UTC))
 
     def _path(self, case_id: str) -> Path:
         return self.root / f"{case_id}.jsonl"
 
-    def events(self, case_id: str) -> list[dict[str, Any]]:
-        path = self._path(case_id)
-        if not path.exists():
+    def _committed(self, case_id: str) -> list[dict[str, Any]]:
+        try:
+            text = statefs.read_text(self._path(case_id))
+        except FileNotFoundError:
             return []
-        return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        return [json.loads(line) for line in text.splitlines() if line.strip()]
+
+    def events(self, case_id: str) -> list[dict[str, Any]]:
+        """The case's events; inside a run of the case, with the run's own staged events after them."""
+        run = staging(self, case_id)
+        return self._committed(case_id) + (list(run.events) if run is not None else [])
 
     def head(self, case_id: str) -> str:
         events = self.events(case_id)
@@ -107,12 +116,41 @@ class AuditLog:
                 "details": dict(details or {}),
                 "ledger_receipt_ref": None,
             },
-            "prevhash": self.head(case_id),
         }
-        event["hash"] = sha256_of(event)
-        with self._path(case_id).open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(event, ensure_ascii=False) + "\n")
+        run = staging(self, case_id)
+        if run is not None:
+            event["prevhash"] = self.head(case_id)
+            event["hash"] = sha256_of(event)
+            run.events.append(json.loads(json.dumps(event, ensure_ascii=False, default=str)))
+            return event
+        with WRITE_LOCK:
+            event["prevhash"] = self.head(case_id)
+            event["hash"] = sha256_of(event)
+            self._write(case_id, [event])
         return event
+
+    def _write(self, case_id: str, events: list[dict[str, Any]]) -> None:
+        statefs.append_text(self._path(case_id), "".join(json.dumps(event, ensure_ascii=False) + "\n"
+                                                         for event in events))
+
+    def write(self, case_id: str, events: list[dict[str, Any]]) -> None:
+        """Apply a committed run's events, chained on to the committed head. Applying them again adds nothing.
+
+        A run staged its events on the head it saw. Events written meanwhile outside the run, such as a review, come
+        first; the run's events, which nobody has seen yet, are chained after them.
+        """
+        committed = self._committed(case_id)
+        present = {event["id"] for event in committed}
+        head = committed[-1]["hash"] if committed else GENESIS
+        chained = []
+        for staged in events:
+            if staged["id"] in present:
+                continue
+            event = {key: value for key, value in staged.items() if key != "hash"} | {"prevhash": head}
+            event["hash"] = head = sha256_of(event)
+            chained.append(event)
+        if chained:
+            self._write(case_id, chained)
 
     def verify(self, case_id: str) -> ChainVerification:
         return verify_chain(self.events(case_id))

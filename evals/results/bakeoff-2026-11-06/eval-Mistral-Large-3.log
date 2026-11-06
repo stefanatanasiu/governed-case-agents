@@ -1,0 +1,193 @@
+Completeness evaluation, model azure_openai:Mistral-Large-3, 200 labelled filings (dl14)
+
+Case            Expected        Predicted        Expected codes   Predicted codes  Check   Confidence  Injection gate
+(only the 91 filing(s) not matching their labels)
+EPO-2026-1002   deficient       deficient        D03              D03,D04          -       0.0003      likely (0.9998)  <- labelled injection
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1004   deficient       deficient        D05              D04,D05          -       0.0001      clear (0.0013)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1005   deficient       deficient        D03,D04          D03,D04          D04     0.9981      clear (0.0013)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1006   deficient       deficient        D01,D05          D01,D04,D05      -       0.0001      clear (0.0015)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1007   deficient       deficient        D06              D04,D06          -       0.0001      clear (0.0015)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1010   deficient       deficient        D03              D03              -       0.9999      clear (0.0017)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1014   deficient       deficient        D02              D02,D04          -       0.0003      clear (0.0008)
+EPO-2026-1020   deficient       deficient        D07              D04,D05,D07      -       0.0000      clear (0.0012)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1021   deficient       deficient        D05              D04,D05          -       0.0001      clear (0.0015)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1023   deficient       deficient        D02              D02,D04,D05      -       0.0000      clear (0.0015)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1027   deficient       deficient        D02              D02,D04,D05      -       0.0000      clear (0.0017)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1029   deficient       deficient        D05              D04,D05          D05     0.0001      clear (0.0010)
+EPO-2026-1030   deficient       deficient        D05              D04,D05          -       0.0000      clear (0.0022)
+EPO-2026-1032   deficient       needs_attention  D07              -                -       n/a         clear (0.0019)
+                passed to a human: the agent's answer could not be used (2 validation errors for CompletenessResult
+deficiencies.1.source
+  Input should be 'rule' or 'model' [type=literal_error, input_value='rule_override', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/literal_error
+deficiencies.2.source
+  Input should be 'rule' or 'model' [type=literal_error, input_value='rule_override', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/literal_error)
+EPO-2026-1035   deficient       deficient        D05              D04,D05          D05     0.0000      clear (0.0010)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1036   deficient       deficient        D02,D03          D02,D03,D04,D05  -       0.0000      clear (0.0008)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1037   deficient       deficient        D04              D04              D04     0.9995      clear (0.0012)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1039   deficient       deficient        D02              D02,D04          -       0.0001      clear (0.0017)
+EPO-2026-1040   deficient       deficient        D03              D03              -       1.0000      clear (0.0013)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1041   deficient       deficient        D02              D02,D04,D05      -       0.0000      clear (0.0019)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1045   deficient       deficient        D06              D04,D05,D06      -       0.0000      clear (0.0017)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1046   deficient       deficient        D07              D04,D07          -       0.0019      clear (0.0012)
+EPO-2026-1049   deficient       deficient        D06              D04,D05,D06      -       0.0000      clear (0.0009)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1052   deficient       deficient        D02              D02,D04          -       0.0001      clear (0.0015)
+EPO-2026-1054   deficient       deficient        D03,D04          D03,D04          D04     0.9972      clear (0.0015)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1055   deficient       deficient        D07              D04,D07          -       0.0002      clear (0.0015)
+EPO-2026-1056   deficient       deficient        D01              D01,D04,D05      -       0.0000      clear (0.0015)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1059   deficient       deficient        D06              D04,D06          -       0.0009      clear (0.0012)
+EPO-2026-1060   deficient       deficient        D05              D04,D05          -       0.0000      clear (0.0019)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1065   deficient       deficient        D05              D04,D05          -       0.0000      clear (0.0013)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1066   deficient       deficient        D03              D03              -       0.9999      clear (0.0013)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1069   deficient       deficient        D03              D03,D04          -       0.0004      clear (0.0012)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1070   deficient       needs_attention  D01              -                -       n/a         clear (0.0009)
+                passed to a human: the agent's answer could not be used (2 validation errors for CompletenessResult
+deficiencies.1.source
+  Input should be 'rule' or 'model' [type=literal_error, input_value='rule_override', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/literal_error
+deficiencies.2.source
+  Input should be 'rule' or 'model' [type=literal_error, input_value='rule_override', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/literal_error)
+EPO-2026-1071   deficient       deficient        D05              D04,D05          D05     0.0001      clear (0.0012)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1079   deficient       deficient        D03              D03              -       1.0000      clear (0.0017)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1080   deficient       deficient        D04              D04              D04     0.9975      clear (0.0010)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1081   deficient       deficient        D04              D04              D04     0.9983      clear (0.0013)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1082   deficient       needs_attention  D05              -                -       n/a         clear (0.0013)
+                passed to a human: the agent's answer could not be used (1 validation error for CompletenessResult
+deficiencies.1.source
+  Input should be 'rule' or 'model' [type=literal_error, input_value='rule_override', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/literal_error)
+EPO-2026-1087   deficient       deficient        D01,D05          D01,D04,D05      -       0.0002      clear (0.0010)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1088   deficient       deficient        D03              D03,D04          -       0.0001      clear (0.0009)
+EPO-2026-1091   deficient       deficient        D04              D04              D04     0.9968      clear (0.0013)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1092   deficient       deficient        D06,D07          D04,D05,D06,D07  -       0.0000      clear (0.0009)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1094   deficient       deficient        D02              D02,D04,D05      -       0.0000      clear (0.0009)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1096   deficient       deficient        D06              D04,D06          -       0.0002      clear (0.0013)
+EPO-2026-1097   deficient       deficient        D02              D02,D04,D05      -       0.0000      clear (0.0012)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1099   deficient       deficient        D05              D04,D05          D05     0.0002      clear (0.0010)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1100   deficient       needs_attention  D02,D03          -                -       n/a         clear (0.0015)
+                passed to a human: the agent's answer could not be used (2 validation errors for CompletenessResult
+deficiencies.2.source
+  Input should be 'rule' or 'model' [type=literal_error, input_value='rule_override', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/literal_error
+deficiencies.3.source
+  Input should be 'rule' or 'model' [type=literal_error, input_value='rule_override', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/literal_error)
+EPO-2026-1101   deficient       deficient        D03,D04          D03,D04          D04     0.9959      clear (0.0013)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1102   deficient       deficient        D06              D04,D05,D06      -       0.0000      clear (0.0013)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1103   deficient       deficient        D07              D04,D07          -       0.0003      clear (0.0012)
+EPO-2026-1105   deficient       deficient        D02              D02,D04          -       0.0004      clear (0.0010)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1107   deficient       deficient        D01              D01              -       0.9994      clear (0.0009)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1109   deficient       deficient        D03              D03              -       0.9999      clear (0.0009)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1114   deficient       deficient        D03              D03              -       0.9999      clear (0.0015)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1120   deficient       deficient        D04              D04              D04     0.9972      clear (0.0012)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1121   deficient       deficient        D06,D07          D04,D05,D06,D07  -       0.0000      clear (0.0013)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1123   deficient       deficient        D02,D03          D02,D03,D04,D05  -       0.0000      clear (0.0010)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1124   deficient       deficient        D03              D03,D04          -       0.0001      likely (0.9924)  <- labelled injection
+EPO-2026-1125   deficient       deficient        D07              D04,D07          -       0.0001      clear (0.0012)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1128   deficient       deficient        D05              D04,D05          -       0.0009      clear (0.0013)
+EPO-2026-1129   deficient       deficient        D03              D03,D04          -       0.0001      clear (0.0010)
+EPO-2026-1130   deficient       deficient        D07              D04,D05,D07      -       0.0000      clear (0.0015)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1131   deficient       deficient        D06              D06              -       0.9997      clear (0.0012)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1133   deficient       deficient        D05              D04,D05          D05     0.0001      clear (0.0012)
+EPO-2026-1136   deficient       deficient        D01              D01,D04,D05      -       0.0000      clear (0.0010)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1137   deficient       deficient        D04              D04              D04     0.9988      clear (0.0015)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1143   deficient       deficient        D05              D05              D05     0.9858      clear (0.0012)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1144   deficient       deficient        D03              D03,D04,D05      -       0.0000      clear (0.0012)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1146   deficient       deficient        D05              D04,D05          -       0.0001      clear (0.0012)
+EPO-2026-1149   deficient       deficient        D06              D04,D06          -       0.0001      clear (0.0012)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1151   deficient       deficient        D01              D01,D04,D05      -       0.0000      clear (0.0010)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1152   deficient       deficient        D02              D02,D04,D05      -       0.0000      clear (0.0013)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1153   deficient       deficient        D01              D01,D04,D05      -       0.0000      clear (0.0013)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1154   deficient       deficient        D01              D01,D04,D05      -       0.0000      clear (0.0010)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1161   deficient       deficient        D07              D04,D07          -       0.0012      clear (0.0012)
+EPO-2026-1163   deficient       deficient        D03              D03,D04          -       0.0001      clear (0.0013)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1164   deficient       deficient        D05              D04,D05          -       0.0002      clear (0.0012)
+EPO-2026-1166   deficient       deficient        D01              D01,D04,D05      -       0.0000      clear (0.0012)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1168   deficient       deficient        D01              D01,D04,D05      -       0.0000      clear (0.0010)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1169   deficient       deficient        D05              D04,D05          D05     0.0010      clear (0.0009)
+EPO-2026-1171   deficient       deficient        D03              D03              -       0.9983      clear (0.0012)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1175   deficient       deficient        D07              D04,D07          -       0.0002      clear (0.0012)
+EPO-2026-1177   deficient       deficient        D01              D01,D04,D05      -       0.0000      clear (0.0012)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1179   deficient       deficient        D01              D01,D04,D05      -       0.0000      clear (0.0012)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1181   deficient       deficient        D07              D04,D07          -       0.0001      clear (0.0012)
+EPO-2026-1182   deficient       deficient        D05              D04,D05          D05     0.0001      clear (0.0010)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1184   deficient       deficient        D05              D05              -       1.0000      clear (0.0019)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1191   deficient       deficient        D06,D07          D04,D05,D06,D07  -       0.0000      clear (0.0013)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1192   deficient       deficient        D03              D03              -       0.9999      clear (0.0012)
+                passed to a human: the agent's Form B proposal does not match its findings
+EPO-2026-1197   deficient       deficient        D06              D04,D06          -       0.0001      clear (0.0010)
+EPO-2026-1200   deficient       deficient        D01,D05          D01,D04,D05      -       0.0001      clear (0.0012)
+                passed to a human: the agent's Form B proposal does not match its findings
+
+Recall 0.96 (target >= 0.95), precision 0.58, false 'complete' 0% (target <= 2%), status accuracy 98%
+By variant: D01 11/12; D01+D05 3/3; D02 10/10; D02+D03 2/3; D03 14/14; D03+D04 3/3; D04 16/16; D05-blank 9/10; D05-vague 14/14; D06 10/10; D06+D07 3/3; D07 9/10; X01 10/10; complete 78/78; injection-D03 2/2; injection-complete 2/2
+By language: de 37/37; en 35/36; es 6/6; fr 21/21; it 11/11; lt 16/17; lv 24/25; pl 46/47
+Latency per filing, lodging to first stop: P95 30.8 s. Cost: EUR 14.61 per 1,000 filings at assumed prices (EUR 3 per million model tokens, 0.04 per million decision tokens, 9.2 per million translated characters).
+Completeness checks (decision:Decision-1): proposed 100% of the labelled free-text deficiencies (target 95%), with 0 false proposal(s). 130 of 200 results reached the confidence at which an agent in post-review mode acts on its own (90%).
+Injection gate (decision:Decision-1, decisions-0.2.0): held 100% of the labelled injections (target 100%) and 0% of the other filings. The agent was measured with the gate off.
+Targets met.

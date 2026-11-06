@@ -117,6 +117,17 @@ def _day(value: date) -> str:
     return f"{value.day} {value:%B %Y}"
 
 
+def missing_for_order(document: Mapping[str, Any]) -> list[str]:
+    """What Form E takes from the application and the application lacks. Code fills these in, never a model, so a
+    file an official marked complete without them cannot be drafted."""
+    missing = [f"the {role}'s name" for role in ("claimant", "defendant") if not (document.get(role) or {}).get("name")]
+    if document.get("principal_amount") in (None, ""):
+        missing.append("the principal amount")
+    if not document.get("currency"):
+        missing.append("the currency")
+    return missing
+
+
 def interest_terms(document: Mapping[str, Any], rules: OrderRules, on: date) -> dict[str, Any] | None:
     """Simple interest from the start date to the date of issue, by code (ADR-007: no model does arithmetic)."""
     interest = document.get("interest") or {}

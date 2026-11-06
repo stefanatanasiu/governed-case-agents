@@ -1,0 +1,12 @@
+Translation on dl14 with model:Mistral-Large-3: 60 filings, 14,151 characters, 10 engine failure(s)
+  Glossary terms used: 82% of 131 (target 98%); working copies withheld by the blocking checks: 0; P95 13.0 s a filing
+  EPO-2026-1050 (de): ChatClientException; glossary 0/3
+  EPO-2026-1051 (de): ChatClientException; glossary 0/3
+  EPO-2026-1053 (it): ChatClientException; glossary 0/3
+  EPO-2026-1054 (pl): ChatClientException; glossary 0/3
+  EPO-2026-1057 (pl): ChatClientException; glossary 0/3
+  EPO-2026-1059 (de): ChatClientException; glossary 0/3
+  EPO-2026-1061 (de): ChatClientException; glossary 0/1
+  EPO-2026-1063 (fr): ChatClientException; glossary 0/3
+  EPO-2026-1064 (lv): ChatClientException; glossary 0/3
+  EPO-2026-1066 (en): ChatClientException; glossary 0/3

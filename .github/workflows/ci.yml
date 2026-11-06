@@ -20,7 +20,7 @@ jobs:
             extras: dev
           # Adds the model clients, the console and tracing, so the factory, console and telemetry tests run too.
           - profile: full
-            extras: dev,openai,foundry,ui,telemetry
+            extras: dev,openai,foundry,ui,telemetry,drand
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

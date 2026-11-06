@@ -25,6 +25,7 @@ from governed_case_agents.scenarios.eu_payment_order.models import (
     ServiceRequest,
     SignatureDecision,
     SignatureRequest,
+    Takeover,
 )
 from governed_case_agents.scenarios.eu_payment_order.runtime import Runtime
 from governed_case_agents.scenarios.eu_payment_order.scripted_model import scenario_script
@@ -36,6 +37,7 @@ from governed_case_agents.scenarios.eu_payment_order.workflow import (
     sign,
     sign_order,
     start_matter,
+    take_over,
 )
 
 CRITICAL = ["claimant", "defendant", "principal", "interest", "opposition"]
@@ -121,6 +123,31 @@ async def test_only_the_assigned_judge_can_sign_the_order(make_runtime, filing):
     run = await sign_order(rt, "EPO-2026-0001", OrderDecision(decision="sign", by="judge-7", confirmed=CRITICAL))
     assert run.state == "NeedsAttention" and request.judge_id in run.outcome.detail
     assert [m for m in rt.store.outbox("EPO-2026-0001") if m["kind"] == "form_e_order"] == []
+
+
+async def test_no_order_is_drafted_from_a_file_that_lacks_what_the_order_states(make_runtime, filing):
+    rt = make_runtime(mode="shadow")
+    lacking = filing("EPO-2026-0001").model_copy(update={"principal_amount": None})
+    assert (await start_matter(rt, lacking)).state == "NeedsAttention"
+    run = await take_over(rt, "EPO-2026-0001", Takeover(case_id="EPO-2026-0001", outcome="complete",
+                                                        by="registrar-7"))
+    assert run.state == "AllocationProposed", "an official found the file complete"
+    run = await decide_allocation(rt, "EPO-2026-0001", AllocationDecision(decision="approve", by="president-1"))
+    assert run.state == "NeedsAttention" and "lacks the principal amount" in run.outcome.detail
+    assert not rt.store.get("EPO-2026-0001").get("drafts"), "nothing was drafted"
+
+
+async def test_only_the_assigned_judge_declares_the_order_enforceable(make_runtime, tmp_path, filing):
+    rt = make_runtime()
+    request = await drafted(rt, filing)
+    await sign_order(rt, "EPO-2026-0001", signed_by(request))
+    await record_service(rt, "EPO-2026-0001")
+    CourtClock(tmp_path / "state" / "clock.json").advance(timedelta(days=31))
+    rt = make_runtime()
+    await expire_time_limit(rt, "EPO-2026-0001")
+    run = await sign(rt, "EPO-2026-0001", SignatureDecision(decision="sign", by="judge-7"))
+    assert run.state == "NeedsAttention" and request.judge_id in run.outcome.detail
+    assert [m["kind"] for m in rt.store.outbox("EPO-2026-0001")] == ["form_e_order"]
 
 
 async def test_an_opposition_within_the_time_limit_ends_the_order_procedure(make_runtime, filing):

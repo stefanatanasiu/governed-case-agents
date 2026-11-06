@@ -6,6 +6,7 @@ import pytest
 
 from governed_case_agents.core.policy import PolicyEngine
 from governed_case_agents.scenarios.eu_payment_order import CEILINGS
+from governed_case_agents.scenarios.eu_payment_order.models import Filing
 from governed_case_agents.scenarios.eu_payment_order.rules import RulePack, render_form_b, run_checklist
 
 CASES = [f"EPO-2026-000{i}" for i in range(1, 9)]
@@ -34,3 +35,29 @@ def test_form_b_lists_each_item_with_its_article(rules, pack_dir):
     assert "EPO-X" in text and f"{rules.rectification_days} days" in text
     assert text.index(rules.codes["D01"].notice) < text.index(rules.codes["D05"].notice)
     assert "(Art. 7(2)(e))" in text
+
+
+# One change per checklist item that breaks only that item, on a complete filing (ADR-012, confirmation test 5).
+BREAK_ONE = {
+    "D01": {"defendant": {"name": "UAB Baldai", "address": "", "country": "LT"}},
+    "D02": {"principal_amount": None},
+    "D03": {"interest": {"demanded": True, "rate_percent": None, "basis": "", "from_date": "2026-06-15"}},
+    "D04": {"claim_description": " "},
+    "D05": {"evidence_description": None},
+    "D06": {"jurisdiction_ground": ""},
+    "D07": {"declaration_signed": False},
+    "X01": {"claimant": {"name": "UAB Pirkėjas", "address": "Gedimino pr. 1, Vilnius", "country": "LT"}},
+}
+
+
+@pytest.mark.parametrize("code", sorted(BREAK_ONE))
+def test_each_checklist_item_is_found_on_its_own_and_cites_its_provision(code, rules, filing):
+    complete = filing("EPO-2026-0001").model_dump(mode="json")
+    assert run_checklist(Filing.model_validate(complete)) == []
+    broken = Filing.model_validate({**complete, **BREAK_ONE[code]})
+    assert [d.code for d in run_checklist(broken)] == [code]
+    assert rules.codes[code].article.startswith("Art. "), "every item points to its provision"
+
+
+def test_every_item_in_the_rule_pack_has_its_own_test(rules):
+    assert set(rules.codes) == set(BREAK_ONE)

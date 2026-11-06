@@ -1,0 +1,5 @@
+Agent evaluation on dl14: model azure_openai:gpt-6.1-sol, critic azure_openai:grok-4.7, 20 complete filings, 582.9 s
+
+Allocation agent: 100% correct explanations (the drawn judge and no other, the pool and the chance stated); P95 27.3 s; EUR 0.0066 a case
+Order Drafting agent: 20 of 20 drafted; golden facts covered 100% (target 100%), consistent 100% (target 95%), citations valid 100%, template conformance 100%; first draft passed 100%; P95 34.4 s; EUR 0.0107 a case with the critic
+Scheduling agent: 100% correct proposals (the resolved slot, explained with its date, time and room, no judge named); 0 set by the court; rounds [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]; P95 47.1 s; EUR 0.0070 a case

@@ -70,6 +70,8 @@ async def test_an_opposition_leads_to_a_hearing_both_parties_can_attend(make_run
     assert claimant["text"] == defendant["text"] and run.waiting.slot_id in rt.bookings.active()[0]["slot_id"]
     run = await record_hearing(rt, CASE, by="clerk-2", role="clerk")
     assert run.state == "HearingScheduled", "only the judge records the hearing"
+    run = await record_hearing(rt, CASE, by="judge-99")
+    assert run.state == "HearingScheduled", "only the judge assigned to the case"
     run = await record_hearing(rt, CASE, by=rt.store.get(CASE)["judge"])
     assert run.state == "JudicialProceedings" and rt.audit.verify(CASE).ok
 

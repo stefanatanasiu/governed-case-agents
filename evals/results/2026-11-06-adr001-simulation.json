@@ -1,0 +1,344 @@
+{
+  "seed": 2026,
+  "matters": 10000,
+  "concurrency": 10,
+  "seconds": 4317.1,
+  "events": 111199,
+  "accepted": 91328,
+  "refused": 19871,
+  "failed": 0,
+  "time_passed": 8698,
+  "by_event": {
+    "answer_offer": {
+      "delivered": 1704,
+      "accepted": 1010,
+      "refused": 694,
+      "failed": 0
+    },
+    "decide": {
+      "delivered": 10669,
+      "accepted": 9811,
+      "refused": 858,
+      "failed": 0
+    },
+    "decide_admissibility": {
+      "delivered": 3526,
+      "accepted": 2544,
+      "refused": 982,
+      "failed": 0
+    },
+    "decide_allocation": {
+      "delivered": 11139,
+      "accepted": 10204,
+      "refused": 935,
+      "failed": 0
+    },
+    "decide_booking": {
+      "delivered": 3833,
+      "accepted": 2828,
+      "refused": 1005,
+      "failed": 0
+    },
+    "expire": {
+      "delivered": 7214,
+      "accepted": 6168,
+      "refused": 1046,
+      "failed": 0
+    },
+    "lodge": {
+      "delivered": 10000,
+      "accepted": 10000,
+      "refused": 0,
+      "failed": 0
+    },
+    "lodge_opposition": {
+      "delivered": 2467,
+      "accepted": 1995,
+      "refused": 472,
+      "failed": 0
+    },
+    "record_hearing": {
+      "delivered": 2900,
+      "accepted": 2162,
+      "refused": 738,
+      "failed": 0
+    },
+    "record_service": {
+      "delivered": 4373,
+      "accepted": 3340,
+      "refused": 1033,
+      "failed": 0
+    },
+    "rectify": {
+      "delivered": 6035,
+      "accepted": 5497,
+      "refused": 538,
+      "failed": 0
+    },
+    "request_adjournment": {
+      "delivered": 1244,
+      "accepted": 942,
+      "refused": 302,
+      "failed": 0
+    },
+    "review_screening": {
+      "delivered": 1031,
+      "accepted": 48,
+      "refused": 983,
+      "failed": 0
+    },
+    "sign": {
+      "delivered": 6312,
+      "accepted": 4382,
+      "refused": 1930,
+      "failed": 0
+    },
+    "sign_adjournment": {
+      "delivered": 1871,
+      "accepted": 945,
+      "refused": 926,
+      "failed": 0
+    },
+    "sign_order": {
+      "delivered": 9707,
+      "accepted": 8814,
+      "refused": 893,
+      "failed": 0
+    },
+    "take_over": {
+      "delivered": 20638,
+      "accepted": 20638,
+      "refused": 0,
+      "failed": 0
+    },
+    "wrong answer (AdjournmentDecision)": {
+      "delivered": 551,
+      "accepted": 0,
+      "refused": 551,
+      "failed": 0
+    },
+    "wrong answer (AdmissibilityDecision)": {
+      "delivered": 521,
+      "accepted": 0,
+      "refused": 521,
+      "failed": 0
+    },
+    "wrong answer (AllocationDecision)": {
+      "delivered": 456,
+      "accepted": 0,
+      "refused": 456,
+      "failed": 0
+    },
+    "wrong answer (BookingDecision)": {
+      "delivered": 502,
+      "accepted": 0,
+      "refused": 502,
+      "failed": 0
+    },
+    "wrong answer (GateDecision)": {
+      "delivered": 462,
+      "accepted": 0,
+      "refused": 462,
+      "failed": 0
+    },
+    "wrong answer (HearingEvent)": {
+      "delivered": 528,
+      "accepted": 0,
+      "refused": 528,
+      "failed": 0
+    },
+    "wrong answer (OppositionEvent)": {
+      "delivered": 506,
+      "accepted": 0,
+      "refused": 506,
+      "failed": 0
+    },
+    "wrong answer (OrderDecision)": {
+      "delivered": 473,
+      "accepted": 0,
+      "refused": 473,
+      "failed": 0
+    },
+    "wrong answer (RectificationEvent)": {
+      "delivered": 452,
+      "accepted": 0,
+      "refused": 452,
+      "failed": 0
+    },
+    "wrong answer (ResponsesEvent)": {
+      "delivered": 558,
+      "accepted": 0,
+      "refused": 558,
+      "failed": 0
+    },
+    "wrong answer (ScreeningDecision)": {
+      "delivered": 530,
+      "accepted": 0,
+      "refused": 530,
+      "failed": 0
+    },
+    "wrong answer (ServiceEvent)": {
+      "delivered": 489,
+      "accepted": 0,
+      "refused": 489,
+      "failed": 0
+    },
+    "wrong answer (SignatureDecision)": {
+      "delivered": 508,
+      "accepted": 0,
+      "refused": 508,
+      "failed": 0
+    }
+  },
+  "final_states": {
+    "NeedsAttention": 5293,
+    "Rejected": 1950,
+    "JudicialProceedings": 1421,
+    "Enforceable": 636,
+    "Deficient": 129,
+    "AwaitingRectification": 128,
+    "AllocationProposed": 107,
+    "OrderDrafted": 96,
+    "Served": 48,
+    "Issued": 44,
+    "Opposed": 43,
+    "HearingScheduled": 43,
+    "RejectionDrafted": 26,
+    "ReferredToJudge": 21,
+    "AdjournmentDrafted": 14,
+    "Received": 1
+  },
+  "reached": {
+    "Received": 10000,
+    "Checked": 9995,
+    "Translated": 9120,
+    "NeedsAttention": 7568,
+    "AllocationProposed": 7202,
+    "Allocated": 6415,
+    "OrderDrafted": 5694,
+    "Deficient": 4818,
+    "AwaitingRectification": 3815,
+    "Issued": 3205,
+    "Served": 3168,
+    "RejectionDrafted": 2853,
+    "ReferredToJudge": 2254,
+    "Opposed": 1955,
+    "Rejected": 1950,
+    "HearingScheduled": 1542,
+    "JudicialProceedings": 1421,
+    "Enforceable": 636,
+    "AdjournmentDrafted": 474
+  },
+  "violations": [],
+  "errors": [],
+  "latency_seconds": {
+    "all": {
+      "n": 91328,
+      "p50": 1.7204,
+      "p95": 6.7759,
+      "max": 44.3608
+    },
+    "answer_offer": {
+      "n": 1010,
+      "p50": 1.9311,
+      "p95": 3.8772,
+      "max": 8.0202
+    },
+    "decide": {
+      "n": 9811,
+      "p50": 1.5371,
+      "p95": 2.8037,
+      "max": 15.8649
+    },
+    "decide_admissibility": {
+      "n": 2544,
+      "p50": 2.1763,
+      "p95": 5.2323,
+      "max": 31.6251
+    },
+    "decide_allocation": {
+      "n": 10204,
+      "p50": 3.181,
+      "p95": 5.3947,
+      "max": 31.7413
+    },
+    "decide_booking": {
+      "n": 2828,
+      "p50": 1.7451,
+      "p95": 4.7086,
+      "max": 21.0608
+    },
+    "expire": {
+      "n": 6168,
+      "p50": 1.4695,
+      "p95": 3.0459,
+      "max": 14.4399
+    },
+    "lodge": {
+      "n": 10000,
+      "p50": 5.695,
+      "p95": 9.372,
+      "max": 44.3608
+    },
+    "lodge_opposition": {
+      "n": 1995,
+      "p50": 4.6022,
+      "p95": 7.6965,
+      "max": 37.0737
+    },
+    "record_hearing": {
+      "n": 2162,
+      "p50": 0.9542,
+      "p95": 1.8704,
+      "max": 11.9319
+    },
+    "record_service": {
+      "n": 3340,
+      "p50": 1.7396,
+      "p95": 2.9222,
+      "max": 20.3233
+    },
+    "rectify": {
+      "n": 5497,
+      "p50": 5.4908,
+      "p95": 8.5087,
+      "max": 37.2052
+    },
+    "request_adjournment": {
+      "n": 942,
+      "p50": 1.4485,
+      "p95": 2.7467,
+      "max": 11.742
+    },
+    "review_screening": {
+      "n": 48,
+      "p50": 1.5312,
+      "p95": 6.2685,
+      "max": 7.0252
+    },
+    "sign": {
+      "n": 4382,
+      "p50": 1.0397,
+      "p95": 1.9401,
+      "max": 11.9431
+    },
+    "sign_adjournment": {
+      "n": 945,
+      "p50": 1.6055,
+      "p95": 6.4005,
+      "max": 21.1154
+    },
+    "sign_order": {
+      "n": 8814,
+      "p50": 1.2666,
+      "p95": 2.58,
+      "max": 13.8813
+    },
+    "take_over": {
+      "n": 20638,
+      "p50": 1.0165,
+      "p95": 4.0322,
+      "max": 31.5985
+    }
+  }
+}
