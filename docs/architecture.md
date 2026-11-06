@@ -57,13 +57,21 @@ The wait after Form B is a third kind of stop, besides the two human gates: it e
 |---|---|---|
 | Case record, proposals, review tasks, drafts, corrections, model runs | `.gca/cases/<case>.json` | Case-management system via MCP, mock LITEKO on Cosmos DB (ADR-002) |
 | Outbox (side effects) | `.gca/outbox/<case>.jsonl`, idempotent per key | Service Bus and the e-delivery integration |
-| Workflow checkpoints | `.gca/checkpoints/` (Agent Framework `FileCheckpointStorage`) | Cosmos DB, or the durable-task backend (ADR-001) |
+| Workflow checkpoints | `.gca/checkpoints/`, plain JSON with typed tags and no pickle (`core/checkpoints.py`) | Cosmos DB, or the durable-task backend (ADR-001) |
 | Audit trail | `.gca/audit/<case>.jsonl`, hash-chained CloudEvents | Immutable Blob Storage with WORM, plus Confidential Ledger anchors (ADR-010) |
 | Court clock | `.gca/clock.json`, an offset from real time | The real clock; timers fire from Service Bus scheduled messages (ADR-001) |
 | Ledger: draw commitments and reveals, abandoned draws, the president's decisions | `.gca/ledger/ledger.jsonl`, hash-chained, with receipts; wall-clock time | Azure Confidential Ledger (ADR-004, ADR-010) |
 | Offline witness for randomness | `.gca/witness/witness.json`: the secret chain seed, never in a bundle | An independent witness run by another authority, or the drand beacon alone (ADR-004) |
 | Hearing bookings: judge, courtroom and interpreter per start time | `.gca/calendar/bookings.json`, written under a lock; a booking that clashes is refused | The court's calendar in the case-management system, booked in a transaction (ADR-005) |
 | Runs in progress, and committed runs not yet written out | `.gca/runs/<case>.json` (the marker) and `.gca/journal/<case>.json` | One Cosmos DB transactional batch per run on the case's partition; Service Bus redelivery in place of the marker scan (ADR-001) |
+
+**In the Azure deployment (WP-10)** every store keeps the same files through one storage layer (`core/statefs.py`), so no store changed:
+- **Append-only files.** The audit trails, the governance trail and the ledger are append blobs in a container whose immutability policy allows appends only.
+- **Everything else.** Case records, outboxes, runs, journals, checkpoints, the court clock and the bookings are items in a serverless Cosmos DB container, one item per file, reached over a private endpoint. An append to an item is checked against its ETag.
+- **Checkpoints.** They are plain JSON with typed tags, so nothing stored is unpickled, and loading builds only registered types (`core/checkpoints.py`).
+- **Anchors.** Each ledger entry, and each case's audit head after every write, is anchored in Azure Confidential Ledger when one is configured (`core/anchors.py`, `gca anchors`). A trail cut short, or rewritten with every hash recomputed, still verifies by itself but no longer matches its anchors.
+- **Service Bus.** After a run commits, its notices go to the `notices` queue, which stands in for e-delivery. A wait with a deadline gets a message scheduled on `time-limits` for the moment the deadline falls (`core/messaging.py`). The console receives each time limit when it falls and ends the wait if the matter still waits for that request.
+- **What stays.** One process supervises every matter, so the journal stays the commit point. Cosmos DB's partition transactions would replace it only once several replicas write.
 
 ## Each run commits as a unit (ADR-001)
 

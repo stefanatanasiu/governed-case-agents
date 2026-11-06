@@ -77,6 +77,19 @@ def test_without_a_ledger_nothing_is_anchored_and_verification_says_so(tmp_path,
     assert verify_case([], []).describe(CASE) == f"{CASE}: no anchors yet"
 
 
+async def test_a_trail_written_before_anchoring_began_is_anchored_by_the_backfill_once(tmp_path, filing, monkeypatch):
+    monkeypatch.delenv("GCA_ANCHOR_LEDGER_URL", raising=False)
+    await lodge_and_allocate(tmp_path, filing, None)  # no ledger yet
+    memory = MemoryAnchors()
+    rt = Runtime.create(tmp_path, anchors=memory)
+    cases = {case_id: rt.audit.events(case_id) for case_id in rt.store.case_ids()}
+    entries = rt.ledger.entries()
+    assert rt.anchoring.backfill(cases, entries) == (len(entries), 1)
+    assert verify_case(cases[CASE], memory.records(audit_collection(CASE))).ok
+    assert verify_ledger(entries, memory.records(anchors.LEDGER_COLLECTION)).ok
+    assert rt.anchoring.backfill(cases, entries) == (0, 0), "a second backfill anchors nothing again"
+
+
 async def test_the_command_line_checks_every_case_and_the_ledger_against_their_anchors(tmp_path, filing, monkeypatch,
                                                                                       capsys):
     from governed_case_agents.cli import main

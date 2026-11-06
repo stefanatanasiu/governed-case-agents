@@ -162,6 +162,22 @@ class Anchoring:
             statefs.write_text(self.pending_path, "".join(json.dumps(item) + "\n" for item in kept))
         return len(waiting) - len(kept), len(kept)
 
+    def backfill(self, cases: dict[str, list[dict[str, Any]]], ledger: list[dict[str, Any]]) -> tuple[int, int]:
+        """Anchor what was written before anchoring began: each ledger entry with no anchor, and the current head of
+        each case whose trail has none. It proves those chains from now on, not what they were before."""
+        if self.anchors is None:
+            return 0, 0
+        anchored = {row["seq"] for row in self.anchors.records(LEDGER_COLLECTION)}
+        entries = [entry for entry in ledger if entry["seq"] not in anchored]
+        for entry in entries:
+            self.ledger_entry(entry)
+        heads = 0
+        for case_id, events in cases.items():
+            if events and not self.anchors.records(audit_collection(case_id)):
+                self.audit_head(case_id, len(events), events[-1]["hash"])
+                heads += 1
+        return len(entries), heads
+
 
 @dataclass(frozen=True)
 class AnchorCheck:

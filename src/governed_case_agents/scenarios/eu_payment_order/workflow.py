@@ -1946,6 +1946,26 @@ async def expire_time_limit(rt: Runtime, case_id: str) -> MatterRun:
     return await _resume(rt, case_id, RECTIFICATION, RectificationEvent(kind="time_limit_passed"))
 
 
+async def deliver_time_limit(rt: Runtime, message: Mapping[str, Any]) -> bool:
+    """A time limit from Service Bus (core/messaging.py). It ends the wait only if the matter still waits for that
+    request and the deadline has passed on the court clock; otherwise the message is spent, or placed again for the
+    moment the deadline falls. Returns True once the message is dealt with."""
+    case_id = message["case_id"]
+    try:
+        pending = rt.store.get(case_id).get("pending_gate") or {}
+    except KeyError:
+        return True
+    if pending.get("request_id") != message["request_id"] or not pending.get("deadline"):
+        return True  # the matter moved on: a reply, an opposition, or the court clock's own sweep came first
+    deadline = datetime.fromisoformat(pending["deadline"])
+    if deadline > rt.clock():
+        rt.messaging.time_limit(case_id, pending["request_id"], pending.get("gate", ""), deadline,
+                                deadline - (rt.clock() - datetime.now(UTC)))
+        return True
+    await expire_time_limit(rt, case_id)
+    return True
+
+
 async def sign(rt: Runtime, case_id: str, decision: SignatureDecision) -> MatterRun:
     """A judge's decision on an order drafted by code: a rejection (Form D) or a declaration of enforceability."""
     pending = rt.store.get(case_id).get("pending_gate") or {}

@@ -62,4 +62,5 @@ output GCA_STATE_BLOB_URL string = resources.outputs.stateBlobUrl
 output GCA_STATE_COSMOS_URL string = resources.outputs.stateCosmosUrl
 output AZURE_COSMOS_ACCOUNT string = resources.outputs.cosmosName
 output GCA_ANCHOR_LEDGER_URL string = resources.outputs.anchorLedgerUrl
+output GCA_SERVICE_BUS_NAMESPACE string = resources.outputs.serviceBusNamespace
 output AZURE_KEY_VAULT_NAME string = resources.outputs.vaultName

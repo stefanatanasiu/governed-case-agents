@@ -19,6 +19,8 @@ var roles = {
   metricsPublisher: '3913510d-42f4-4e42-8a64-420c390055eb'
   blobDataContributor: 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
   secretsUser: '4633458b-17de-408a-b874-0445c86b69e6'
+  busSender: '69a216fc-b8fb-44d8-bc22-1f3c2cd27a39'
+  busReceiver: '4f6d3b9b-027b-4f4c-9142-0e5a2a2247e0'
 }
 
 // The EU regions the deployment may use (ADR-009). Resources whose location is 'global', such as DNS zones, are exempt.
@@ -614,26 +616,90 @@ resource secretsUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 
 // Anchors (ADR-010, tier 3; core/anchors.py): every local ledger entry and each case's audit head after every run,
 // in a ledger that runs in trusted execution environments outside the operators' reach. The console's identity
-// writes and reads; the person deploying may read, to verify. Created only when deployLedger is "true".
+// writes and reads; the person deploying administers it (a ledger needs an administrator). Created only when
+// deployLedger is "true".
 resource anchorLedger 'Microsoft.ConfidentialLedger/ledgers@2022-05-13' = if (ledgerOn) {
   name: 'acl-${token}'
   location: location
   tags: tags
   properties: {
     ledgerType: 'Public'
-    aadBasedSecurityPrincipals: concat([
+    aadBasedSecurityPrincipals: empty(principalId) ? [
+      {
+        principalId: identity.properties.principalId
+        tenantId: subscription().tenantId
+        ledgerRoleName: 'Administrator'
+      }
+    ] : [
+      {
+        principalId: principalId
+        tenantId: subscription().tenantId
+        ledgerRoleName: 'Administrator'
+      }
       {
         principalId: identity.properties.principalId
         tenantId: subscription().tenantId
         ledgerRoleName: 'Contributor'
       }
-    ], empty(principalId) ? [] : [
-      {
-        principalId: principalId
-        tenantId: subscription().tenantId
-        ledgerRoleName: 'Reader'
-      }
-    ])
+    ]
+  }
+}
+
+// Time limits and notices (WP-10, ADR-001; core/messaging.py): a Basic namespace, Microsoft Entra ID only. Basic has
+// queues and scheduled messages but no private endpoints, which need Premium; the subscription allows public access
+// to Service Bus, and nothing here accepts a key. A message lives at most 14 days once enqueued.
+resource bus 'Microsoft.ServiceBus/namespaces@2024-01-01' = {
+  name: 'sb-${token}'
+  location: location
+  tags: tags
+  sku: {
+    name: 'Basic'
+    tier: 'Basic'
+  }
+  properties: {
+    disableLocalAuth: true
+    minimumTlsVersion: '1.2'
+    publicNetworkAccess: 'Enabled'
+  }
+}
+
+resource timeLimitsQueue 'Microsoft.ServiceBus/namespaces/queues@2024-01-01' = {
+  parent: bus
+  name: 'time-limits'
+  properties: {
+    lockDuration: 'PT1M'
+    maxDeliveryCount: 10
+    defaultMessageTimeToLive: 'P14D'
+  }
+}
+
+resource noticesQueue 'Microsoft.ServiceBus/namespaces/queues@2024-01-01' = {
+  parent: bus
+  name: 'notices'
+  properties: {
+    lockDuration: 'PT1M'
+    maxDeliveryCount: 10
+    defaultMessageTimeToLive: 'P14D'
+  }
+}
+
+resource busSend 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(bus.id, identity.id, roles.busSender)
+  scope: bus
+  properties: {
+    principalId: identity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.busSender)
+  }
+}
+
+resource busReceive 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(bus.id, identity.id, roles.busReceiver)
+  scope: bus
+  properties: {
+    principalId: identity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.busReceiver)
   }
 }
 
@@ -688,6 +754,10 @@ resource console 'Microsoft.App/containerApps@2025-07-01' = {
     blobEndpointDns
     cosmosAccess
     cosmosEndpointDns
+    busSend
+    busReceive
+    timeLimitsQueue
+    noticesQueue
     insightsSecret
     secretsUser
     vaultEndpointDns
@@ -737,6 +807,8 @@ resource console 'Microsoft.App/containerApps@2025-07-01' = {
             // Everything but the append-only files in Cosmos DB (core/statefs.py), and checkpoints never pickled.
             { name: 'GCA_STATE_COSMOS_URL', value: cosmos.properties.documentEndpoint }
             { name: 'GCA_CHECKPOINT_PICKLE', value: 'refuse' }
+            // Time limits as scheduled messages, and notices to the parties, through Service Bus (core/messaging.py).
+            { name: 'GCA_SERVICE_BUS_NAMESPACE', value: '${bus.name}.servicebus.windows.net' }
             // The rule authority's key from deployment configuration, not from the image (ADR-012).
             { name: 'GCA_RULES_AUTHORITY', value: trim(loadTextContent('../scenarios/eu-payment-order/rules.authority.pub')) }
           ], ledgerOn ? [
@@ -766,4 +838,5 @@ output stateBlobUrl string = storage.properties.primaryEndpoints.blob
 output stateCosmosUrl string = cosmos.properties.documentEndpoint
 output cosmosName string = cosmos.name
 output anchorLedgerUrl string = ledgerOn ? anchorLedger!.properties.ledgerUri : ''
+output serviceBusNamespace string = '${bus.name}.servicebus.windows.net'
 output vaultName string = vault.name

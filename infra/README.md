@@ -11,9 +11,12 @@ reached with Microsoft Entra ID: no account keys, no connection strings with sec
 | AI Services account `ais-*`, local auth disabled | EU Data Zone deployments: gpt-6.1-sol (the agents, chosen by the bake-off), Microsoft-Decision-1 (calibrated decisions), Mistral-Large-3 (the critic, another model family) | ADR-007, ADR-008, ADR-009, ADR-013 |
 | Log Analytics and Application Insights, local auth disabled | One trace per case; the console publishes with its identity | WP-02, WP-03 |
 | Container Registry `cr*`, admin user off | The console image, built remotely by azd | WP-03 |
-| Storage account `st*`, shared keys and public network access off | The state directory (`core/statefs.py`): case records, checkpoints, runs and the court's files in container `state`; the audit trails, the governance trail and the ledger as append blobs in container `audit-log`, whose time-based immutability policy allows appends only | WP-10, ADR-001, ADR-010 |
+| Storage account `st*`, shared keys and public network access off | The append-only files of the state directory (`core/statefs.py`): the audit trails, the governance trail and the ledger, as append blobs in container `audit-log`, whose time-based immutability policy allows appends only. Container `state` held the other files until Cosmos DB took them over | WP-10, ADR-001, ADR-010 |
+| Cosmos DB account `cosmos-*`, serverless, local auth and public network access off | Every other file of the state directory, one item per file: case records, outboxes, runs, journals, checkpoints (plain JSON, never pickle), the court clock and the bookings. The console's identity has a data-plane role on that one container | WP-10, ADR-001, ADR-002 |
+| Service Bus namespace `sb-*`, Basic, local auth off | Time limits as scheduled messages on `time-limits`, received by the console when they fall; each committed run's notices on `notices`, the stand-in for e-delivery (`core/messaging.py`). Basic has no private endpoint | WP-10, ADR-001 |
+| Azure Confidential Ledger `acl-*`, only with `GCA_DEPLOY_LEDGER=true` | Anchors: every ledger entry, and each case's audit head after every write (`core/anchors.py`, `gca anchors`). About $0.149 an hour while it exists, so the demonstration creates it to verify anchoring and then deletes it | WP-10, ADR-004, ADR-010 |
 | Key Vault `kv-*`, RBAC, public network access off | Secrets the console reads with its identity when it starts (`core/vault.py`): the Application Insights connection string. The platform's Key Vault references cannot reach a vault that takes no public traffic | WP-10, ADR-002 |
-| Virtual network, two private endpoints and two private DNS zones | The subscription keeps storage and Key Vault off the public network, so the Container Apps environment joins a virtual network and reaches them privately | WP-10, ADR-009 |
+| Virtual network, three private endpoints and three private DNS zones | The subscription keeps storage and Key Vault off the public network, so the Container Apps environment joins a virtual network and reaches them, and Cosmos DB, privately | WP-10, ADR-009 |
 | Policy assignment *Allowed locations* | Resources in this group may only be created in EU regions | ADR-009 |
 
 The rule authority's public key is set in the app's configuration (`GCA_RULES_AUTHORITY`) from the repository at deploy
@@ -31,6 +34,18 @@ azd up          # asks for an environment name and the subscription; the region 
 
 The post-provision hook registers a Microsoft Entra app for sign-in, assigns you to it, and turns on Container Apps
 authentication. Only assigned users get in. The console's URL is in `azd env get-values` as `CONSOLE_URL`.
+
+To anchor in Azure Confidential Ledger as well, create the ledger, then anchor what was written before it existed:
+
+```powershell
+azd env set GCA_DEPLOY_LEDGER true
+azd up
+az containerapp exec -g <group> -n <app> --command "gca --state /data anchors backfill"
+az containerapp exec -g <group> -n <app> --command "gca --state /data anchors verify --receipt"
+```
+
+To stop paying for it, delete it and provision again, so the console stops anchoring:
+`az confidentialledger delete -g <group> -n <ledger> --yes`, `azd env set GCA_DEPLOY_LEDGER false`, `azd provision`.
 
 To check the deployment from inside the container, for example a case run through the CLI against the deployed state:
 
@@ -59,17 +74,34 @@ az policy state trigger-scan -g <group>     # once, if the policy was assigned m
 .\scripts\azure_inventory.ps1 -ResourceGroup <group> -Out evals\results\<date>-azure-inventory.json
 ```
 
-The run on 6 Nov 2026 is in [`evals/results/2026-11-06-azure-inventory.json`](../evals/results/2026-11-06-azure-inventory.json):
-- 22 resources, all in Sweden Central except five global ones: the private DNS zones and their links, and the Smart
+The run on 6 Nov 2026 is in [`evals/results/2026-11-06-azure-inventory.json`](../evals/results/2026-11-06-azure-inventory.json),
+taken after Cosmos DB and Service Bus were added and the ledger deleted:
+- 28 resources, all in Sweden Central except seven global ones: three private DNS zones and their links, and the Smart
   Detection action group that Application Insights creates;
 - the three models on DataZoneStandard;
-- storage and Key Vault closed to the public network, with no shared keys;
-- local authentication off for the AI Services account and Application Insights;
-- no resource out of compliance with the location policy.
+- storage, Key Vault and Cosmos DB closed to the public network; no shared keys on storage;
+- local authentication off for the AI Services account, Application Insights, Cosmos DB and Service Bus; Service Bus
+  (Basic) is reachable publicly, with Microsoft Entra ID only;
+- no resource out of compliance with the location policy (28 evaluated).
 
 The same day, from inside the console's container:
 - appending to a blob in `audit-log` worked;
-- deleting it, recreating it and overwriting it were each refused with `409 BlobImmutableDueToPolicy`.
+- deleting it, recreating it and overwriting it were each refused with `409 BlobImmutableDueToPolicy`;
+- **all three paths ran on the deployed state:** EPO-2026-0001 to *Enforceable*, EPO-2026-0002 to *Rejected* and
+  EPO-2026-1001 (a DL-14 filing in Latvian) to *JudicialProceedings*, after the law firms' agents agreed a hearing in
+  round 2. Every audit chain verified, both draws' drand signatures checked, and each case is one trace in
+  Application Insights;
+- **Cosmos DB:** 74 files moved from Blob Storage, their 62 checkpoints re-encoded from pickle to JSON, and no item
+  holds pickled data. A new matter (EPO-2026-0006) waited at the registrar gate and resumed twice from new-format
+  checkpoints, with pickle refused. The account resolved to the private endpoint (10.60.2.6);
+- **Confidential Ledger:** audit heads and ledger entries were anchored as they were written, and
+  `gca anchors backfill` anchored what came before. All five cases and all ten ledger entries matched their anchors,
+  and a receipt verified against the ledger's certificate. The ledger was then deleted, as it costs about $0.149 an
+  hour;
+- **Service Bus:** approving a Form B put the notice on `notices`, keyed by its idempotency key, and scheduled the time
+  limit for the moment its deadline falls in real time. To see delivery without waiting a month, the court clock was
+  moved past the deadline without its own sweep and the time limit placed for at once: the console received it within
+  seconds and the matter moved to *Form D drafted*.
 
 ## Remove
 
@@ -80,7 +112,8 @@ azd down --purge
 The pre-down hook removes the audit-log container's immutability policy first: it is unlocked and one day long in the
 demonstration, so the group can be deleted at once. A production deployment locks the policy for the retention period
 the law requires, and then nothing deletes the audit trails before it ends. `--purge` also purges the soft-deleted Key
-Vault, so the next `azd up` can reuse its name.
+Vault, so the next `azd up` can reuse its name. A Confidential Ledger, if one was created, goes with the group. The hook
+also deletes the console's sign-in app registration, which lives in Microsoft Entra ID, outside the group.
 
 ## Troubleshooting
 
@@ -94,13 +127,13 @@ What the first deployments ran into, in a subscription that keeps storage and Ke
 | Opening the console returns 401 instead of the sign-in page | Container Apps authentication needs a provider to redirect to; the post-provision hook sets `--redirect-provider azureactivedirectory`. Clients that do not look like a browser still get 401 |
 | `az containerapp exec` fails with *UnicodeEncodeError*, or with *429 Too Many Requests* | Set `$env:PYTHONIOENCODING = "utf-8"` and `[Console]::OutputEncoding = [Text.Encoding]::UTF8`. Exec sessions are rate-limited: after a 429, wait the ten minutes the response asks for |
 | `az containerapp logs show` fails with *KeyError: 'eventStreamEndpoint'* | Query the workspace instead: tables `ContainerAppConsoleLogs_CL` and `ContainerAppSystemLogs_CL` |
+| A new revision stays *Activating*: its replica shows *NotRunning* with no containers, and the old revision keeps the traffic | Seen once, for 14 minutes, with no event in the logs. `az containerapp revision restart --revision <new revision>` brought it up within five minutes |
+| Creating the ledger fails with *AadBasedSecurityPrincipals ... must contain at least one administrator* | A Confidential Ledger needs an administrator. The template makes the person deploying the administrator and the console's identity a contributor, or the console's identity the administrator when no person is known |
 
 ## Designed, not deployed
 
 | Item | Why not yet | Decision |
 |---|---|---|
-| One Container App and managed identity per agent, with capability tokens | The agents run in the supervisor's process, and the policy middleware enforces their tools. Separate apps add a network hop per tool call and an identity per agent; the tests show the middleware's enforcement, not network isolation between agents | ADR-002, ADR-003 |
-| Azure Service Bus for timers and the outbox | Time limits take effect when the court clock passes them (`gca clock`, the console); the outbox is written in the same commit as the case, ready for a dispatcher | ADR-001 |
-| Cosmos DB for case records and checkpoints | Blob Storage holds the state directory unchanged; Cosmos DB's partition transactions would replace the journal (`core/runs.py`) one for one | ADR-001, ADR-002 |
-| Azure Confidential Ledger for draws and audit heads | The ledger is a hash-chained file in the append-only container; its price is not in the retail price list [verify before creating one] | ADR-004, ADR-010 |
-| More than one replica | Runs of a matter are serialised in one process; several replicas need the version check at commit to be atomic in the store (an ETag condition) | ADR-001 |
+| One Container App and managed identity per agent, with capability tokens | The agents run in the supervisor's process, and the policy middleware enforces their tools. Identities for agents that share a process would isolate nothing. A tool server that read committed state would also miss what the run in progress has staged, such as a filing being lodged, because a run commits only at its end (ADR-001). Layer 5 needs each agent in its own process, given a task envelope by the supervisor for each step | ADR-002, ADR-003 |
+| Service Bus Premium | Basic has the queues and scheduled messages the workflow needs, reached with Entra ID only. A private endpoint needs Premium, at about $677 a month | ADR-001, ADR-009 |
+| More than one replica | Runs of a matter are serialised in one process; several replicas need the version check at commit to be atomic in the store (an ETag condition on the record, or a Cosmos DB transactional batch per run) | ADR-001 |

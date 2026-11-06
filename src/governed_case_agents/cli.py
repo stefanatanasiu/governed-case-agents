@@ -63,6 +63,7 @@ from .scenarios.eu_payment_order.workflow import (
     decide_admissibility,
     decide_allocation,
     decide_booking,
+    deliver_time_limit,
     due_time_limits,
     expire_time_limit,
     lodge_opposition,
@@ -716,6 +717,9 @@ def _serve(args: argparse.Namespace) -> int:
     traces = None if args.no_trace else telemetry.configure(Path(args.state))
     for note in asyncio.run(recover(Runtime.create(Path(args.state), provider=args.model))):
         print(f"Recovered: {note}")  # runs a stopped console left half-done (ADR-001)
+    if os.environ.get("GCA_SERVICE_BUS_NAMESPACE"):
+        threading.Thread(target=_time_limit_loop, args=(Path(args.state), args.model), daemon=True).start()
+        print("Time limits: received from Service Bus as they fall")
     app = create_app(Path(args.state), provider=args.model, traces=traces)
     host = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host
     url = f"http://{host}:{args.port}/"
@@ -744,6 +748,12 @@ def _anchors(args: argparse.Namespace) -> int:
         written, left = anchoring.retry()
         print(f"Anchors written: {written}; still kept: {left}")
         return 0 if left == 0 else 1
+    if args.action == "backfill":
+        cases = {case_id: rt.audit.events(case_id) for case_id in rt.store.case_ids()}
+        entries, heads = anchoring.backfill(cases, rt.ledger.entries())
+        print(f"Anchored what was written before anchoring began: {entries} ledger entries and the current heads of "
+              f"{heads} audit trails. They are protected from now on, not before.")
+        return 0
     ok = True
     for case_id in [args.case_id] if args.case_id else rt.store.case_ids():
         check = verify_case(rt.audit.events(case_id), anchoring.anchors.records(audit_collection(case_id)))
@@ -762,6 +772,64 @@ def _anchors(args: argparse.Namespace) -> int:
         print(f"Receipt for ledger entry {latest['seq']} (transaction {latest['transaction_id']}): {verdict}")
         ok = ok and valid
     return 0 if ok else 1
+
+
+def _bus(args: argparse.Namespace) -> int:
+    from .core.messaging import NOTICES, TIME_LIMITS
+
+    rt = Runtime.create(args.state, provider=args.model)
+    messaging = rt.messaging
+    if not messaging.enabled:
+        print("Service Bus is off: set GCA_SERVICE_BUS_NAMESPACE (WP-10). Time limits end by the court clock alone.")
+        return 0
+    if args.action == "retry":
+        sent, left = messaging.retry()
+        print(f"Messages sent: {sent}; still kept: {left}")
+        return 0 if left == 0 else 1
+    if args.action == "deliver":
+        async def handle(body: dict) -> bool:
+            return await deliver_time_limit(Runtime.create(args.state, provider=args.model), body)
+
+        dealt = asyncio.run(messaging.bus.drain(TIME_LIMITS, handle, wait=5.0))
+        print(f"Time limits received from Service Bus and dealt with: {dealt}")
+        return 0
+    timers = messaging.bus.peek(TIME_LIMITS)
+    print(f"Queue {TIME_LIMITS}: {len(timers)} message(s)")
+    for message in timers:
+        body, at = message["body"], message.get("at")
+        when = f"falls at {at:%Y-%m-%d %H:%M} UTC (real time)" if at else "due now"
+        print(f"  {body['case_id']}  {body.get('gate', '')}  court deadline {body['deadline'][:10]}  {when}")
+    notices = messaging.bus.peek(NOTICES)
+    print(f"Queue {NOTICES}: {len(notices)} message(s)")
+    for message in notices[-10:]:
+        print(f"  {message['body'].get('case_id')}  {message['body'].get('kind')}  ({message['message_id']})")
+    if messaging.pending():
+        print(f"{len(messaging.pending())} message(s) not sent yet, while Service Bus could not be reached: "
+              "gca bus retry")
+    return 0
+
+
+def _time_limit_loop(state: Path, model: str, every: float = 30.0) -> None:
+    """Deliver the time limits Service Bus releases, for as long as the console runs (WP-10)."""
+    from .core.messaging import TIME_LIMITS
+    from .core.messaging import from_environment as bus_from_environment
+
+    bus = bus_from_environment()
+    if bus is None:
+        return
+
+    async def handle(body: dict) -> bool:
+        return await deliver_time_limit(Runtime.create(state, provider=model), body)
+
+    async def loop() -> None:
+        while True:
+            try:
+                await bus.drain(TIME_LIMITS, handle, wait=5.0)
+            except Exception:
+                logging.getLogger(__name__).exception("Time limits could not be received from Service Bus")
+            await asyncio.sleep(every)
+
+    asyncio.run(loop())
 
 
 def _rules(args: argparse.Namespace) -> int:
@@ -1246,10 +1314,15 @@ def build_parser() -> argparse.ArgumentParser:
     trc = sub.add_parser("trace", help="print a case's OpenTelemetry trace, written by serve or by --trace")
     anc = sub.add_parser("anchors", help="compare the audit trails and the ledger with their anchors in Azure "
                                          "Confidential Ledger, or write the anchors kept while it was unreachable")
-    anc.add_argument("action", nargs="?", default="verify", choices=["verify", "retry"])
+    anc.add_argument("action", nargs="?", default="verify", choices=["verify", "retry", "backfill"])
     anc.add_argument("case_id", nargs="?", help="one case; by default every case")
     anc.add_argument("--receipt", action="store_true",
                      help="also fetch the latest ledger anchor's receipt and verify it")
+    bus = sub.add_parser("bus", help="Service Bus: the scheduled time limits and the notices sent, or deliver the "
+                                     "time limits that are due, or send what was kept while it was unreachable")
+    bus.add_argument("action", nargs="?", default="status", choices=["status", "deliver", "retry"])
+    bus.add_argument("--model", choices=PROVIDERS, default="scripted",
+                     help="model for the agents that run when a time limit ends a wait")
     trc.add_argument("case_id")
     trc.add_argument("--all", action="store_true", help="include the workflow's internal message routing")
     return parser
@@ -1284,7 +1357,7 @@ def main(argv: list[str] | None = None) -> int:
         return _serve(args)
     synchronous = {"ops": _ops, "trace": _trace, "autonomy": _autonomy, "evidence": _evidence, "hearing": _hearing,
                    "simulate-scheduling": _simulate_scheduling, "a2a-onboard": _a2a_onboard, "firm-serve": _firm_serve,
-                   "simulate": _simulate, "rules": _rules, "anchors": _anchors}
+                   "simulate": _simulate, "rules": _rules, "anchors": _anchors, "bus": _bus}
     if args.command in synchronous:
         return synchronous[args.command](args)
     try:

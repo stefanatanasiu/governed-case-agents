@@ -6,7 +6,7 @@ import json
 import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +14,7 @@ import yaml
 from agent_framework import CheckpointStorage
 
 from ...core import anchors as anchoring_module
+from ...core import messaging as messaging_module
 from ...core import rulepack, statefs
 from ...core.anchors import Anchoring, Anchors
 from ...core.audit import AuditLog
@@ -24,6 +25,7 @@ from ...core.decisions import DecisionClient, ScriptedDecisionClient, Unavailabl
 from ...core.entropy import DrandBeacon, EntropySource, HashChainWitness
 from ...core.graph import StateGraph
 from ...core.ledger import Ledger
+from ...core.messaging import Bus, Messaging
 from ...core.policy import Mode, PolicyEngine
 from ...core.rulepack import Dated
 from ...core.runs import Runs
@@ -89,10 +91,25 @@ class Runtime:
     deny_threshold: int = 3
     runs: Runs | None = None  # each run of a matter commits as a unit (core/runs.py); built from the stores
     anchoring: Anchoring | None = None  # audit heads and ledger entries anchored in Confidential Ledger, if any
+    messaging: Messaging | None = None  # time limits and notices through Service Bus, if any (core/messaging.py)
 
     def __post_init__(self) -> None:
         if self.runs is None:
             self.runs = Runs(self.state_dir, self.store, self.audit, self.governance)
+        if self.messaging is not None and self.messaging.enabled:
+            self.runs.after_commit.append(self._publish)
+
+    def _publish(self, journal: dict[str, Any]) -> None:
+        """After a run commits: its notices go out, and a wait with a deadline gets its time limit scheduled."""
+        case_id = journal["case_id"]
+        if journal.get("outbox"):
+            self.messaging.notices(case_id, journal["outbox"])
+        pending = (journal.get("record") or {}).get("pending_gate") or {}
+        if pending.get("deadline") and pending.get("request_id"):
+            deadline = datetime.fromisoformat(pending["deadline"])
+            ahead = self.clock() - datetime.now(UTC)  # how far the court clock runs ahead of real time
+            self.messaging.time_limit(case_id, pending["request_id"], pending.get("gate", ""), deadline,
+                                      deadline - ahead)
 
     @classmethod
     def create(
@@ -113,6 +130,7 @@ class Runtime:
         model_id: str | None = None,
         checkpoints: CheckpointStorage | None = None,
         anchors: Anchors | None = None,
+        bus: Bus | None = None,
     ) -> Runtime:
         """Build a runtime. Pass `client` to share one model client, and its cached token, across runtimes.
 
@@ -137,6 +155,8 @@ class Runtime:
         GCA_STATE_BLOB_PREFIX keeps several deployments apart in one account.
         `anchors` is the independent ledger that audit heads and ledger entries are anchored in: by default Azure
         Confidential Ledger when GCA_ANCHOR_LEDGER_URL is set, otherwise none (core/anchors.py).
+        `bus` carries time limits and notices: by default Azure Service Bus when GCA_SERVICE_BUS_NAMESPACE is set,
+        otherwise none, and the court clock's sweep alone ends time limits (core/messaging.py).
         """
         pack = Path(pack_dir or default_pack_dir())
         approved = rulepack.check(pack)  # refuses a pack that two people did not approve (ADR-012)
@@ -211,6 +231,7 @@ class Runtime:
             remote_firms=RemoteFirms.load(state),
             screen_filings=screening,
             anchoring=anchoring,
+            messaging=Messaging(state, bus if bus is not None else messaging_module.from_environment()),
         )
 
     def _case_day(self) -> date | None:

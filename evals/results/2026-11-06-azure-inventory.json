@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-06T19:40:39Z",
+  "generated": "2026-11-06T22:04:00Z",
   "resourceGroup": "rg-gca-demo",
   "resources": [
     {
@@ -158,6 +158,49 @@
       "type": "Microsoft.Network/networkSecurityGroups",
       "location": "swedencentral",
       "settings": {}
+    },
+    {
+      "name": "privatelink.documents.azure.com",
+      "type": "Microsoft.Network/privateDnsZones",
+      "location": "global",
+      "settings": {}
+    },
+    {
+      "name": "cosmos-k2vqolmkzmucc",
+      "type": "Microsoft.DocumentDB/databaseAccounts",
+      "location": "swedencentral",
+      "settings": {
+        "publicNetworkAccess": "Disabled",
+        "DisableLocalAuth": true
+      }
+    },
+    {
+      "name": "privatelink.documents.azure.com/vnet-k2vqolmkzmucc",
+      "type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks",
+      "location": "global",
+      "settings": {}
+    },
+    {
+      "name": "pe-cosmos-k2vqolmkzmucc",
+      "type": "Microsoft.Network/privateEndpoints",
+      "location": "swedencentral",
+      "settings": {}
+    },
+    {
+      "name": "pe-cosmos-k2vqolmkzmucc.nic.604a1079-16a7-4205-aade-b8f902b87ce9",
+      "type": "Microsoft.Network/networkInterfaces",
+      "location": "swedencentral",
+      "settings": {}
+    },
+    {
+      "name": "sb-k2vqolmkzmucc",
+      "type": "Microsoft.ServiceBus/namespaces",
+      "location": "swedencentral",
+      "settings": {
+        "publicNetworkAccess": "Enabled",
+        "minimumTlsVersion": "1.2",
+        "DisableLocalAuth": true
+      }
     }
   ],
   "modelDeployments": [
@@ -214,7 +257,7 @@
           ]
         }
       },
-      "evaluated": 22,
+      "evaluated": 28,
       "nonCompliant": []
     }
   ]

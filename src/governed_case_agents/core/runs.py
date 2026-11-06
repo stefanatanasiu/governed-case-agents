@@ -16,7 +16,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -43,6 +43,9 @@ class Runs:
         self.audit = audit
         self.governance = governance
         self._locks: dict[str, asyncio.Lock] = {}
+        # Called with each journal once it is applied, for effects that follow a commit and never precede it, such as
+        # publishing the run's notices (core/messaging.py). A journal applied again after a crash calls them again.
+        self.after_commit: list[Callable[[dict[str, Any]], None]] = []
 
     def _marker(self, case_id: str) -> Path:
         return self.markers_dir / f"{case_id}.json"
@@ -119,6 +122,8 @@ class Runs:
             self.store.write(case_id, journal["record"], journal["outbox"])
             statefs.unlink(self._journal(case_id))
             self.clear(case_id, journal["run_id"])
+            for effect in self.after_commit:
+                effect(journal)
 
     def finish(self, case_id: str) -> bool:
         """Apply the case's journal, if a worker died after committing. True if there was one."""
