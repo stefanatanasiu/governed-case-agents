@@ -149,7 +149,13 @@ try {
     Write-Step "Checking the console at $url"
     $health = $null
     foreach ($attempt in 1..12) {
-        try { $health = Invoke-RestMethod -Uri "${url}healthz" -TimeoutSec 20; break } catch { Start-Sleep -Seconds 10 }
+        try {
+            # Decoded as UTF-8 here: Windows PowerShell 5.1 reads JSON sent without a charset as Latin-1.
+            $response = Invoke-WebRequest -Uri "${url}healthz" -TimeoutSec 20 -UseBasicParsing
+            $health = [Text.Encoding]::UTF8.GetString($response.RawContentStream.ToArray()) | ConvertFrom-Json
+            break
+        }
+        catch { Start-Sleep -Seconds 10 }
     }
     if (-not $health) { throw "The console does not answer at ${url}healthz. See infra/README.md, Troubleshooting." }
     $model = $health.model
