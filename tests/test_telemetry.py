@@ -38,15 +38,21 @@ def of_case(spans, case_id):
     return [s for s in spans.get_finished_spans() if s.context.trace_id == telemetry.case_trace_id(case_id)]
 
 
+def is_workflow_run(name):
+    """agent-framework-core 1.25 renamed the workflow's own span from "workflow.run" to "invoke_workflow [name]"."""
+    return name == "workflow.run" or name.split(" ")[0] == "invoke_workflow"
+
+
 async def test_a_case_is_one_trace_across_lodging_and_resumption(make_runtime, filing, spans):
     await start_matter(make_runtime(), filing("EPO-2026-0002"))
     await decide(make_runtime(), "EPO-2026-0002", GateDecision(decision="approve", by="registrar-7"))
     case = of_case(spans, "EPO-2026-0002")
     names = {s.name for s in case}
-    assert {"case lodge", "case resume form_b_approval", "wait form_b_approval", "workflow.run",
+    assert {"case lodge", "case resume form_b_approval", "wait form_b_approval",
             "executor.process injection_gate", "executor.process filing_completeness",
             "executor.process registrar_gate", "invoke_agent filing_completeness", "execute_tool run_checklist",
             "decision injection_gate", "decision completeness_checks"} <= names
+    assert any(is_workflow_run(name) for name in names), "the workflow's own span joins the case's trace"
     wait = next(s for s in case if s.name == "wait form_b_approval")
     assert wait.attributes["gca.role"] == "registrar" and wait.attributes["gca.court_wait_seconds"] >= 0
     gate = next(s for s in case if s.name == "decision injection_gate")
