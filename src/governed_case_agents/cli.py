@@ -734,7 +734,7 @@ def _serve(args: argparse.Namespace) -> int:
 
 
 def _anchors(args: argparse.Namespace) -> int:
-    from .core.anchors import LEDGER_COLLECTION, audit_collection, verify_case, verify_ledger
+    from .core.anchors import audit_collection, ledger_collection, verify_case, verify_ledger
 
     rt = Runtime.create(args.state)
     anchoring = rt.anchoring
@@ -759,7 +759,7 @@ def _anchors(args: argparse.Namespace) -> int:
         check = verify_case(rt.audit.events(case_id), anchoring.anchors.records(audit_collection(case_id)))
         print(check.describe(f"Audit trail of {case_id}"))
         ok = ok and check.ok
-    anchored = anchoring.anchors.records(LEDGER_COLLECTION)
+    anchored = anchoring.anchors.records(ledger_collection())
     check = verify_ledger(rt.ledger.entries(), anchored)
     print(check.describe(f"Ledger ({len(rt.ledger.entries())} entries)"))
     ok = ok and check.ok

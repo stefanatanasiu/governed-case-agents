@@ -1,12 +1,18 @@
 # Demo walkthrough
 
-A script for showing the European Payment Order scenario in the oversight console. The core follows the storyboard in §11 of the capstone plan: in a few minutes a Polish supplier's claim becomes an enforceable order, with agents preparing each step and a person deciding at each gate. Everything runs on your machine; the models, Azure AI Translator and the drand beacon are called over the network.
+A script for showing the European Payment Order scenario in the oversight console. The core follows the storyboard in §11 of the capstone plan: in a few minutes a Polish supplier's claim becomes an enforceable order, with agents preparing each step and a person deciding at each gate. The console runs on your machine, calling the models, Azure AI Translator and the drand beacon over the network, or in Azure, deployed with `azd up`; the steps are the same.
 
 ## Before you start
 
+On your machine:
 1. Run `.\scripts\demo.ps1 -Reset` for an empty queue with the live models. `-Reset` keeps the previous session under a new folder name.
 2. Wait until the header shows the model as **ready**. The console's log also shows the critic (grok-4.7) and the decision model (Decision-1) ready.
-3. Use a browser window wider than 960 pixels, so the case view shows the application and the decision side by side.
+
+In Azure:
+1. Run `.\scripts\demo-azure.ps1 -Reset` for a new, empty session. The console restarts with it, which takes a minute or two; earlier sessions stay in storage. To show cases you prepared, run `.\scripts\demo-azure.ps1` instead, which opens the session the console has now.
+2. Sign in with an account assigned to the app. The script has checked that the console answers, and warns if the model is not **ready**. Here the agents use gpt-6.1-sol and the critic is Mistral-Large-3, both in the EU Data Zone.
+
+Either way, use a browser window wider than 960 pixels, so the case view shows the application and the decision side by side.
 
 ## The core: the storyboard, about four minutes
 
@@ -16,7 +22,7 @@ A script for showing the European Payment Order scenario in the oversight consol
 | 2 | Read the application | The cause of action is in **Polish**. Below it is the Lithuanian working copy from Azure AI Translator, with the court glossary ("faktura" became "sąskaita faktūra") and every number and reference checked. The original stays authoritative. An English copy is there for this audience. |
 | 3 | Read the draw | Every judge is listed: four eligible, with weights from their workloads, and the reason each of the others is out (a declared conflict, leave, another division). The commitment went to the ledger *before* the drand round was published. No AI chose anyone: the Allocation agent only wrote the explanation. |
 | 4 | Switch **Acting as** to the court president and **approve** | The president can reject only on a listed ground, and that starts a new draw without the judge: a preference is not a ground. Open **Verify the draw**: a party can check every step; an auditor with the pool recomputes the selection. |
-| 5 | Wait for the order (about 20 seconds) | The Order Drafting agent writes only the description of the claim. Parties, amounts and the interest (€186.87 so far, calculated by code) come from the record. The verifier and grok-4.7, a different model family, checked the draft. |
+| 5 | Wait for the order (about 20 seconds) | The Order Drafting agent writes only the description of the claim. Parties, amounts and the interest (€186.87 so far, calculated by code) come from the record. The verifier and the critic, a model from a different family (grok-4.7 on your machine, Mistral-Large-3 in Azure), checked the draft. |
 | 6 | Switch to the judge. Confirm the five critical fields, **edit one line**, and sign | The AI-written fields are highlighted, and each field shows its source. Signing without the confirmations is refused. The edit is kept as a difference from the agent's draft, for the automation-bias measures. |
 | 7 | **Record service**, then **Let the time limit pass** | The court clock jumps 30 days. With no opposition, the court system drafts the declaration of enforceability (Form G) from the record. The judge signs it. |
 | 8 | **What the parties see** | Every step, by role, with a receipt; the draw's proof; the order. No internal security or policy records, and no names of officials. |
@@ -44,7 +50,7 @@ A script for showing the European Payment Order scenario in the oversight consol
 - **Audit trail.** Grey rows are internal and red rows are security events; the parties see neither. The chain verifies.
 - **What tampering looks like.** Three attempts on an in-memory copy. The third, rewriting every later entry, verifies again but changes the head: anchoring heads in Confidential Ledger (ADR-010, tier 3) closes that gap.
 - **Model use.** The queue page totals the measured tokens for the session and estimates the cost per application at an assumed price per million tokens; each case shows its own.
-- **Traces and operations.** Every case page links to its **Trace**: one waterfall per run and per wait, with each node, agent, model call, tool call and decision. *Operations* shows the cost per case and per 1,000 cases, latency per step, waits at gates, the override rate and the time in each stage.
+- **Traces and operations.** Every case page links to its **Trace**: one waterfall per run and per wait, with each node, agent, model call, tool call and decision. *Operations* shows the cost per case and per 1,000 cases, latency per step, waits at gates, the override rate and the time in each stage. In Azure, the trace page shows the runs since the console last started; Application Insights has every run, with each case as one end-to-end transaction.
 - **The evidence pack.** `gca evidence --eval <report.json>` writes a draft of the AI Act Annex IV technical documentation from the configuration, the governance history and the evaluation; CI builds it on every push.
 
 ## If something goes wrong
@@ -52,11 +58,13 @@ A script for showing the European Payment Order scenario in the oversight consol
 | Problem | Recovery |
 |---|---|
 | The model shows *unavailable* | Stop with Ctrl+C and run `.\scripts\demo.ps1 -Offline`. The scripted model, recorded translations, a phrase-matching stand-in for the decision model and a local witness replace Azure and drand; everything else is the same. |
+| The console in Azure doesn't answer, or shows its model *unavailable* | Run `.\scripts\demo-azure.ps1`, which checks it and says what is wrong; [infra/README.md](../infra/README.md) has the fixes. To carry on at once, switch to your machine: `.\scripts\demo.ps1`, or `-Offline`. |
 | The decision model doesn't answer | Nothing to do: the gate takes the safe path, and the agents run with consequential tools withheld. The case shows that the application was not screened. |
 | The drand beacon cannot be reached | Nothing to do: the ledger records the abandoned draw and the local witness supplies the randomness. The verifier lists the abandoned draw with its reason. |
-| A page looks stuck | Refresh it. State is on disk, and a restart without `-Reset` carries on where you left off. |
-| You need a clean queue | `.\scripts\demo.ps1 -Reset`. The previous session is renamed, not deleted. |
+| A page looks stuck | Refresh it. State is kept, on disk or in Azure, and a restart without `-Reset` carries on where you left off. |
+| You need a clean queue | `.\scripts\demo.ps1 -Reset`, or `.\scripts\demo-azure.ps1 -Reset` in Azure. The previous session is kept, not deleted. |
+| Signing in to the Azure console is refused | Only accounts assigned to the app get in: add yours under *Enterprise applications*, `gca-console-<environment>`, *Users and groups*. |
 
 ## What is simulated
 
-The e-filing intake, the parties' portal, sign-in (*Acting as*), the court clock, service on the defendant and the judge's signature are stand-ins. The two law firms' agents run in this process behind the A2A message shape, on synthetic calendars. Local files stand in for Azure storage, and a local hash chain for Confidential Ledger. The roster and seed data are synthetic, and the orders are rendered in English. The console says so where it matters.
+The e-filing intake, the parties' portal, sign-in (*Acting as*), the court clock, service on the defendant and the judge's signature are stand-ins. In Azure, people sign in with Microsoft Entra ID, and *Acting as* then chooses the court role they demonstrate. The two law firms' agents run in this process behind the A2A message shape, on synthetic calendars. On your machine, local files stand in for Azure storage; in Azure, the state is in Cosmos DB and append-only Blob Storage. In both, the ledger is a hash chain in the state, which Confidential Ledger anchors only in a deployment created with `GCA_DEPLOY_LEDGER=true`. The roster and seed data are synthetic, and the orders are rendered in English. The console says so where it matters.

@@ -12,7 +12,8 @@ Two kinds of anchor:
 
 An anchor follows the write it anchors, and never blocks it: if Confidential Ledger cannot be reached, the anchor is
 kept in the state directory and written later (`retry`, run by `gca anchors`). `verify_case` and `verify_ledger`
-compare the chains with their anchors.
+compare the chains with their anchors. Each demonstration session has collections of its own (`core/statefs.session`),
+because every session starts its ledger and its case trails afresh.
 """
 
 from __future__ import annotations
@@ -28,13 +29,23 @@ from typing import Any, Protocol
 
 from . import statefs
 
-LEDGER_COLLECTION = "ledger"
 PENDING = Path("anchors") / "pending.jsonl"
 log = logging.getLogger(__name__)
 
 
+def _in_session(name: str) -> str:
+    current = statefs.session()
+    return f"{current}-{name}" if current else name
+
+
+def ledger_collection() -> str:
+    """The collection that anchors the local ledger's entries."""
+    return _in_session("ledger")
+
+
 def audit_collection(case_id: str) -> str:
-    return f"audit-{case_id}"
+    """The collection that anchors one case's audit heads."""
+    return _in_session(f"audit-{case_id}")
 
 
 class Anchors(Protocol):
@@ -133,7 +144,7 @@ class Anchoring:
             return None
 
     def ledger_entry(self, entry: dict[str, Any]) -> str | None:
-        return self._write(LEDGER_COLLECTION, {"kind": "ledger.entry", "seq": entry["seq"],
+        return self._write(ledger_collection(), {"kind": "ledger.entry", "seq": entry["seq"],
                                                "entry_kind": entry["kind"], "digest": entry["digest"]})
 
     def audit_head(self, case_id: str, events: int, head: str) -> str | None:
@@ -167,7 +178,7 @@ class Anchoring:
         each case whose trail has none. It proves those chains from now on, not what they were before."""
         if self.anchors is None:
             return 0, 0
-        anchored = {row["seq"] for row in self.anchors.records(LEDGER_COLLECTION)}
+        anchored = {row["seq"] for row in self.anchors.records(ledger_collection())}
         entries = [entry for entry in ledger if entry["seq"] not in anchored]
         for entry in entries:
             self.ledger_entry(entry)

@@ -30,20 +30,29 @@ from opentelemetry import context as otel_context
 from opentelemetry import trace
 from opentelemetry.trace import NonRecordingSpan, Span, SpanContext, SpanKind, TraceFlags
 
+from . import statefs
+
 TRACER_NAME = "governed_case_agents"
 SPANS_FILE = Path("telemetry") / "spans.jsonl"
 log = logging.getLogger(__name__)
 _configured: Path | None = None
 
 
+def _case_key(case_id: str) -> str:
+    """The case, within the demonstration session if there is one (core/statefs.session), so that the same case ID in
+    two sessions gives two traces."""
+    current = statefs.session()
+    return f"{current}/{case_id}" if current else case_id
+
+
 def case_trace_id(case_id: str) -> int:
     """The trace ID of a case. It is the same in every process, so all the runs of a case join one trace."""
-    return int(hashlib.sha256(f"gca-case:{case_id}".encode()).hexdigest()[:32], 16) or 1
+    return int(hashlib.sha256(f"gca-case:{_case_key(case_id)}".encode()).hexdigest()[:32], 16) or 1
 
 
 def case_context(case_id: str) -> otel_context.Context:
     """A context whose remote parent stands for the case: spans started in it belong to the case's trace."""
-    root = int(hashlib.sha256(f"gca-case-root:{case_id}".encode()).hexdigest()[:16], 16) or 1
+    root = int(hashlib.sha256(f"gca-case-root:{_case_key(case_id)}".encode()).hexdigest()[:16], 16) or 1
     parent = SpanContext(trace_id=case_trace_id(case_id), span_id=root, is_remote=True,
                          trace_flags=TraceFlags(TraceFlags.SAMPLED))
     return trace.set_span_in_context(NonRecordingSpan(parent))

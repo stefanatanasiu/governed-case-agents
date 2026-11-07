@@ -33,7 +33,8 @@ azd up          # asks for an environment name and the subscription; the region 
 ```
 
 The post-provision hook registers a Microsoft Entra app for sign-in, assigns you to it, and turns on Container Apps
-authentication. Only assigned users get in. The console's URL is in `azd env get-values` as `CONSOLE_URL`.
+authentication. Only assigned users get in. The console's URL is in `azd env get-values` as `CONSOLE_URL`;
+`scripts/demo-azure.ps1` opens it ([Demonstrate](#demonstrate)).
 
 To anchor in Azure Confidential Ledger as well, create the ledger, then anchor what was written before it existed:
 
@@ -57,6 +58,35 @@ az containerapp exec -g <group> -n <app> --command "gca --state /data run scenar
 `/data` is mounted on Blob Storage by the runtime when `GCA_STATE_BLOB_URL` is set, so what a command writes there is
 what the console reads, and it survives restarts. Commands run there also trace: with Application Insights configured,
 every `gca` command adds its spans to the case's trace, as the console does.
+
+## Demonstrate
+
+```powershell
+.\scripts\demo-azure.ps1                    # checks the console and its model, then opens it in the browser
+.\scripts\demo-azure.ps1 -Reset             # a new, empty session
+.\scripts\demo-azure.ps1 -Session default   # back to an earlier session: default, or a name that -Reset printed
+```
+
+The script reads `CONSOLE_URL`, the resource group and the app's name from the azd environment (`-Environment` names
+another), and asks the console's open `/healthz` whether its model is ready. Nothing runs on your machine. The walkthrough
+is [docs/demo-walkthrough.md](../docs/demo-walkthrough.md).
+
+- **Sessions.** A session is a prefix on every blob and every Cosmos DB item (`GCA_STATE_BLOB_PREFIX`, read by
+  `core/statefs.py`), so a new one starts empty: no cases, the court clock at today, a ledger of its own. `-Reset` and
+  `-Session` change the app's setting with `az containerapp update`, which starts a new revision; the script waits for
+  it, and restarts it once if it stays *Activating* (see Troubleshooting). The script also keeps the session in the
+  azd environment as `GCA_STATE_PREFIX`, which the template passes on, so a later `azd up` or `azd provision` stays on
+  it; `default`, or nothing, is the session `azd up` started with. Nothing is deleted: the earlier sessions, audit
+  trails included, stay in storage until `azd down`. Trace IDs and anchor collections carry the session's name too.
+- **Sign-in for others.** Only assigned accounts get in. Add people in Microsoft Entra ID, under *Enterprise
+  applications*, `gca-console-<environment>`, *Users and groups*. *Acting as* then chooses the court role they
+  demonstrate.
+- **Traces.** The console draws a case's trace page from a file on the container's own disk, so the page shows the runs
+  since the console last started, such as after a session switch. Application Insights has every run, each case as one
+  end-to-end transaction.
+- **Cost.** The deployment is billed for as long as it exists, used or not: the console keeps one replica running, and
+  the private endpoints, the registry and Log Analytics are billed by time. Remove it when the demonstrations are over
+  (below).
 
 ## Evidence
 
@@ -114,6 +144,11 @@ The same day, from inside the console's container:
 - **Second run.** `azd up` into another new environment took 13 min 6 s, with the hook. The console was ready with no
   manual step, sent a browser to Entra sign-in, and lodged a matter through to its draw. It was then removed the same
   way.
+
+**Sessions, 7 Nov 2026,** on the demonstration environment, which held five cases with the court clock 92 days ahead:
+- `scripts/demo-azure.ps1 -Reset` started `session-20261107-2024` in 68 s: an empty queue and the clock at today;
+- `azd provision` then kept that session, with no new revision;
+- `-Session default` brought back the five cases and the clock 92 days ahead, in 61 s.
 
 ## Remove
 

@@ -71,6 +71,13 @@ def is_mounted(root: Path) -> bool:
     return Path(root).resolve() in _MOUNTS
 
 
+def session() -> str:
+    """The demonstration session: the prefix on every name in the state storage (GCA_STATE_BLOB_PREFIX), without its
+    slash; empty for the default session. Records kept outside the state storage that are named by case, such as a
+    case's trace ID and its anchor collection, carry it too, so two sessions never share them."""
+    return os.environ.get("GCA_STATE_BLOB_PREFIX", "").strip().strip("/")
+
+
 def unmount(root: Path) -> None:
     _MOUNTS.pop(Path(root).resolve(), None)
 

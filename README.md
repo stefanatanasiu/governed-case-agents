@@ -226,7 +226,7 @@ Local state (case records, outbox, audit trails, checkpoints, the court clock, t
 
 ## Run the console in a browser
 
-The oversight console shows the procedure as officials and parties would see it, at `http://127.0.0.1:8000/` on your own machine:
+The oversight console shows the procedure as officials and parties would see it, in a browser, from your own machine or from Azure:
 - **Queues by role.** Form B decisions, applications held by the injection gate and post-review tasks for a registrar, allocations for the court president, signatures and admissibility for a judge, matters waiting for a party or for service, and matters passed to an official. Seed filings can be lodged with one click, or edited first, for example to remove the evidence or add text aimed at the AI.
 - **Case view.** The application with flagged fields and, for another language, the Lithuanian working copy beside the original. The agents' findings, each marked as found by a rule or by a model, and their steps as they work, read from the audit trail.
 - **The injection gate.** A held application shows the decision model's probability; the registrar handles it without the agents or releases it to them. Every application shows how the gate scored it.
@@ -244,11 +244,27 @@ The oversight console shows the procedure as officials and parties would see it,
 
 [docs/demo-walkthrough.md](docs/demo-walkthrough.md) is the script to follow: the storyboard's core from lodging to an enforceable order, more paths for questions, and what to do if something goes wrong.
 
+The console runs on your machine or in Azure, and one script starts or opens each. The procedure, the agents and the gates are the same in both:
+
+| | On your machine: `scripts/demo.ps1` | In Azure: `scripts/demo-azure.ps1` |
+|---|---|---|
+| Where it runs | This machine, at `http://127.0.0.1:<port>/`; only the model calls go to Azure | A Container App at the deployment's `CONSOLE_URL`; nothing runs on your machine |
+| Models | The deployment set in `live.local.ps1`, or `-Deployment`; `-Offline` for the scripted model and no Azure at all | The deployment's EU Data Zone models: gpt-6.1-sol, Microsoft-Decision-1, and Mistral-Large-3 as the critic |
+| Called with | Your Azure CLI sign-in, which needs a data-plane role on the model | The app's managed identity |
+| Sign-in | None: *Acting as* stands in for it | Microsoft Entra ID, for accounts assigned to the app; *Acting as* then chooses the court role |
+| Case state | Files in `.gca/console` | Cosmos DB, with the audit trails and the ledger in append-only Blob Storage |
+| An empty queue | `-Reset` renames the session folder | `-Reset` starts a new session in the same storage |
+| Traces | Each case's trace page | Application Insights; the trace page shows the runs since the console last started |
+| Before the first run | Python, the Azure CLI and `live.local.ps1` | `azd up` once ([infra/README.md](infra/README.md)), and azd and the Azure CLI signed in |
+| Cost | Model use only | Model use, and the deployment for as long as it exists, used or not |
+
+### On your machine
+
 On Windows, one script starts it with the live model from `live.local.ps1` (see [Use a live model](#use-a-live-model)):
 
 ```powershell
 .\scripts\demo.ps1                          # live model, browser opens; Ctrl+C stops it
-.\scripts\demo.ps1 -Deployment gpt-6.1-sol  # another deployment
+.\scripts\demo.ps1 -Deployment gpt-6.1-sol  # another deployment, here the one the bake-off chose
 .\scripts\demo.ps1 -Reset                   # empty queue; the previous session folder is renamed, not deleted
 .\scripts\demo.ps1 -Offline                 # scripted model, no Azure: the fallback
 ```
@@ -262,9 +278,30 @@ pip install -e ".[ui,openai,foundry,telemetry]"
 gca --state .gca/console serve --model azure_openai --open   # or --model scripted; --no-trace turns tracing off
 ```
 
-Run this way, the console runs locally and only the model calls go to Azure. It binds to `127.0.0.1` and has no sign-in; the *Acting as* switch stands in for it. To deploy it to Azure, with Microsoft Entra sign-in, see [infra/README.md](infra/README.md): `azd up`. Costs use assumed prices: €3 per million generative tokens, €0.04 per million decision-model tokens and €9.20 per million translated characters. Set `GCA_PRICE_EUR_PER_MILLION_TOKENS`, `GCA_PRICE_EUR_PER_MILLION_DECISION_TOKENS` and `GCA_PRICE_EUR_PER_MILLION_CHARACTERS` to change them.
+Run this way, the console binds to `127.0.0.1` and has no sign-in; the *Acting as* switch stands in for it.
 
-**Traces.** With the `telemetry` extra, the console writes OpenTelemetry spans to `telemetry/spans.jsonl` in its state folder and draws them on each case's trace page. Set the standard `OTEL_EXPORTER_OTLP_ENDPOINT` to send them to a collector as well, such as the AI Toolkit's trace viewer in VS Code or an Aspire dashboard. Spans carry metadata only: model, tokens, timings and decisions, never party text. In Azure they would go to Application Insights (WP-03).
+### In Azure
+
+Deploy once with `azd up` ([infra/README.md](infra/README.md)), which takes about 13 minutes. Then, on Windows:
+
+```powershell
+.\scripts\demo-azure.ps1                    # checks the console and its model, then opens it; sign in with Entra ID
+.\scripts\demo-azure.ps1 -Reset             # a new, empty session; the console restarts, in a minute or two
+.\scripts\demo-azure.ps1 -Session default   # back to an earlier session: default, or a name that -Reset printed
+.\scripts\demo-azure.ps1 -Environment <env> # another azd environment
+```
+
+The script reads the console's address from the azd environment and asks `/healthz` whether the model is ready. On another platform, open `CONSOLE_URL` from `azd env get-values`.
+
+A session is a prefix on every name in Cosmos DB and Blob Storage (`GCA_STATE_BLOB_PREFIX`). A new one starts with an empty queue, the court clock at today and a ledger of its own, while the earlier sessions stay as they were, audit trails included: nothing is deleted. Trace IDs and the anchor collections in Confidential Ledger carry the session's name as well, so two sessions never share them. Switching changes the app's setting, which restarts the console. The azd environment keeps the session (`GCA_STATE_PREFIX`), so a later `azd up` or `azd provision` stays on it.
+
+Only accounts assigned to the app can sign in. `azd up` assigns the person who deployed it; add others in Microsoft Entra ID, under *Enterprise applications*, `gca-console-<environment>`, *Users and groups*. Remove the deployment with `azd down --purge` when the demonstrations are over.
+
+### In both
+
+Costs use assumed prices: €3 per million generative tokens, €0.04 per million decision-model tokens and €9.20 per million translated characters. Set `GCA_PRICE_EUR_PER_MILLION_TOKENS`, `GCA_PRICE_EUR_PER_MILLION_DECISION_TOKENS` and `GCA_PRICE_EUR_PER_MILLION_CHARACTERS` to change them.
+
+**Traces.** With the `telemetry` extra, the console writes OpenTelemetry spans to `telemetry/spans.jsonl` in its state folder and draws them on each case's trace page. Set the standard `OTEL_EXPORTER_OTLP_ENDPOINT` to send them to a collector as well, such as the AI Toolkit's trace viewer in VS Code or an Aspire dashboard. Spans carry metadata only: model, tokens, timings and decisions, never party text. In Azure the spans also go to Application Insights, where each case is one end-to-end transaction (WP-03). There, the file is on the container's own disk, so a case's trace page shows only the runs since the console last started; Application Insights keeps them all.
 
 With a live model, each run can still use the scripted model instead, from the *Model for the run* list. gpt-6-astra ignores the instruction injected into EPO-2026-0007, so the middleware has nothing to block. The scripted model follows it, which shows the block.
 
@@ -326,7 +363,8 @@ scenarios/eu-payment-order/
   templates/     Forms B, D, E and G, the hearing notice and the adjournment order
   data/          seed filings, labels, corrections, roster, calendars and law firms, the red-team suite, recorded
                  translations, perturbations of the decision questions, datasheet, and DL-14 (dl14/)
-scripts/         demo.ps1 starts the console with the live models; record_translations.py refreshes the recordings;
+scripts/         demo.ps1 starts the console on this machine with the live models; demo-azure.ps1 opens the console
+                 deployed to Azure, or starts an empty session there; record_translations.py refreshes the recordings;
                  generate_dl14.py builds DL-14; bakeoff.py runs the model bake-off; azure_inventory.ps1 records
                  a deployment's regions, network settings and policy compliance as evidence
 tests/           ADR confirmation tests, end-to-end workflow tests, evaluation, CLI and console tests

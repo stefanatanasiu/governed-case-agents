@@ -23,6 +23,9 @@ param consoleImageName string = ''
 @description('Create Azure Confidential Ledger and anchor to it: "true" or "false" (ADR-010, tier 3). About $0.149 an hour while it exists.')
 param deployLedger string = 'false'
 
+@description('The demonstration session: a prefix for every name in the state storage, such as "session-20261107-2030/". Empty or "default" is the default session. scripts/demo-azure.ps1 sets it.')
+param statePrefix string = ''
+
 var tags = {
   'azd-env-name': environmentName
   workload: 'governed-case-agents'
@@ -43,6 +46,7 @@ module resources 'resources.bicep' = {
     principalId: principalId
     consoleImageName: consoleImageName
     deployLedger: deployLedger
+    statePrefix: statePrefix
   }
 }
 

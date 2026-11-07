@@ -16,6 +16,9 @@
     },
     "deployLedger": {
       "value": "${GCA_DEPLOY_LEDGER=false}"
+    },
+    "statePrefix": {
+      "value": "${GCA_STATE_PREFIX=}"
     }
   }
 }

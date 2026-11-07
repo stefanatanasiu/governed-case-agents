@@ -7,9 +7,13 @@ param consoleImageName string
 @description('Anchor audit heads and ledger entries in Azure Confidential Ledger (ADR-010, tier 3): "true" or "false". It costs about $0.149 an hour while it exists.')
 param deployLedger string = 'false'
 
+@description('The demonstration session: a prefix for every name in the state storage. Empty or "default" is the default session.')
+param statePrefix string = ''
+
 var token = toLower(uniqueString(subscription().id, resourceGroup().id, location))
 var placeholder = empty(consoleImageName)
 var ledgerOn = toLower(deployLedger) == 'true'
+var sessionPrefix = toLower(statePrefix) == 'default' ? '' : statePrefix
 
 // Built-in role definitions, granted to the console's identity only where it needs them.
 var roles = {
@@ -813,7 +817,11 @@ resource console 'Microsoft.App/containerApps@2025-07-01' = {
             { name: 'GCA_RULES_AUTHORITY', value: trim(loadTextContent('../scenarios/eu-payment-order/rules.authority.pub')) }
           ], ledgerOn ? [
             { name: 'GCA_ANCHOR_LEDGER_URL', value: anchorLedger!.properties.ledgerUri }
-          ] : [])
+          ] : [], empty(sessionPrefix) ? [] : [
+            // A demonstration session (scripts/demo-azure.ps1): every name in Cosmos DB and Blob Storage gets this
+            // prefix, so a new session starts empty and the earlier ones, audit trails included, stay untouched.
+            { name: 'GCA_STATE_BLOB_PREFIX', value: sessionPrefix }
+          ])
         }
       ]
       scale: {
