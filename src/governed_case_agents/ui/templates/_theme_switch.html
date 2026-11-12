@@ -1,0 +1,7 @@
+<form method="post" action="/theme" class="theme" data-theme-form>
+  <input type="hidden" name="back" value="{{ here }}">
+  <button class="theme-switch" name="theme" value="{{ 'light' if theme == 'dark' else 'dark' }}" role="switch" aria-checked="{{ 'true' if theme == 'dark' else 'false' }}" aria-label="Dark mode" title="Light or dark">
+    <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.75"/><path d="M12 2.75v1.9M12 19.35v1.9M2.75 12h1.9M19.35 12h1.9M5.46 5.46l1.34 1.34M17.2 17.2l1.34 1.34M5.46 18.54l1.34-1.34M17.2 6.8l1.34-1.34"/></svg>
+    <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11.8 4A8 8 0 1 0 20 12.2A6 6 0 0 1 11.8 4Z"/></svg>
+  </button>
+</form>

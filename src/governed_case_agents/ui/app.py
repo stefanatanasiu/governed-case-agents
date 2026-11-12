@@ -31,6 +31,7 @@ from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup, escape
 from pydantic import ValidationError
 
 from .. import __version__
@@ -44,6 +45,7 @@ from ..scenarios.eu_payment_order import operations
 from ..scenarios.eu_payment_order.agent import AGENT_ID
 from ..scenarios.eu_payment_order.allocation import judge_label
 from ..scenarios.eu_payment_order.checks import summary as check_summary
+from ..scenarios.eu_payment_order.drafting import WATERMARK
 from ..scenarios.eu_payment_order.models import (
     AdjournmentDecision,
     AdmissibilityDecision,
@@ -105,6 +107,9 @@ HERE = Path(__file__).parent
 CASE_ID = re.compile(r"[A-Z0-9][A-Z0-9-]{2,39}")
 DECISION_TIMEOUT_SECONDS = 60
 PERSONA_COOKIE = "gca_persona"
+# The light or dark theme someone chose with the switch in the header; without it, the browser's preference applies.
+THEME_COOKIE = "gca_theme"
+THEMES = ("light", "dark")
 # Demonstration identities, in place of sign-in. The clerk shows that only the approver role is accepted.
 PERSONAS = {
     "registrar": {"id": "registrar-7", "role": "registrar", "label": "Registrar"},
@@ -311,6 +316,27 @@ def _duration(value: timedelta | None) -> str:
     if seconds < 86400:
         return f"{int(seconds // 3600)} h {int(seconds % 3600 // 60):02d} min"
     return f"{int(seconds // 86400)} days {int(seconds % 86400 // 3600)} h"
+
+
+def _document(text: str | None) -> Markup:
+    """A court document's text, escaped, for a <pre>: the template's title line and the reference paragraph under
+    it set as headings, and the draft watermark as a stamp. Only the start of the text can be a title, so nothing a
+    party wrote is ever set as one."""
+    lines = (text or "").split("\n")
+    title = lines[0].startswith("# ")
+    reference = (title and len(lines) > 2 and not lines[1].strip() and bool(lines[2].strip())
+                 and (len(lines) == 3 or not lines[3].strip()))
+    marked: list[Markup] = []
+    for index, line in enumerate(lines):
+        if index == 0 and title:
+            marked.append(Markup('<span class="doc-title">{}</span>').format(line[2:]))
+        elif index == 2 and reference:
+            marked.append(Markup('<span class="doc-ref">{}</span>').format(line))
+        elif line == WATERMARK:
+            marked.append(Markup('<span class="doc-stamp">{}</span>').format(line))
+        else:
+            marked.append(escape(line))
+    return Markup("\n").join(marked)
 
 
 def _party(document: dict[str, Any], role: str) -> str:
@@ -713,7 +739,7 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
     app.state.worker = worker
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     templates = Jinja2Templates(directory=HERE / "templates")
-    templates.env.filters.update(clock=_clock, date=_date, duration=_duration,
+    templates.env.filters.update(clock=_clock, date=_date, duration=_duration, document=_document,
                                  seconds=lambda value: "–" if value is None else _duration(timedelta(seconds=value)))
     court_clock = CourtClock(worker.state_dir / "clock.json")
     progress_from: dict[str, int] = {}  # audit events already shown before the current run of each case
@@ -723,6 +749,12 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
         if request.method == "POST" and not _same_origin(request):
             return PlainTextResponse("Refused: the request did not come from this console.", status_code=403)
         response = await call_next(request)
+        path = request.url.path
+        if path.startswith("/static/"):
+            # Pages hold case data and are never stored. The fonts never change under their versioned URLs; the
+            # stylesheet and script are checked against their ETag on each use, so a new release shows at once.
+            immutable = path.startswith("/static/fonts/") and response.status_code == 200
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if immutable else "no-cache"
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
         return response
@@ -749,7 +781,7 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
     def page(request: Request, name: str, context: dict[str, Any], status_code: int = 200) -> Response:
         offset = court_clock.offset
         common = {
-            "scenario_name": manifest.get("name", ""), "model": model_badge(), "model_id": worker.model_id,
+            "scenario_name": manifest.get("name", ""), "model_badge": model_badge(), "model_id": worker.model_id,
             "decider_id": worker.shared_decider().name,
             "versions": reader.versions(), "app_version": __version__, "state_dir": str(worker.state_dir),
             "message": MESSAGES.get(request.query_params.get("msg", "")),
@@ -757,6 +789,7 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
             "personas": PERSONAS, "court_date": court_clock.now(),
             "court_days_ahead": round(offset / timedelta(days=1)) if offset else 0,
             "here": request.url.path, "signed_in": signed_in(request),
+            "theme": request.cookies.get(THEME_COOKIE) if request.cookies.get(THEME_COOKIE) in THEMES else None,
         }
         return templates.TemplateResponse(request, name, {**common, **context}, status_code=status_code)
 
@@ -1436,6 +1469,16 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
         target = back if back.startswith("/") and not back.startswith("//") else "/"
         response = RedirectResponse(target, status_code=303)
         response.set_cookie(PERSONA_COOKIE, persona, httponly=True, samesite="lax")
+        return response
+
+    @app.post("/theme")
+    def switch_theme(theme: Annotated[str, Form()], back: Annotated[str, Form()] = "/") -> Response:
+        """The theme switch without JavaScript. With it, console.js sets the same cookie and reloads nothing."""
+        if theme not in THEMES:
+            raise HTTPException(400, "Unknown theme")
+        target = back if back.startswith("/") and not back.startswith("//") else "/"
+        response = RedirectResponse(target, status_code=303)
+        response.set_cookie(THEME_COOKIE, theme, max_age=365 * 86400, samesite="lax")
         return response
 
     def party_page(request: Request, case_id: str, *, errors: list[str] | None = None,

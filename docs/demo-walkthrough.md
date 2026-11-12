@@ -12,7 +12,7 @@ In Azure:
 1. Run `.\scripts\demo-azure.ps1 -Reset` for a new, empty session. The console restarts with it, which takes a minute or two; earlier sessions stay in storage. To show cases you prepared, run `.\scripts\demo-azure.ps1` instead, which opens the session the console has now.
 2. Sign in with an account assigned to the app. The script has checked that the console answers, and warns if the model is not **ready**. Here the agents use gpt-6.1-sol and the critic is Mistral-Large-3, both in the EU Data Zone.
 
-Either way, use a browser window wider than 960 pixels, so the case view shows the application and the decision side by side.
+Either way, use a browser window wider than 960 pixels, so the case view shows the application and the decision side by side. The switch at the top right changes between light and dark; on a projector, light usually reads better.
 
 ## The core: the storyboard, about four minutes
 

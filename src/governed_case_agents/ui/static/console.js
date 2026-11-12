@@ -60,4 +60,27 @@
     persona.querySelector("[data-persona-switch]").hidden = true;
     persona.querySelector("select").addEventListener("change", () => persona.submit());
   }
+
+  // The light/dark switch. Without a choice the browser's preference applies; a choice is kept in a cookie, so the
+  // server renders the next page in it. The form posts to /theme only when this script does not run.
+  const theme = document.querySelector("form[data-theme-form]");
+  if (theme) {
+    const root = document.documentElement;
+    const button = theme.querySelector("button");
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)");
+    const current = () => root.dataset.theme || (prefersDark.matches ? "dark" : "light");
+    const show = () => button.setAttribute("aria-checked", String(current() === "dark"));
+    show();
+    prefersDark.addEventListener("change", show);
+    theme.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const next = current() === "dark" ? "light" : "dark";
+      root.classList.add("theme-changing");
+      root.dataset.theme = next;
+      document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", next);
+      document.cookie = `gca_theme=${next}; path=/; max-age=31536000; samesite=lax`;
+      show();
+      window.setTimeout(() => root.classList.remove("theme-changing"), 400);
+    });
+  }
 })();

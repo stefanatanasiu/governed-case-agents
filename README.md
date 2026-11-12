@@ -241,6 +241,7 @@ The oversight console shows the procedure as officials and parties would see it,
 - **Audit trail, party view and model use.** The verified hash chain, the plain-language view the parties see, a demonstration of what tampering does to the chain, and the tokens and estimated cost of every agent run.
 - **Trace and operations.** Each case links to its OpenTelemetry trace: one waterfall per run and per wait, with every node, agent, model call, tool call and calibrated decision, and their tokens. *Operations* shows the cost per case and per 1,000 cases, latency per step (median and P95), how long cases waited at each gate, the share of agents' proposals that people overrode, and the time spent in each stage.
 - **Governance.** Each agent's ceiling, its mode now, and the evidence since its last change; a proposed promotion that only the governance board can approve; the stop button; and every change as a policy version on a verified governance trail. Act as *Governance board* to decide.
+- **Light and dark.** A switch in the header changes the theme and remembers it; until someone uses it, the console follows the system's setting. Court documents (the notices, orders and declarations) and the parties' own text are set in a serif, so they read as documents beside the interface.
 
 [docs/demo-walkthrough.md](docs/demo-walkthrough.md) is the script to follow: the storyboard's core from lodging to an enforceable order, more paths for questions, and what to do if something goes wrong.
 
@@ -354,7 +355,8 @@ src/governed_case_agents/
                  translation, allocation, drafting, scheduling), the scheduling solver, the simulated law firms,
                  scripted model behaviour, runtime, workflow, evaluation and per-agent evaluators, the red-team
                  harness and its converters, calibration, perturbations, the event simulator, operations metrics
-  ui/            oversight console: web app, matter worker, templates, static assets (no third-party front-end code)
+  ui/            oversight console: web app, matter worker, templates, static assets (no third-party front-end code;
+                 two fonts under the SIL Open Font License, in ui/static/fonts)
   cli.py         the `gca` command
 scenarios/eu-payment-order/
   graph.yaml     legal state graph       agents.yaml   tool manifests      policy.yaml   autonomy policy
@@ -392,7 +394,7 @@ infra/           azd deployment: Bicep for the Azure resources, and the hooks fo
 - **Graph compilation.** The state graph is data, and every transition is checked against it. The workflow is still assembled in code rather than compiled from the graph.
 - **Synthetic data.** Eight hand-authored seed filings and the 200 generated DL-14 filings, demonstration corrections for six seed filings, a synthetic roster of eight judges, and synthetic calendars for three courtrooms, nine interpreters for seven languages and two law firms. Labels are not yet reviewed by a legal expert. EPO-2026-0001 is in Polish; the other filings' free text is in English, and Form A is reduced to the fields the slices check.
 - **Lithuanian procedure.** Points such as the time limits, the statutory interest rate, the glossary, the allocation rules and the wording of the orders are marked `[verify]` and need review by a legal expert.
-- **No licence yet.** A licence will be added through Microsoft's open-source release process. Until then, treat the code as internal.
+- **No licence yet.** A licence will be added through Microsoft's open-source release process. Until then, treat the code as internal. The console's two fonts, Inter and Source Serif 4, are third-party and under the SIL Open Font License 1.1 ([ui/static/fonts](src/governed_case_agents/ui/static/fonts/README.md)).
 
 ## Roadmap
 

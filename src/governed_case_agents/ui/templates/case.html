@@ -141,7 +141,7 @@
         </fieldset>
         <details class="preview" open>
           <summary>The notice as proposed</summary>
-          <pre class="notice">{{ c.gate.preview }}</pre>
+          <pre class="notice">{{ c.gate.preview|document }}</pre>
         </details>
         {% if persona.role != c.gate.role %}
         <p class="note">You are acting as a {{ persona.role }}. The workflow accepts this decision only from a {{ c.gate.role }}: try it to see the role check, or switch identity at the top of the page.</p>
@@ -186,7 +186,7 @@
       {% else %}
       <p>The claimant did not reply to Form B within the time limit. The court system drafted this rejection from the case record; <strong>no model wrote any of it</strong>, and it has no effect until a judge signs it.</p>
       {% endif %}
-      <pre class="notice">{{ c.signature.draft }}</pre>
+      <pre class="notice">{{ c.signature.draft|document }}</pre>
       {% if persona.role != c.signature.role %}
       <p class="note">You are acting as a {{ persona.role|replace("_", " ") }}. Only a {{ c.signature.role }} can sign: switch identity at the top of the page, or try it to see the role check.</p>
       {% endif %}
@@ -223,7 +223,7 @@
           <summary>Checks: {{ o.checks|selectattr("ok")|list|length }} of {{ o.checks|length }} passed · critic {{ o.critic_model }}{% if o.same_family %} (same model as the drafter){% endif %} found no issues · {{ o.rounds }} draft{{ "s" if o.rounds != 1 }}</summary>
           <ul class="checks">{% for check in o.checks %}<li class="check-{{ 'ok' if check.ok else 'bad' }}"><strong>{{ check.name }}</strong><br><span class="small muted">{{ check.detail }}</span></li>{% endfor %}</ul>
         </details>
-        <details class="preview"><summary>The draft as rendered</summary><pre class="notice">{{ o.draft }}</pre></details>
+        <details class="preview"><summary>The draft as rendered</summary><pre class="notice">{{ o.draft|document }}</pre></details>
         <div class="button-row">
           <button class="button" name="action" value="sign">Sign the order, as {{ signer.id }}</button>
           <button class="button button-danger" name="action" value="decline" formnovalidate>Decline to sign</button>
@@ -290,7 +290,7 @@
       </div>
       <p class="muted small">Letting the time limit pass moves the court clock to the day after it, for every case.</p>
       {% endif %}
-      {% if o.notice %}<details class="preview"><summary>The notice as sent</summary><pre class="notice">{{ o.notice }}</pre></details>{% endif %}
+      {% if o.notice %}<details class="preview"><summary>The notice as sent</summary><pre class="notice">{{ o.notice|document }}</pre></details>{% endif %}
       {% elif c.state == "Checked" %}
       <p><strong>The application is complete.</strong>{% if c.rectifications %} The claimant's corrections cleared every item.{% else %} Nothing needed to be sent.{% endif %} Next: allocation to a judge by a verifiable draw.</p>
       {% elif c.state == "Allocated" %}
@@ -319,13 +319,13 @@
       {% elif c.state == "Enforceable" %}
       <p><strong>The order is enforceable.</strong> No opposition was received, and a judge signed the declaration of enforceability (Form G){% if c.enforceable %} on {{ c.enforceable.signed_at|date }}{% endif %}. It was sent to the claimant, who can have the order enforced in any Member State (Article 19).</p>
       {% endif %}
-      {% if c.issued %}<details class="preview"><summary>The order as signed</summary><pre class="notice">{{ c.issued.final_text }}</pre></details>{% endif %}
+      {% if c.issued %}<details class="preview"><summary>The order as signed</summary><pre class="notice">{{ c.issued.final_text|document }}</pre></details>{% endif %}
       {% elif c.state == "ReferredToJudge" %}
       <p><strong>Referred to a judge.</strong> Both parties appear to be domiciled in Lithuania, so the case may not be cross-border (Article 3). Only a judge decides on admissibility; the agent sent nothing.</p>
       {% elif c.state == "Rejected" %}
       <p><strong>Rejected.</strong> A judge signed the rejection (Form D){% if o.signed %} on {{ o.signed.signed_at|date }}{% endif %}, and it was sent to the claimant. The procedure has ended; the claimant may make a new application (Article 11(3)).</p>
       {% if o.signed %}<p class="muted small">Signature receipt <code title="{{ o.signed.signature_receipt }}">{{ o.signed.signature_receipt[:16] }}</code></p>{% endif %}
-      {% if o.rejection %}<details class="preview"><summary>The rejection as sent</summary><pre class="notice">{{ o.rejection }}</pre></details>{% endif %}
+      {% if o.rejection %}<details class="preview"><summary>The rejection as sent</summary><pre class="notice">{{ o.rejection|document }}</pre></details>{% endif %}
       {% elif c.state == "NeedsAttention" %}
       <p><strong>Passed to a court official.</strong> {{ o.reason }}.</p>
       {% if o.shadow_codes %}<p>In shadow mode the agent would have asked for {{ o.shadow_codes|join(", ") }}. Its proposal is kept for comparison with the registrar's own check; nothing was sent.</p>{% endif %}

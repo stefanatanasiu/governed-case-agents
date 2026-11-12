@@ -1,34 +1,44 @@
 <!doctype html>
-<html lang="en">
+<html lang="en"{% if theme %} data-theme="{{ theme }}"{% endif %}>
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+{% include "_head.html" %}
 <title>{% block title %}Court queue{% endblock %} · Governed Case Agents</title>
-<link rel="stylesheet" href="/static/console.css">
-<script src="/static/console.js" defer></script>
 </head>
 <body>
+{% set section = "governance" if here.startswith("/governance") else ("ops" if here.startswith("/ops") else "queue") %}
 <header class="topbar">
-  <a class="brand" href="/">
-    <span class="brand-mark" aria-hidden="true">⚖</span>
-    <span><strong>Oversight console</strong><small>{{ scenario_name }}</small></span>
-  </a>
-  <div class="topbar-meta">
-    <nav class="topnav" aria-label="Console"><a href="/">Queue</a><a href="/governance">Governance</a><a href="/ops">Operations</a></nav>
-    <span class="pill" title="The court clock can be moved forward to let time limits pass">Court date {{ court_date|date }}{% if court_days_ahead %} · simulated +{{ court_days_ahead }} days{% endif %}</span>
-    <span class="pill">Synthetic data only</span>
-    <span class="pill model model-{{ model.state }}" data-model-pill title="{{ model.title }}">{{ model.label }}</span>
-    {% if signed_in %}<span class="pill" title="Signed in with Microsoft Entra ID">{{ signed_in }}</span>{% endif %}
-    <form method="post" action="/persona" class="persona" data-persona>
-      <input type="hidden" name="back" value="{{ here }}">
-      <label for="persona-select">Acting as</label>
-      <select id="persona-select" name="persona">
-        {% for key, p in personas.items() %}<option value="{{ key }}"{% if p.id == persona.id %} selected{% endif %}>{{ p.label }} ({{ p.id }})</option>{% endfor %}
-      </select>
-      <button class="button button-small button-quiet" data-persona-switch>Switch</button>
-    </form>
+  <div class="topbar-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark">{% include "_mark.html" %}</span>
+      <span class="brand-name">Oversight console</span>
+    </a>
+    <nav class="topnav" aria-label="Console">
+      <a href="/"{% if section == "queue" %} aria-current="page"{% endif %}>Queue</a>
+      <a href="/governance"{% if section == "governance" %} aria-current="page"{% endif %}>Governance</a>
+      <a href="/ops"{% if section == "ops" %} aria-current="page"{% endif %}>Operations</a>
+    </nav>
+    <div class="topbar-meta">
+      <span class="pill model model-{{ model_badge.state }}" data-model-pill title="{{ model_badge.title }}">{{ model_badge.label }}</span>
+      {% if signed_in %}<span class="pill pill-user" title="Signed in with Microsoft Entra ID">{{ signed_in }}</span>{% endif %}
+      <form method="post" action="/persona" class="persona" data-persona>
+        <input type="hidden" name="back" value="{{ here }}">
+        <label for="persona-select">Acting as</label>
+        <select id="persona-select" name="persona">
+          {% for key, p in personas.items() %}<option value="{{ key }}"{% if p.id == persona.id %} selected{% endif %}>{{ p.label }} ({{ p.id }})</option>{% endfor %}
+        </select>
+        <button class="button button-small button-quiet" data-persona-switch>Switch</button>
+      </form>
+      {% include "_theme_switch.html" %}
+    </div>
   </div>
 </header>
+<div class="context-bar">
+  <div class="context-inner">
+    <span class="context-flag">Synthetic data only</span>
+    <span class="context-scenario">{{ scenario_name }}</span>
+    <span class="context-clock" title="The court clock can be moved forward to let time limits pass">Court date <strong>{{ court_date|date }}</strong>{% if court_days_ahead %} <span class="context-ahead">simulated +{{ court_days_ahead }} days</span>{% endif %}</span>
+  </div>
+</div>
 <main class="page">
 {% if message %}<div class="flash flash-{{ message[0] }}" role="status">{{ message[1] }}</div>{% endif %}
 {% block content %}{% endblock %}

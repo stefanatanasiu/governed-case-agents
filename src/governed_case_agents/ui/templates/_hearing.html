@@ -33,7 +33,7 @@
   <div class="gate-box">
     <h3>Adjournment: the judge's decision</h3>
     <p>The {{ h.adjournment.party }} asked for an adjournment: “{{ h.adjournment.reason }}”. Postponing a hearing is a judicial decision; {{ h.adjournment.judge }} decides.</p>
-    <details class="preview"><summary>The drafted order</summary><pre class="notice">{{ h.adjournment.text }}</pre></details>
+    <details class="preview"><summary>The drafted order</summary><pre class="notice">{{ h.adjournment.text|document }}</pre></details>
     {% if persona.role != "judge" %}<p class="note">You are acting as a {{ persona.role.replace("_", " ") }}. Only the judge assigned to the case decides: switch to the judge at the top.</p>{% endif %}
     <form method="post" action="/cases/{{ c.case_id }}/adjournment" class="button-row" data-once>
       <button class="button" name="action" value="sign">Sign the adjournment, as {{ signer.id }}</button>

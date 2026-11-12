@@ -195,7 +195,9 @@ Connecting the first live models (30 October 2026) surfaced six behaviours worth
 
 ## The console
 
-`gca serve` runs a FastAPI app (`ui/app.py`) with server-rendered pages and plain forms. One small script, served by the app, polls while an agent works. There is no third-party front-end code, so a strict Content Security Policy applies, and form posts from other sites are refused.
+`gca serve` runs a FastAPI app (`ui/app.py`) with server-rendered pages and plain forms. One small script, served by the app, polls while an agent works and runs the light and dark switch. There is no third-party front-end code, only two fonts under the SIL Open Font License, served by the app itself, so a strict Content Security Policy applies, and form posts from other sites are refused. Pages are never cached; the fonts are cached for a year under versioned URLs.
+
+- **One stylesheet, two themes.** Every colour in `ui/static/console.css` is a token with a light and a dark value (`light-dark()`). The browser's preference chooses, unless someone used the switch, which keeps the choice in a cookie that the server renders into the page, so it never flashes the wrong theme. Without JavaScript the switch posts to `/theme` instead.
 
 - **No new powers.** Officials act only through the gates the workflow exposes. A decision, a reply or a signature resumes the matter from its checkpoint with `decide()`, `rectify()` or `sign()`, exactly as the CLI does, so the policy re-check, the role checks and the idempotent sends all apply.
 - **Demonstration identities.** *Acting as* (registrar, judge or clerk) is a cookie that stands in for sign-in. The console passes the chosen identity to the workflow, which applies the same role checks it applies to the CLI.

@@ -1,16 +1,21 @@
 <!doctype html>
-<html lang="en">
+<html lang="en"{% if theme %} data-theme="{{ theme }}"{% endif %}>
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+{% include "_head.html" %}
 <title>Case log {{ case_id }} · Court portal (simulated)</title>
-<link rel="stylesheet" href="/static/console.css">
-<script src="/static/console.js" defer></script>
 </head>
 <body class="portal">
-<header class="portal-bar">
-  <span><strong>Court portal</strong> · simulated · case log for the parties</span>
-  <a href="/cases/{{ case_id }}">Back to the oversight console</a>
+<header class="topbar portal-bar">
+  <div class="topbar-inner">
+    <span class="brand">
+      <span class="brand-mark">{% include "_mark.html" %}</span>
+      <span class="brand-name">Court portal <small>simulated · case log for the parties</small></span>
+    </span>
+    <div class="topbar-meta">
+      <a class="button button-small button-quiet" href="/cases/{{ case_id }}">Back to the oversight console</a>
+      {% include "_theme_switch.html" %}
+    </div>
+  </div>
 </header>
 <main class="portal-page">
   {% if message %}<div class="flash flash-{{ message[0] }}" role="status">{{ message[1] }}</div>{% endif %}
@@ -129,7 +134,7 @@
   {% endif %}
   {% for n in notices %}
   <h2>{{ n.title }}</h2>
-  <pre class="notice">{{ n.text }}</pre>
+  <pre class="notice">{{ n.text|document }}</pre>
   {% endfor %}
   <p class="muted small">The log shows what was done on the case and by which role, with the versions of the rules and models used. It leaves out internal security and policy records, and the names of individual officials (ADR-010). Each receipt is the hash of the court's log entry, so you can check it later.</p>
 </main>

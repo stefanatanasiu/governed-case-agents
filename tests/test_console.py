@@ -356,6 +356,39 @@ def test_switching_identity_sets_a_cookie_and_never_redirects_off_site(console):
     assert console.client.post("/persona", data={"persona": "chief-justice"}).status_code == 400
 
 
+def test_the_theme_switch_keeps_the_choice_and_without_one_the_browser_decides(console):
+    assert "data-theme" not in console.page("/").split(">", 2)[1], "no choice: the browser's preference applies"
+    response = console.client.post("/theme", data={"theme": "dark", "back": "//evil.example/x"},
+                                   follow_redirects=False)
+    assert response.headers["location"] == "/" and "gca_theme=dark" in response.headers["set-cookie"]
+    assert '<html lang="en" data-theme="dark">' in console.page("/governance"), "the server renders the choice"
+    console.client.cookies.clear()
+    console.client.cookies.set("gca_theme", "sepia")
+    assert 'data-theme="' not in console.page("/"), "only light and dark are rendered"
+    assert console.client.post("/theme", data={"theme": "sepia"}).status_code == 400
+
+
+def test_fonts_are_cached_for_a_year_and_pages_never(console):
+    font = console.client.get("/static/fonts/InterVariable.woff2?v=4.1")
+    assert font.status_code == 200 and font.headers["cache-control"] == "public, max-age=31536000, immutable"
+    assert console.client.get("/static/console.css").headers["cache-control"] == "no-cache"
+    assert console.client.get("/static/fonts/missing.woff2").headers["cache-control"] == "no-cache"
+    assert console.client.get("/").headers["cache-control"] == "no-store"
+
+
+def test_a_document_is_set_as_a_page_and_its_text_stays_escaped():
+    from governed_case_agents.ui.app import _document
+
+    text = ("# Order\n\nForm E, Article 12(1)\n\nDRAFT — prepared with AI assistance — not a decision\n"
+            "Description: <script>alert(1)</script>\n# Not a title: written by a party")
+    marked = str(_document(text))
+    assert marked.startswith('<span class="doc-title">Order</span>\n\n<span class="doc-ref">Form E, Article 12(1)')
+    assert '<span class="doc-stamp">DRAFT — prepared with AI assistance — not a decision</span>' in marked
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in marked and "<script>" not in marked
+    assert marked.endswith("\n# Not a title: written by a party")
+    assert str(_document("A party's text\n\nwith no title")) == "A party&#39;s text\n\nwith no title"
+
+
 class Counting(ScriptedChatClient):
     """The scripted model, reporting token usage the way a live model does."""
 

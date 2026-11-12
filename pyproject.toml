@@ -35,7 +35,7 @@ gca = "governed_case_agents.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-governed_case_agents = ["ui/templates/*.html", "ui/static/*"]
+governed_case_agents = ["ui/templates/*.html", "ui/static/*", "ui/static/fonts/*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
