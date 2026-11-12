@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from governed_case_agents.core import resilience
 from governed_case_agents.scenarios.eu_payment_order import default_pack_dir
 from governed_case_agents.scenarios.eu_payment_order.models import Filing, apply_corrections
 from governed_case_agents.scenarios.eu_payment_order.runtime import Runtime
@@ -24,6 +25,12 @@ def offline(request, monkeypatch):
     if request.node.get_closest_marker("live") is None:
         for name in NETWORK_SETTINGS:
             monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def closed_breakers():
+    """Circuit breakers belong to the process: each test starts with all of them closed."""
+    resilience.reset()
 
 
 @pytest.fixture

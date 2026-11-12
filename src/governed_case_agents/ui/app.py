@@ -63,6 +63,7 @@ from ..scenarios.eu_payment_order.models import (
 from ..scenarios.eu_payment_order.rules import render_form_b, run_checklist
 from ..scenarios.eu_payment_order.runtime import Runtime
 from ..scenarios.eu_payment_order.screening import percent, tools_withheld
+from ..scenarios.eu_payment_order.translation import LANGUAGE_NAMES, TRANSLATOR_ROLE
 from ..scenarios.eu_payment_order.workflow import (
     ADJOURNMENT_GATE,
     ADMISSIBILITY,
@@ -79,6 +80,7 @@ from ..scenarios.eu_payment_order.workflow import (
     SCREENING,
     SERVICE,
     answer_offer,
+    approve_translation,
     decide,
     decide_admissibility,
     decide_allocation,
@@ -115,6 +117,7 @@ PERSONAS = {
     "registrar": {"id": "registrar-7", "role": "registrar", "label": "Registrar"},
     "president": {"id": "president-1", "role": "court_president", "label": "Court president"},
     "judge": {"id": "judge-3", "role": "judge", "label": "Judge"},
+    "translator": {"id": "translator-4", "role": TRANSLATOR_ROLE, "label": "Court translator"},
     "clerk": {"id": "clerk-2", "role": "clerk", "label": "Clerk"},
     "board": {"id": "board-1", "role": "governance_board", "label": "Governance board"},
 }
@@ -164,6 +167,12 @@ MESSAGES = {
     "adjourned": ("ok", "Decision recorded. If the hearing was adjourned, both parties are offered new dates."),
     "held": ("ok", "Recorded: the hearing was held. The case goes on in ordinary proceedings."),
     "judge-only": ("warn", "Only the judge assigned to the case can do that. Switch to the judge at the top."),
+    "translated": ("ok", "Approved. The translation was sent to the party; the original remains authoritative."),
+    "certified": ("ok", "Certified. The evidence's translation now counts as reviewed by a court translator."),
+    "translator-only": ("warn", "Only a court translator approves a translation. Switch to the court translator at "
+                                "the top."),
+    "empty-translation": ("warn", "Write the translation before approving it."),
+    "choose-language": ("warn", "Choose the language the party is served in before approving the translation."),
 }
 MODE_TEXT = {
     Mode.SHADOW: "Shadow: the agent proposes, nothing is sent",
@@ -214,7 +223,7 @@ GATE_LABELS = {FORM_B_GATE: "Form B approval (registrar)", ALLOCATION_GATE: "All
                SCREENING: "Held filing (registrar)", BOOKING_GATE: "Hearing booking (registrar)",
                ADJOURNMENT_GATE: "Adjournment (judge)"}
 WORKING = {"run": "Agent working", "decision": "Applying the decision", "timer": "Applying the time limit",
-           "review": "Recording the review", "drafting": "Agent drafting"}
+           "review": "Recording the review", "drafting": "Agent drafting", "translation": "Recording the translation"}
 PROGRESS = {
     "run": ("The agents are working",
             "The injection gate screens the application first, before any agent reads it. Then the Filing "
@@ -419,6 +428,10 @@ def _steps(events: list[dict[str, Any]], record: dict[str, Any] | None) -> list[
             text, tone = data["summary"], "human" if kind == "draft.edited" else "done"
         elif kind in ("agent.unavailable", "translation.withheld"):
             text, tone = data["summary"], "alert"
+        elif kind.startswith("translation."):
+            text = data["summary"]
+            tone = {"translation.requested": "held", "translation.sent": "sent", "translation.certified": "human"}.get(
+                kind, "alert" if details.get("blocked") else "done")
         elif kind in ("transition", "gate.requested", "gate.decided", "notice.sent"):
             text = data["summary"]
             tone = {"gate.requested": "held", "gate.decided": "human", "notice.sent": "sent"}.get(kind, "done")
@@ -650,6 +663,42 @@ def _form_rows(document: dict[str, Any], findings: list[dict[str, Any]],
             for keys, label, value, party in rows]
 
 
+def _translation_view(task: Mapping[str, Any]) -> dict[str, Any]:
+    """A translation task as the court translator's card shows it (ADR-006). Where the court could not tell the
+    party's language, the card offers the EU's official languages to choose from."""
+    language = LANGUAGE_NAMES.get(task["language"], task["language"]) if task.get("language") else None
+    source = task.get("source") or ""
+    if task["tier"] == 2:
+        title = (f"{task['document'][:1].upper()}{task['document'][1:]} for the {task['party']}, into "
+                 f"{language or 'the language of the place of service'}")
+    else:
+        title = f"Evidence description, into {language}"
+    if task.get("status") != "approved":
+        how = ""
+    elif task.get("draft") is None:
+        how = "translated by the court translator"
+    else:
+        how = "the machine draft, edited by the court translator" if task.get("edited") else \
+            "the machine draft, approved as it was"
+    return {**task, "title": title, "language_name": language, "source_name": LANGUAGE_NAMES.get(source, source),
+            "passed": sum(1 for check in task.get("checks", []) if check["ok"]), "how": how,
+            "choices": None if task.get("language") else sorted(LANGUAGE_NAMES.items(), key=lambda item: item[1])}
+
+
+def _notice(message: Mapping[str, Any]) -> dict[str, Any]:
+    """A document as the parties' view shows it: a translation is labelled, and points to its original."""
+    payload = message["payload"]
+    if message["kind"] != "translation":
+        return {"kind": message["kind"], "title": NOTICE_TITLES.get(message["kind"], "A document from the court"),
+                "text": payload["text"]}
+    language = LANGUAGE_NAMES.get(payload.get("language", ""), payload.get("language", ""))
+    title = NOTICE_TITLES.get(payload.get("of_kind", ""), "A document from the court")
+    return {"kind": "translation", "title": f"{title}: translation into {language}", "text": payload["text"],
+            "language": payload.get("language"),
+            "note": f"Translated for the {payload.get('to', 'party')} and approved by a court translator. The original "
+                    "is authoritative."}
+
+
 def _job_view(job: Job | None) -> dict[str, Any] | None:
     if job is None:
         return None
@@ -790,6 +839,7 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
             "court_days_ahead": round(offset / timedelta(days=1)) if offset else 0,
             "here": request.url.path, "signed_in": signed_in(request),
             "theme": request.cookies.get(THEME_COOKIE) if request.cookies.get(THEME_COOKIE) in THEMES else None,
+            "translator_role": TRANSLATOR_ROLE,
         }
         return templates.TemplateResponse(request, name, {**common, **context}, status_code=status_code)
 
@@ -865,6 +915,8 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
             "proposed": _codes(record, pending.get("proposal_id")),
             "blocked": sum(event["type"] == "gca.security.denied" for event in events),
             "reviews": [task for task in record.get("review_tasks", []) if task.get("status") == "open"],
+            "translations": [_translation_view(task) for task in record.get("translation_tasks", [])
+                             if task.get("status") == "open"],
             "reason": _attention_reason(events),
             "runs": record.get("model_runs", []),
         }
@@ -1028,6 +1080,8 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
                 "rejection": form_d[-1]["payload"]["text"] if form_d else None, "signed": signed,
             },
             "steps": _steps(events, record),
+            "translations": [_translation_view(task) for task in record.get("translation_tasks", [])
+                             if task.get("status") in ("open", "approved")],
             "timings": _timings(events, record),
             "usage": _usage(record.get("model_runs", [])),
             "audit": {"ok": check.ok, "count": check.events, "head": check.head, "error": check.error,
@@ -1066,6 +1120,8 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
             "parties": [c for c in cases if c["defendant_due"] or c["service_due"]],
             "attention": [c for c in cases if c["state"] == "NeedsAttention" and c["badge"] == "alert"],
             "reviews": sorted((c for c in cases if c["reviews"]), key=_least_certain_first),
+            "translations": sorted(({**task, "case_id": c["case_id"]} for c in cases for task in c["translations"]),
+                                   key=lambda task: task.get("requested_at") or ""),
             "promotions": reader.governance.proposals(status="pending"),
             "usage": _usage([run for c in cases for run in c["runs"]]),
             "checked": sum(1 for c in cases if c["runs"]),
@@ -1462,6 +1518,29 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
         log.info("%s: post-review outcome '%s' by %s", case_id, outcome, who["id"])
         return back_to(case_id, "failed" if job.error else "reviewed")
 
+    @app.post("/cases/{case_id}/translation")
+    def translation_approval(request: Request, case_id: str, task_id: Annotated[str, Form()],
+                             text: Annotated[str, Form()] = "", language: Annotated[str, Form()] = "") -> Response:
+        task = next((t for t in existing(case_id).get("translation_tasks", []) if t["task_id"] == task_id), None)
+        if task is None or len(text) > 100_000 or (language and language not in LANGUAGE_NAMES):
+            raise HTTPException(400, "Unknown translation task or language, or a translation too long")
+        if task["status"] != "open":
+            return back_to(case_id, "not-waiting")
+        who = acting_as(request)
+        if who["role"] != TRANSLATOR_ROLE:
+            return back_to(case_id, "translator-only")
+        if not text.strip():
+            return back_to(case_id, "empty-translation")
+        if not (task["language"] or language):
+            return back_to(case_id, "choose-language")
+        job = resume(case_id, "translation",
+                     lambda rt: approve_translation(rt, case_id, task_id, text=text, by=who["id"], role=who["role"],
+                                                    language=None if task["language"] else language))
+        if job is None:
+            return back_to(case_id, "busy")
+        log.info("%s: translation %s approved by %s", case_id, task_id, who["id"])
+        return back_to(case_id, "failed" if job.error else "translated" if task["tier"] == 2 else "certified")
+
     @app.post("/persona")
     def switch_persona(persona: Annotated[str, Form()], back: Annotated[str, Form()] = "/") -> Response:
         if persona not in PERSONAS:
@@ -1514,8 +1593,7 @@ def create_app(state_dir: Path, *, provider: str = "scripted", pack_dir: Path | 
                             "default": reader.calendars.representation.get("defendant")}
                            if pending.get("gate") == OPPOSITION and idle else None),
             "offer": offer, "hearing": {**hearing, "text": _slot_text(hearing["slot_id"])} if hearing else None,
-            "notices": [{"kind": m["kind"], "title": NOTICE_TITLES.get(m["kind"], "A document from the court"),
-                         "text": m["payload"]["text"]} for m in outbox if "text" in m["payload"]],
+            "notices": [_notice(m) for m in outbox if "text" in m["payload"]],
             "checking": bool(job and job.running),
         }
         return page(request, "party.html", context, status_code=status_code)

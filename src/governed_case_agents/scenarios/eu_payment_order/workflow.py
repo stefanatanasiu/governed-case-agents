@@ -30,14 +30,15 @@ from agent_framework import (
 )
 from pydantic import BaseModel
 
-from ...core import checkpoints, telemetry
+from ...core import checkpoints, resilience, telemetry
 from ...core.audit import sha256_of
 from ...core.autonomy import DENIED, JUDGED, MONITOR
 from ...core.draw import DrawRefused, complete, draw, next_sequence, unfinished
 from ...core.entropy import EntropyUnavailable
 from ...core.middleware import Confidence
-from ...core.policy import Mode, Outcome, PolicyRequest
-from ...core.translation import TranslatorUnavailable
+from ...core.policy import Mode, Outcome, PolicyDecision, PolicyRequest
+from ...core.staging import staging
+from ...core.translation import TranslatorUnavailable, check_translation, text_key
 from . import allocation as alloc
 from . import checks, counterparties, drafting, scheduling_agent, screening, translation
 from .agent import AGENT_ACTOR, AGENT_ID, build_agent, parse_result, send_form_b
@@ -233,6 +234,13 @@ async def _needs_attention(rt: Runtime, ctx: WorkflowContext, case_id: str, reas
                                          next_step="A registrar handles the matter"))
 
 
+async def _run_agent(rt: Runtime, agent: Any, prompt: str, *, model: str | None = None, **options: Any) -> Any:
+    """An agent's run, through the circuit breaker of the model it calls (core/resilience.py). The model client
+    itself makes a failed call again when the failure may pass."""
+    return await resilience.call(f"model:{model or rt.model_id}", lambda: agent.run(prompt, **options),
+                                 retries=False)
+
+
 async def _refer(rt: Runtime, ctx: WorkflowContext, case_id: str, codes: list[str], summary: str) -> None:
     """Ask a judge to decide on admissibility; the matter waits at the gate."""
     request = AdmissibilityRequest(case_id=case_id, codes=codes, summary=summary)
@@ -415,8 +423,121 @@ class Screening(Executor):
         await ctx.send_message(MatterRef(case_id=case_id), target_id=TRANSLATION_ID)
 
 
+def _may_translate(rt: Runtime, case_id: str) -> PolicyDecision:
+    """The policy decision before the Translation agent translates anything, recorded with its version."""
+    decision = rt.engine.evaluate(PolicyRequest(translation.AGENT_ID, "translate_text", case_id,
+                                                {"case_id": case_id}))
+    rt.audit.append(case_id, "policy.decision", actor=translation.AGENT_ACTOR, summary=decision.reason,
+                    action_class=decision.action_class.value if decision.action_class else None,
+                    decision=decision.outcome.value,
+                    versions={**rt.versions(translation.AGENT_ID), "policy_version": decision.policy_version},
+                    details={"tool": "translate_text"})
+    return decision
+
+
+def _request_translation(rt: Runtime, case_id: str, task: dict[str, Any], summary: str) -> None:
+    """A translation task for a court translator (ADR-006). A task withdrawn earlier is reopened if the same text
+    comes back, such as evidence the claimant changed and then restored."""
+    tasks = rt.store.get(case_id).get("translation_tasks", [])
+    existing = next((t for t in tasks if t["task_id"] == task["task_id"]), None)
+    if existing is not None and existing["status"] != "superseded":
+        return
+    if existing is not None:
+        existing.update({**task, "requested_at": rt.clock().isoformat()})
+    else:
+        tasks.append({**task, "requested_at": rt.clock().isoformat()})
+    rt.store.update(case_id, translation_tasks=tasks)
+    rt.audit.append(case_id, "translation.requested", actor=SYSTEM, versions=rt.versions(translation.AGENT_ID),
+                    party_visible=True, summary=summary,
+                    details={key: task.get(key) for key in ("task_id", "tier", "kind", "party", "language", "engine",
+                                                            "original_hash", "blocked", "note")})
+
+
+def _supersede_evidence(rt: Runtime, case_id: str, document: Mapping[str, Any]) -> None:
+    """An open task to certify evidence the application no longer holds is withdrawn: the claimant corrected or
+    removed it, or the application is now in the court's language. Certifying it would certify text not in the case."""
+    evidence = str(document.get("evidence_description") or "")
+    current = text_key(evidence) if evidence and translation.needs_translation(document) else None
+    tasks = rt.store.get(case_id).get("translation_tasks", [])
+    stale = [t for t in tasks if t["tier"] == 3 and t["status"] == "open" and t["original_hash"] != current]
+    if not stale:
+        return
+    for task in stale:
+        task["status"] = "superseded"
+    rt.store.update(case_id, translation_tasks=tasks)
+    rt.audit.append(case_id, "translation.superseded", actor=SYSTEM, versions=rt.versions(translation.AGENT_ID),
+                    summary="The task to certify the evidence's translation was withdrawn: the claimant changed the "
+                            "evidence description.", details={"task_ids": [t["task_id"] for t in stale]})
+
+
+def _certified_review(rt: Runtime, case_id: str, document: Mapping[str, Any], copy: Mapping[str, Any] | None,
+                      note: str | None = None) -> None:
+    """Tier 3: the evidence description's translation counts as certified only once a court translator reviews it."""
+    task = translation.evidence_task(case_id, document, copy, note)
+    if task is None:
+        return
+    if task["blocked"] and not note:
+        task["note"] = "the machine translation lost a number, a reference or a name, so it was withheld"
+    review = f"reviews its machine translation (no draft: {task['note']})" if task["note"] else \
+        "reviews its machine translation"
+    _request_translation(rt, case_id, task, "Before the evidence is relied on, a court translator certifies its "
+                                            f"Lithuanian translation, and {review} (ADR-006, tier 3).")
+
+
+async def _machine_draft(rt: Runtime, case_id: str, task: Mapping[str, Any],
+                         document: Mapping[str, Any]) -> dict[str, Any]:
+    """The Translation agent's draft of a document served abroad, for the court translator; or why there is none."""
+    if _may_translate(rt, case_id).outcome is Outcome.DENY:
+        return {"note": "the Translation agent may not translate"}
+    try:
+        with telemetry.step("translate", **{"gca.case_id": case_id, "gca.translation.tier": 2}) as span:
+            drafted = await translation.draft_translation(rt, task, translation.party_names(document))
+            span.set_attributes({"gca.translation.engine": drafted["engine"],
+                                 "gca.translation.characters": len(task["original"])})
+    except TranslatorUnavailable as exc:
+        return {"note": f"machine translation was unavailable ({exc})"}
+    language = translation.LANGUAGE_NAMES.get(task["language"], task["language"])
+    rt.audit.append(case_id, "translation.drafted", actor=translation.AGENT_ACTOR, action_class="TRANSFORM",
+                    inputs=task["original"], outputs=drafted["draft"], versions=rt.versions(translation.AGENT_ID),
+                    summary=f"An AI agent drafted a machine translation of the {task['document']} into {language} "
+                            "for a court translator" + (": withheld, because a number, a reference or a name did "
+                                                        "not survive it." if drafted["blocked"] else "."),
+                    details={"task_id": task["task_id"], "engine": drafted["engine"], "language": task["language"],
+                             "original_hash": task["original_hash"], "blocked": drafted["blocked"],
+                             "checks": {check["name"]: check["ok"] for check in drafted["checks"]}})
+    if drafted["blocked"]:
+        drafted["note"] = "the machine draft lost a number, a reference or a name, so it was withheld"
+    return drafted
+
+
+async def _served_translations(rt: Runtime, case_id: str) -> None:
+    """Tier 2: each document this run sent to a party abroad, in a language the party may not read, gets a
+    translation task for a court translator, with a machine draft where the agent may make one. Nothing in the
+    party's language is sent until the translator approves it (approve_translation); no autonomy level waives that."""
+    run = staging(rt.store, case_id)
+    if run is None or not run.outbox:
+        return
+    document = rt.store.get(case_id)["document"]
+    for message, party, language in translation.served_abroad(document, run.outbox):
+        task = translation.served_task(message, party, language)
+        if any(t["task_id"] == task["task_id"] for t in rt.store.get(case_id).get("translation_tasks", [])):
+            continue
+        if language is None:
+            country = str((document.get(party) or {}).get("country") or "").strip().upper() or "no country given"
+            task["note"] = f"the court cannot tell which language the {party} is served in ({country})"
+            target, how = "the language of the place of service", "chooses it and approves the translation"
+        else:
+            task.update(await _machine_draft(rt, case_id, task, document))
+            target, how = translation.LANGUAGE_NAMES.get(language, language), "approves its translation"
+        _request_translation(rt, case_id, task, (
+            f"The {task['document']} goes to the {party} in {target} as well: a court translator {how} before it is "
+            "sent. The original went at once and is authoritative (ADR-006, tier 2)."
+            + (f" No machine draft: {task['note']}." if task.get("note") else "")))
+
+
 class Translation(Executor):
-    """Machine translation of the claimant's free text into a Lithuanian working copy (ADR-006, tier 1)."""
+    """Machine translation of the claimant's free text into a Lithuanian working copy (ADR-006, tier 1). The evidence
+    description's translation then waits for a court translator to certify it (tier 3)."""
 
     def __init__(self, rt: Runtime) -> None:
         super().__init__(TRANSLATION_ID)
@@ -426,18 +547,15 @@ class Translation(Executor):
     async def translate(self, ref: MatterRef, ctx: WorkflowContext[MatterRef]) -> None:
         rt, case_id = self.rt, ref.case_id
         document = rt.store.get(case_id)["document"]
+        _supersede_evidence(rt, case_id, document)
         if not translation.needs_translation(document):
             await ctx.send_message(MatterRef(case_id=case_id), target_id=AGENT_ID)
             return
         actor, versions = translation.AGENT_ACTOR, rt.versions(translation.AGENT_ID)
-        decision = rt.engine.evaluate(PolicyRequest(translation.AGENT_ID, "translate_text", case_id,
-                                                    {"case_id": case_id}))
-        rt.audit.append(case_id, "policy.decision", actor=actor, summary=decision.reason,
-                        action_class=decision.action_class.value if decision.action_class else None,
-                        decision=decision.outcome.value,
-                        versions={**versions, "policy_version": decision.policy_version},
-                        details={"tool": "translate_text"})
+        decision = _may_translate(rt, case_id)
         if decision.outcome is Outcome.DENY:
+            _certified_review(rt, case_id, document, None, f"the Translation agent may not translate "
+                                                           f"({decision.reason})")
             await ctx.send_message(MatterRef(case_id=case_id), target_id=AGENT_ID)
             return
         started = time.perf_counter()
@@ -449,6 +567,7 @@ class Translation(Executor):
         except TranslatorUnavailable as exc:
             rt.audit.append(case_id, "agent.unavailable", actor=SYSTEM, versions=versions,
                             summary=f"Machine translation was unavailable ({exc}). The registrar reads the original.")
+            _certified_review(rt, case_id, document, None, f"machine translation was unavailable ({exc})")
             await ctx.send_message(MatterRef(case_id=case_id), target_id=AGENT_ID)
             return
         result["seconds"] = round(time.perf_counter() - started, 2)
@@ -470,6 +589,7 @@ class Translation(Executor):
             rt.transition(case_id, "Translated", actor=actor, details=details,
                           summary=f"An AI agent translated the claimant's free text from {language} into Lithuanian: "
                                   "a machine translation, as a working copy. The original is authoritative.")
+        _certified_review(rt, case_id, document, result)
         await ctx.send_message(MatterRef(case_id=case_id), target_id=AGENT_ID)
 
 
@@ -517,12 +637,12 @@ class CompletenessCheck(Executor):
         notices_before = sum(m["kind"] == "form_b_notice" for m in rt.store.outbox(case_id))
         started = time.perf_counter()
         try:
-            response = await agent.run(
-                f"Case ID: {case_id}\nCheck this application for a European Payment Order for completeness.",
+            response = await _run_agent(
+                rt, agent, f"Case ID: {case_id}\nCheck this application for a European Payment Order for completeness.",
                 function_invocation_kwargs={"case_id": case_id},
             )
         except Exception as exc:
-            await _needs_attention(rt, ctx, case_id, f"the model service failed ({type(exc).__name__})")
+            await _needs_attention(rt, ctx, case_id, f"the model service failed ({resilience.cause(exc)})")
             return
         model_run = _record_model_run(rt, case_id, AGENT_ID, response, started)
         denials = guard.denials.get(case_id, 0)
@@ -877,12 +997,13 @@ class Allocation(Executor):
         before = len(rt.store.proposals(case_id, tool="propose_allocation"))
         started = time.perf_counter()
         try:
-            response = await agent.run(f"Case ID: {case_id}\nExplain the allocation draw and propose its result to "
-                                       "the court president.", function_invocation_kwargs={"case_id": case_id})
+            response = await _run_agent(rt, agent, f"Case ID: {case_id}\nExplain the allocation draw and propose its "
+                                        "result to the court president.",
+                                        function_invocation_kwargs={"case_id": case_id})
         except Exception as exc:
             rt.audit.append(case_id, "agent.unavailable", actor=SYSTEM, versions=rt.versions(alloc.AGENT_ID),
-                            summary=f"The Allocation agent was unavailable ({type(exc).__name__}); the court system "
-                                    "wrote the explanation from a template.")
+                            summary=f"The Allocation agent was unavailable ({resilience.cause(exc)}); the court "
+                                    "system wrote the explanation from a template.")
             return alloc.template_explanation(facts), "template", None
         _record_model_run(rt, case_id, alloc.AGENT_ID, response, started)
         if guard.denials.get(case_id, 0) >= rt.deny_threshold:
@@ -1025,9 +1146,10 @@ class OrderDrafting(Executor):
         rt = self.rt
         started = time.perf_counter()
         try:
-            response = await drafting.build_critic(rt).run(drafting.critic_prompt(document, answer))
+            response = await _run_agent(rt, drafting.build_critic(rt), drafting.critic_prompt(document, answer),
+                                        model=rt.critic_model_id)
         except Exception as exc:
-            return [f"the critic was unavailable ({type(exc).__name__})"]
+            return [f"the critic was unavailable ({resilience.cause(exc)})"]
         _record_model_run(rt, case_id, drafting.CRITIC_ID, response, started, model=rt.critic_model_id)
         return drafting.parse_issues(response.text)
 
@@ -1056,9 +1178,9 @@ class OrderDrafting(Executor):
                 prompt += "\n".join(f"- {issue}" for issue in issues)
             started = time.perf_counter()
             try:
-                response = await agent.run(prompt, function_invocation_kwargs={"case_id": case_id})
+                response = await _run_agent(rt, agent, prompt, function_invocation_kwargs={"case_id": case_id})
             except Exception as exc:
-                await _needs_attention(rt, ctx, case_id, f"the model service failed ({type(exc).__name__})")
+                await _needs_attention(rt, ctx, case_id, f"the model service failed ({resilience.cause(exc)})")
                 return
             _record_model_run(rt, case_id, drafting.AGENT_ID, response, started)
             if guard.denials.get(case_id, 0) >= rt.deny_threshold:
@@ -1557,10 +1679,10 @@ class Scheduling(Executor):
         agent, guard = scheduling_agent.build_agent(rt, validators={"book_hearing": resolved_only}, book=book)
         started = time.perf_counter()
         try:
-            response = await agent.run(f"Case ID: {case_id}\n{scheduling_agent.TASK} for round {round_number}.",
-                                       function_invocation_kwargs={"case_id": case_id})
+            response = await _run_agent(rt, agent, f"Case ID: {case_id}\n{scheduling_agent.TASK} for round "
+                                        f"{round_number}.", function_invocation_kwargs={"case_id": case_id})
         except Exception as exc:
-            await _needs_attention(rt, ctx, case_id, f"the model service failed ({type(exc).__name__})")
+            await _needs_attention(rt, ctx, case_id, f"the model service failed ({resilience.cause(exc)})")
             return
         model_run = _record_model_run(rt, case_id, SCHEDULING_ID, response, started)
         resolution = _round(rt, case_id)["resolution"]
@@ -1833,6 +1955,7 @@ async def _collect(rt: Runtime, case_id: str, workflow: Workflow, result: Workfl
     if result.get_final_state() == WorkflowRunState.FAILED:
         errors = [getattr(e, "details", None) or getattr(e, "data", None) for e in result]
         raise RuntimeError(f"The workflow for {case_id} failed: {[e for e in errors if e]}")
+    await _served_translations(rt, case_id)
     outcomes = [o for o in result.get_outputs() if isinstance(o, MatterOutcome)]
     requests = result.get_request_info_events()
     waiting = requests[-1].data if requests else None
@@ -2052,6 +2175,10 @@ async def _deliver_again(rt: Runtime, marker: Mapping[str, Any]) -> MatterRun:
         return await start_matter(rt, Filing.model_validate(payload["filing"]))
     if marker["kind"] == "takeover":
         return await take_over(rt, case_id, Takeover.model_validate(payload["order"]))
+    if marker["kind"] == "translation":
+        await approve_translation(rt, case_id, payload["task_id"], text=payload["text"], by=payload["by"],
+                                  role=payload["role"], language=payload.get("language"))
+        return MatterRun(case_id, rt.store.get(case_id)["state"], None, None)
     pending = rt.store.get(case_id).get("pending_gate") or {}
     if pending.get("request_id") != payload["request_id"]:
         raise ValueError("the matter no longer waits for that event")
@@ -2118,4 +2245,74 @@ def record_review(rt: Runtime, case_id: str, index: int, *, outcome: str, by: st
     if task["reference"] == "send_form_b_notice":
         _judged(rt, case_id, agreed=outcome == "correct", basis="a post-review of the notice the agent sent",
                 error=None if outcome == "correct" else "wrong_notice_sent")
+    return task
+
+
+async def approve_translation(rt: Runtime, case_id: str, task_id: str, *, text: str, by: str, role: str,
+                              language: str | None = None) -> dict[str, Any]:
+    """A court translator approves a translation (ADR-006), as one committed run. A document served abroad goes to
+    the party in the party's language only now (tier 2); the evidence description's translation counts as certified
+    (tier 3). The approver is the Translation agent's approver role in the policy, and no autonomy level waives it.
+    Where the court could not tell the party's language, the translator chooses it (`language`)."""
+    required = rt.engine.policies[translation.AGENT_ID].approver_role or translation.TRANSLATOR_ROLE
+    if role != required:
+        raise ValueError(f"Only a {required.replace('_', ' ')} approves a translation")
+    final = text.replace("\r\n", "\n").strip()  # a browser sends a textarea's line breaks as CRLF
+    if not final:
+        raise ValueError("The translation is empty")
+    if language is not None and language not in translation.LANGUAGE_NAMES:
+        raise ValueError(f"Unknown language '{language}'")
+    async with rt.runs.exclusive(case_id):
+        record = rt.store.get(case_id)
+        task = next((t for t in record.get("translation_tasks", []) if t["task_id"] == task_id), None)
+        if task is None or task["status"] != "open":
+            raise ValueError(f"Case {case_id} has no open translation task {task_id}")
+        if task["language"] and language and language != task["language"]:
+            raise ValueError("The language of this translation is set by the party's country or application")
+        if not (task["language"] or language):
+            raise ValueError("Choose the language the party is served in")
+        if task["tier"] == 3 and text_key(str(record["document"].get("evidence_description") or "")) != \
+                task["original_hash"]:
+            raise ValueError("The evidence description changed after this task was made, so it cannot be certified")
+        payload = {"task_id": task_id, "text": final, "by": by, "role": role, "language": language}
+        with telemetry.case_run(case_id, "translation", **{"gca.model": rt.model_id}):
+            async with rt.runs.unit(case_id, "translation", payload):
+                return _approve_translation(rt, case_id, task_id, final, task["language"] or language,
+                                            {"kind": "human", "id": by, "role": role})
+
+
+def _approve_translation(rt: Runtime, case_id: str, task_id: str, final: str, language: str,
+                         human: Mapping[str, str]) -> dict[str, Any]:
+    record = rt.store.get(case_id)
+    tasks = record["translation_tasks"]
+    task = next(t for t in tasks if t["task_id"] == task_id)
+    checks = check_translation(task["original"], final, {}, translation.party_names(record["document"]))
+    edited = task.get("draft") is not None and final != task["draft"].strip()
+    chosen = task["language"] is None
+    task.update(status="approved", language=language, text=final, edited=edited, approved_by=human["id"],
+                approved_at=rt.clock().isoformat(), final_checks=checks)
+    rt.store.update(case_id, translation_tasks=tasks)
+    name = translation.LANGUAGE_NAMES.get(language, language)
+    how = ("edited the machine draft and approved it" if edited else "approved the machine draft as it was"
+           if task.get("draft") is not None else "translated it")
+    if chosen:
+        how = f"chose {name}, the language of the place of service, and {how}"
+    details = {**{key: task.get(key) for key in ("task_id", "tier", "kind", "party", "language", "engine",
+                                                 "original_hash", "edited")},
+               "language_chosen": chosen, "checks_failed": [check["name"] for check in checks if not check["ok"]]}
+    versions = rt.versions(translation.AGENT_ID)
+    if task["tier"] == 2:
+        rt.store.send(case_id, "translation", {"to": task["party"], "of": task["message_key"], "of_kind": task["kind"],
+                                               "language": language, "text": final,
+                                               "original_hash": task["original_hash"]},
+                      idempotency_key=f"{task['message_key']}:translation:{task['party']}")
+        rt.audit.append(case_id, "translation.sent", actor=SYSTEM, approver=human, action_class="ACT",
+                        outputs=final, versions=versions, party_visible=True, details=details,
+                        summary=f"The {task['document']} was sent to the {task['party']} in {name}: a court "
+                                f"translator {how}. The original is authoritative.")
+    else:
+        rt.audit.append(case_id, "translation.certified", actor=human, approver=human, outputs=final,
+                        versions=versions, party_visible=True, details=details,
+                        summary=f"A court translator certified the {name} translation of the evidence "
+                                f"description, and {how}.")
     return task

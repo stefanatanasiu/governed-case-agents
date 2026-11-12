@@ -5,7 +5,7 @@ it still waits for that request. An unreachable Service Bus never stops the cour
 from datetime import UTC, datetime, timedelta
 
 from governed_case_agents.core.clock import CourtClock
-from governed_case_agents.core.messaging import NOTICES, TIME_LIMITS, MemoryBus, Messaging
+from governed_case_agents.core.messaging import MAX_DELIVERIES, NOTICES, TIME_LIMITS, MemoryBus, Messaging
 from governed_case_agents.scenarios.eu_payment_order.models import GateDecision
 from governed_case_agents.scenarios.eu_payment_order.runtime import Runtime
 from governed_case_agents.scenarios.eu_payment_order.workflow import decide, deliver_time_limit, rectify, start_matter
@@ -121,3 +121,27 @@ def test_the_command_line_lists_the_scheduled_time_limits_and_delivers_the_due_o
     assert cli.main(["--state", str(tmp_path), "bus", "deliver"]) == 0
     assert "dealt with: 1" in capsys.readouterr().out
     assert Runtime.create(tmp_path).store.get(CASE)["state"] == "RejectionDrafted"
+
+
+def test_a_time_limit_that_fails_at_every_delivery_is_dead_lettered_and_listed(tmp_path, filing, monkeypatch, capsys):
+    import asyncio
+
+    from governed_case_agents import cli
+    from governed_case_agents.core import messaging
+
+    bus = MemoryBus()
+    monkeypatch.setattr(messaging, "from_environment", lambda: bus)
+    asyncio.run(waiting_for_the_claimant(tmp_path, filing, bus))
+    thirty_one_days_later(tmp_path, bus)
+
+    async def broken(body):
+        raise RuntimeError("the matter could not be resumed")
+
+    for _ in range(MAX_DELIVERIES):
+        assert asyncio.run(bus.drain(TIME_LIMITS, broken)) == 0
+    assert bus.peek(TIME_LIMITS) == [], "Service Bus gives up after the queue's maximum delivery count"
+    capsys.readouterr()
+    assert cli.main(["--state", str(tmp_path), "bus"]) == 0
+    out = capsys.readouterr().out
+    assert "Queue time-limits: 0 message(s), 1 dead-lettered" in out
+    assert f"Dead letter on time-limits: {CASE}  rectification  (MaxDeliveryCountExceeded)" in out

@@ -197,6 +197,22 @@
 </div>
 
 <div class="queue-grid">
+  <section class="card{% if persona.role == translator_role %} card-accent{% endif %}">
+    <h2>For a court translator: translations <span class="count">{{ translations|length }}</span></h2>
+    {% if translations %}
+    <ul class="queue-list">
+      {% for t in translations %}
+      <li><a class="queue-item" href="/cases/{{ t.case_id }}#translations">
+        <span class="queue-main"><strong>{{ t.case_id }}</strong> {{ t.title }}</span>
+        <span class="queue-sub">{% if t.tier == 2 %}Served abroad: the translation goes only once you approve it{% else %}Evidence: certify the translation before it is relied on{% endif %} · {{ "machine draft ready" if t.draft else "no machine draft" }}</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">None. A notice or an order served on a party abroad comes here to be translated, and a translated evidence description to be certified.</p>
+    {% endif %}
+  </section>
+
   <section class="card">
     <h2>Model use in this session</h2>
     {% if usage.runs %}

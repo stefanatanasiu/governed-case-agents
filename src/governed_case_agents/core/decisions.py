@@ -16,6 +16,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from . import resilience
 from .entra import BearerToken
 
 Questions = Mapping[str, Mapping[str, Any]]
@@ -51,7 +52,8 @@ class DecisionClient(Protocol):
 
 
 class FoundryDecisionClient:
-    """The decision API: POST <resource>/providers/microsoft/v1/systemone, with the deployment as the model."""
+    """The decision API: POST <resource>/providers/microsoft/v1/systemone, with the deployment as the model.
+    Failures that may pass are retried, and a service that keeps failing is left alone a while (core/resilience.py)."""
 
     def __init__(self, url: str, deployment: str, credential: Any, *, timeout: float = 20.0) -> None:
         self.url = url
@@ -71,10 +73,9 @@ class FoundryDecisionClient:
                           ensure_ascii=False, default=str).encode("utf-8")
         started = time.perf_counter()
         try:
-            payload = await asyncio.to_thread(self._post, body)
+            payload = await resilience.call(self.name, lambda: asyncio.to_thread(self._post, body))
         except Exception as exc:
-            # Only the type: an error message can name the signed-in principal.
-            raise DecisionUnavailable(f"the decision service failed ({type(exc).__name__})") from exc
+            raise DecisionUnavailable(f"the decision service failed ({resilience.cause(exc)})") from exc
         return read_decisions(payload, questions, time.perf_counter() - started)
 
 

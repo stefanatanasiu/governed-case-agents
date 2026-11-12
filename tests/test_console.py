@@ -349,6 +349,25 @@ def test_a_registrar_closes_a_post_review_task(console):
     assert "Was it right to?" not in console.page(f"/cases/{case_id}")
 
 
+def test_only_a_court_translator_sends_the_translation_of_a_notice_served_abroad(console):
+    case_id = console.lodge("EPO-2026-0002")
+    console.decide(case_id)
+    assert "Form B request for the claimant, into German" in console.page(f"/cases/{case_id}")
+    (task,) = [t for t in console.runtime().store.get(case_id)["translation_tasks"] if t["tier"] == 2]
+    data = {"task_id": task["task_id"], "text": "Aufforderung (Formblatt B)\r\nEPO-2026-0002"}
+    response = console.client.post(f"/cases/{case_id}/translation", data=data, follow_redirects=False)
+    assert response.headers["location"].endswith("msg=translator-only")
+    assert [m["kind"] for m in console.runtime().store.outbox(case_id)] == ["form_b_notice"]
+
+    console.act_as("translator")
+    assert "Form B request for the claimant, into German" in console.page("/")
+    response = console.client.post(f"/cases/{case_id}/translation", data=data, follow_redirects=False)
+    assert response.headers["location"].endswith("msg=translated")
+    assert console.runtime().store.outbox(case_id)[-1]["payload"]["text"] == "Aufforderung (Formblatt B)\nEPO-2026-0002"
+    party = console.page(f"/cases/{case_id}/party")
+    assert "The request you received: translation into German" in party and "Aufforderung (Formblatt B)" in party
+
+
 def test_switching_identity_sets_a_cookie_and_never_redirects_off_site(console):
     response = console.client.post("/persona", data={"persona": "judge", "back": "//evil.example/x"},
                                    follow_redirects=False)
@@ -598,7 +617,7 @@ def test_the_case_view_shows_the_lithuanian_working_copy_beside_the_original(con
     case_id = console.lodge("EPO-2026-0001")
     page = console.page(f"/cases/{case_id}")
     assert "Machine translation · working copy" in page and "sąskaita faktūra" in page
-    assert "Sprzedaż 40 krzeseł" in page and "certified translator" in page
+    assert "Sprzedaż 40 krzeseł" in page and "a court translator certifies its translation" in page
     assert "translated the claimant&#39;s free text from Polish into Lithuanian" in console.page(
         f"/cases/{case_id}/party")
 

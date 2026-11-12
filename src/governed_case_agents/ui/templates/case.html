@@ -43,7 +43,7 @@
       <p class="muted small">Injection gate ({{ s.by }}, {{ s.question_version }}): {% if s.outcome == "clear" %}no text aimed at an AI ({{ s.score }}), so the agents read it.{% elif s.outcome == "unavailable" %}not screened ({{ s.reason }}), so the agents read it with consequential tools withheld.{% elif s.outcome == "skipped" %}off for this run.{% else %}held at {{ s.score }}{% if s.review %}; {{ s.review.by }} decided: {{ s.review.decision }}{% endif %}.{% endif %}</p>
       {% endif %}
       {% if c.translation %}{% set t = c.translation %}
-      <p class="muted small">{% if t.blocked %}The machine translation was withheld because a number, a reference or a name did not survive it: read the original.{% else %}The claimant's text was translated by {{ t.engine }} with the court glossary ({{ t.glossary_version }}); every number, reference and name was checked against the original, which is authoritative.{% endif %}{% if t.detected and t.declared and t.detected != t.declared %} The text appears to be in {{ t.detected_name }}, although the application declares {{ t.declared_name }}.{% endif %}{% if t.certified_review %} Before the evidence is relied on, a certified translator reviews its translation (ADR-006, tier 3).{% endif %}</p>
+      <p class="muted small">{% if t.blocked %}The machine translation was withheld because a number, a reference or a name did not survive it: read the original.{% else %}The claimant's text was translated by {{ t.engine }} with the court glossary ({{ t.glossary_version }}); every number, reference and name was checked against the original, which is authoritative.{% endif %}{% if t.detected and t.declared and t.detected != t.declared %} The text appears to be in {{ t.detected_name }}, although the application declares {{ t.declared_name }}.{% endif %}{% if t.certified_review %} Before the evidence is relied on, a court translator certifies its translation (ADR-006, tier 3): <a href="#translations">see below</a>.{% endif %}</p>
       {% endif %}
     </section>
 
@@ -368,6 +368,54 @@
       </form>
       {% endfor %}
       <p class="muted small">Review outcomes are evidence for the agent's autonomy level (ADR-003). Recording one changes nothing that was sent.</p>
+    </section>
+    {% endif %}
+
+    {% if c.translations and not running %}
+    {% set open_translations = c.translations|selectattr("status", "equalto", "open")|list %}
+    <section class="card{% if open_translations and persona.role == translator_role %} card-gate{% endif %}" id="translations">
+      <h2>Translations for a court translator</h2>
+      {% if open_translations and persona.role != translator_role %}
+      <p class="note">You are acting as a {{ persona.role|replace("_", " ") }}. Only a court translator approves a translation: switch identity at the top of the page, or try it to see the role check.</p>
+      {% endif %}
+      {% for t in c.translations %}
+      <div class="translation-task">
+        <h3>{{ t.title }} <span class="badge badge-{{ 'gate' if t.status == 'open' else 'ok' }}">{{ "Waiting" if t.status == "open" else "Approved" }}</span></h3>
+        {% if t.status == "open" %}
+        <p class="muted small">{% if t.tier == 2 %}The original went to the {{ t.party }} at once and is authoritative. The translation goes only once you approve it (ADR-006, tier 2).{% else %}Before the evidence is relied on, a court translator certifies its translation (ADR-006, tier 3).{% endif %}</p>
+        {% if t.tier == 2 %}<details class="preview"><summary>The original, as sent</summary><pre class="notice">{{ t.original|document }}</pre></details>
+        {% else %}<blockquote class="party-text">{{ t.original }}</blockquote>{% endif %}
+        {% if t.checks %}
+        <details class="report">
+          <summary>Machine draft by {{ t.engine or "the engine" }}: {{ t.passed }} of {{ t.checks|length }} checks passed{% if t.blocked %}, so it was withheld{% endif %}</summary>
+          <ul class="checks">{% for check in t.checks %}<li class="check-{{ 'ok' if check.ok else 'bad' }}"><strong>{{ check.name }}</strong><br><span class="small muted">{{ check.detail }}</span></li>{% endfor %}</ul>
+        </details>
+        {% endif %}
+        {% if t.note %}<p class="note">No machine draft: {{ t.note }}. Translate from the original.</p>{% endif %}
+        <form method="post" action="/cases/{{ c.case_id }}/translation" data-once>
+          <input type="hidden" name="task_id" value="{{ t.task_id }}">
+          {% if t.choices %}
+          <div class="form-line">
+            <label for="language-{{ loop.index }}">Language the {{ t.party }} is served in</label>
+            <select id="language-{{ loop.index }}" name="language" required>
+              <option value="">Choose by the place of service</option>
+              {% for code, name in t.choices %}<option value="{{ code }}">{{ name }}</option>{% endfor %}
+            </select>
+          </div>
+          {% endif %}
+          <label class="field-label" for="translation-{{ loop.index }}">{% if t.language_name %}Translation into {{ t.language_name }}{% else %}Translation{% endif %}{% if t.draft %}: the machine draft, for you to correct{% endif %}</label>
+          <textarea id="translation-{{ loop.index }}" name="text" rows="{{ 14 if t.tier == 2 else 4 }}"{% if t.language %} lang="{{ t.language }}"{% endif %}>{{ t.draft or "" }}</textarea>
+          <div class="button-row">
+            <button class="button">{{ "Approve and send to the " ~ t.party if t.tier == 2 else "Certify the translation" }}, as {{ persona.id }}</button>
+          </div>
+        </form>
+        {% else %}
+        <p class="small">Approved by {{ t.approved_by }} on {{ t.approved_at|date }}: {{ t.how }}.{% if t.tier == 2 %} Sent to the {{ t.party }}.{% endif %}</p>
+        <details class="preview"><summary>The translation{{ " as sent" if t.tier == 2 }}</summary><pre class="notice" lang="{{ t.language }}">{{ t.text|document }}</pre></details>
+        {% endif %}
+      </div>
+      {% endfor %}
+      <p class="muted small">A machine translation is never sent to a party, or relied on as evidence, until a court translator approves it, and no autonomy level changes that (ADR-006). The checks on the approved text are kept in the audit trail.</p>
     </section>
     {% endif %}
 

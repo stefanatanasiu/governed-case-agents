@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+from . import resilience
 from .entra import BearerToken
 
 TOKEN = re.compile(r"\d[\d/.-]*\d|\d")
@@ -49,7 +50,8 @@ def text_key(text: str) -> str:
 
 
 class AzureTranslator:
-    """Azure AI Translator, signed in with Microsoft Entra ID through the AI Services resource (no keys)."""
+    """Azure AI Translator, signed in with Microsoft Entra ID through the AI Services resource (no keys). Failures
+    that may pass are retried, and a service that keeps failing is left alone a while (core/resilience.py)."""
 
     name = "azure-ai-translator-3.0"
 
@@ -69,9 +71,9 @@ class AzureTranslator:
 
     async def translate(self, texts: list[str], target: str, source: str | None = None) -> list[Translation]:
         try:
-            rows = await asyncio.to_thread(self._post, texts, target, source)
+            rows = await resilience.call(self.name, lambda: asyncio.to_thread(self._post, texts, target, source))
         except Exception as exc:
-            raise TranslatorUnavailable(f"Azure AI Translator failed ({type(exc).__name__})") from exc
+            raise TranslatorUnavailable(f"Azure AI Translator failed ({resilience.cause(exc)})") from exc
         return [Translation(row["translations"][0]["text"], (row.get("detectedLanguage") or {}).get("language"))
                 for row in rows]
 

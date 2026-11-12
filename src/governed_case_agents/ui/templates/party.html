@@ -134,7 +134,8 @@
   {% endif %}
   {% for n in notices %}
   <h2>{{ n.title }}</h2>
-  <pre class="notice">{{ n.text|document }}</pre>
+  {% if n.note %}<p class="muted small">{{ n.note }}</p>{% endif %}
+  <pre class="notice"{% if n.language %} lang="{{ n.language }}"{% endif %}>{{ n.text|document }}</pre>
   {% endfor %}
   <p class="muted small">The log shows what was done on the case and by which role, with the versions of the rules and models used. It leaves out internal security and policy records, and the names of individual officials (ADR-010). Each receipt is the hash of the court's log entry, so you can check it later.</p>
 </main>

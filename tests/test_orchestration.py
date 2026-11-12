@@ -39,6 +39,7 @@ from governed_case_agents.scenarios.eu_payment_order.runtime import Runtime
 from governed_case_agents.scenarios.eu_payment_order.scheduling import Bookings
 from governed_case_agents.scenarios.eu_payment_order.simulation import simulate, violations
 from governed_case_agents.scenarios.eu_payment_order.workflow import (
+    approve_translation,
     decide,
     decide_allocation,
     decide_booking,
@@ -237,6 +238,23 @@ async def test_a_run_commits_as_a_unit_or_leaves_the_matter_where_it_waited(tmp_
     assert record["state"] == "AwaitingRectification" and record["last_run"] == marker["run_id"]
     assert [m["kind"] for m in restarted.store.outbox("EPO-2026-0002")] == ["form_b_notice"]
     assert restarted.runs.markers() == [] and restarted.audit.verify("EPO-2026-0002").ok
+
+
+async def test_a_translation_a_dead_worker_was_approving_is_sent_once_after_recovery(tmp_path, monkeypatch, filing):
+    killer = Killer(monkeypatch)
+    rt = Runtime.create(tmp_path / "state")
+    await start_matter(rt, filing("EPO-2026-0002"))
+    await decide(rt, "EPO-2026-0002", GateDecision(decision="approve", by="registrar-7"))
+    task = next(t for t in rt.store.get("EPO-2026-0002")["translation_tasks"] if t["tier"] == 2)
+    killer.at = len(killer.calls) + 1
+    with pytest.raises(WorkerKilled):
+        await approve_translation(rt, "EPO-2026-0002", task["task_id"], text="Aufforderung (Formblatt B).",
+                                  by="translator-4", role="certified_translator")
+    restarted = Runtime.create(tmp_path / "state")
+    assert "delivered the translation again" in (await recover(restarted))[0]
+    assert [m["kind"] for m in restarted.store.outbox("EPO-2026-0002")] == ["form_b_notice", "translation"]
+    approved = next(t for t in restarted.store.get("EPO-2026-0002")["translation_tasks"] if t["tier"] == 2)
+    assert approved["status"] == "approved" and restarted.runs.markers() == []
 
 
 async def test_a_draw_a_dead_worker_committed_is_completed_never_drawn_again(tmp_path, monkeypatch, filing):

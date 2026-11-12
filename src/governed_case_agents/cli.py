@@ -794,15 +794,21 @@ def _bus(args: argparse.Namespace) -> int:
         print(f"Time limits received from Service Bus and dealt with: {dealt}")
         return 0
     timers = messaging.bus.peek(TIME_LIMITS)
-    print(f"Queue {TIME_LIMITS}: {len(timers)} message(s)")
+    dead = {queue: messaging.bus.dead_letters(queue) for queue in (TIME_LIMITS, NOTICES)}
+    print(f"Queue {TIME_LIMITS}: {len(timers)} message(s), {len(dead[TIME_LIMITS])} dead-lettered")
     for message in timers:
         body, at = message["body"], message.get("at")
         when = f"falls at {at:%Y-%m-%d %H:%M} UTC (real time)" if at else "due now"
         print(f"  {body['case_id']}  {body.get('gate', '')}  court deadline {body['deadline'][:10]}  {when}")
     notices = messaging.bus.peek(NOTICES)
-    print(f"Queue {NOTICES}: {len(notices)} message(s)")
+    print(f"Queue {NOTICES}: {len(notices)} message(s), {len(dead[NOTICES])} dead-lettered")
     for message in notices[-10:]:
         print(f"  {message['body'].get('case_id')}  {message['body'].get('kind')}  ({message['message_id']})")
+    for queue, letters in dead.items():
+        for letter in letters:
+            body = letter["body"]
+            print(f"  Dead letter on {queue}: {body.get('case_id', '?')}  {body.get('gate') or body.get('kind', '')}  "
+                  f"({letter.get('reason') or 'no reason given'}). A court official looks at the matter.")
     if messaging.pending():
         print(f"{len(messaging.pending())} message(s) not sent yet, while Service Bus could not be reached: "
               "gca bus retry")
@@ -1318,8 +1324,9 @@ def build_parser() -> argparse.ArgumentParser:
     anc.add_argument("case_id", nargs="?", help="one case; by default every case")
     anc.add_argument("--receipt", action="store_true",
                      help="also fetch the latest ledger anchor's receipt and verify it")
-    bus = sub.add_parser("bus", help="Service Bus: the scheduled time limits and the notices sent, or deliver the "
-                                     "time limits that are due, or send what was kept while it was unreachable")
+    bus = sub.add_parser("bus", help="Service Bus: the scheduled time limits, the notices sent and the dead letters, "
+                                     "or deliver the time limits that are due, or send what was kept while it was "
+                                     "unreachable")
     bus.add_argument("action", nargs="?", default="status", choices=["status", "deliver", "retry"])
     bus.add_argument("--model", choices=PROVIDERS, default="scripted",
                      help="model for the agents that run when a time limit ends a wait")

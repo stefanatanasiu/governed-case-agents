@@ -15,6 +15,11 @@ The Basic tier has queues and scheduled messages but no duplicate detection, so 
 notice carries its idempotency key as its message ID, for the receiving side to drop repeats, and a time limit is
 delivered only to a matter that still waits for that request. Publishing follows the commit and never blocks it: when
 Service Bus cannot be reached, the message is kept in the state directory and sent later (`retry`, `gca bus retry`).
+
+Dead letters. A message whose handling fails is delivered again; after `MAX_DELIVERIES` deliveries (the queues'
+maxDeliveryCount in infra/resources.bicep) Service Bus moves it to the queue's dead-letter subqueue. Nothing acts on a
+dead letter by itself: `gca bus` lists them with their reason, for a court official to look at the matter. Handing
+them to *needs attention* automatically is designed, not built.
 """
 
 from __future__ import annotations
@@ -34,6 +39,7 @@ from . import statefs
 
 TIME_LIMITS = "time-limits"
 NOTICES = "notices"
+MAX_DELIVERIES = 10  # the queues' maxDeliveryCount in infra/resources.bicep
 PENDING = Path("bus") / "pending.jsonl"
 log = logging.getLogger(__name__)
 
@@ -51,6 +57,9 @@ class Bus(Protocol):
     def peek(self, queue: str, *, max_messages: int = 100) -> list[dict[str, Any]]:
         """Messages waiting, scheduled ones included, without receiving them."""
 
+    def dead_letters(self, queue: str, *, max_messages: int = 100) -> list[dict[str, Any]]:
+        """Messages given up on after `MAX_DELIVERIES` deliveries, with the reason, without receiving them."""
+
 
 @dataclass
 class MemoryBus:
@@ -59,6 +68,7 @@ class MemoryBus:
     queues: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     now: Callable[[], datetime] = lambda: datetime.now(UTC)
     fail: int = 0
+    dead: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
 
     def send(self, queue: str, body: dict[str, Any], *, message_id: str, at: datetime | None = None,
              properties: dict[str, Any] | None = None) -> None:
@@ -73,13 +83,34 @@ class MemoryBus:
         due = [message for message in waiting if message["at"] is None or message["at"] <= self.now()][:max_messages]
         dealt = 0
         for message in due:
-            if await handler(message["body"]):
+            try:
+                done = await handler(message["body"])
+            except Exception:
+                log.exception("A message on %s could not be dealt with; it will be delivered again", queue)
+                done = False
+            if done:
                 waiting.remove(message)
                 dealt += 1
+                continue
+            message["deliveries"] = message.get("deliveries", 0) + 1
+            if message["deliveries"] >= MAX_DELIVERIES:
+                waiting.remove(message)
+                self.dead.setdefault(queue, []).append({**message, "reason": "MaxDeliveryCountExceeded"})
         return dealt
 
     def peek(self, queue: str, *, max_messages: int = 100) -> list[dict[str, Any]]:
         return [dict(message) for message in self.queues.get(queue, [])[:max_messages]]
+
+    def dead_letters(self, queue: str, *, max_messages: int = 100) -> list[dict[str, Any]]:
+        return [dict(message) for message in self.dead.get(queue, [])[:max_messages]]
+
+
+def _body(message: Any) -> dict[str, Any]:
+    try:
+        body = json.loads(str(message))
+    except ValueError:
+        body = None
+    return body if isinstance(body, dict) else {"unreadable": str(message)[:200]}
 
 
 class ServiceBusBus:
@@ -127,6 +158,15 @@ class ServiceBusBus:
                  "at": message.scheduled_enqueue_time_utc, "state": str(getattr(message, "state", "")),
                  "properties": {str(key, "utf-8") if isinstance(key, bytes) else key: value
                                 for key, value in (message.application_properties or {}).items()}}
+                for message in found]
+
+    def dead_letters(self, queue: str, *, max_messages: int = 100) -> list[dict[str, Any]]:
+        from azure.servicebus import ServiceBusSubQueue
+
+        with self.client.get_queue_receiver(queue, sub_queue=ServiceBusSubQueue.DEAD_LETTER) as receiver:
+            found = receiver.peek_messages(max_message_count=max_messages)
+        return [{"body": _body(message), "message_id": message.message_id, "reason": message.dead_letter_reason,
+                 "description": message.dead_letter_error_description, "deliveries": message.delivery_count}
                 for message in found]
 
 
