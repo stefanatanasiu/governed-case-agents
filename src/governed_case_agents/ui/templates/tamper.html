@@ -16,7 +16,7 @@
   <ol class="attempts">
     <li><strong>Change the entry.</strong> {{ verification(attempts[0]) }}<br><span class="muted small">The entry no longer matches its own hash.</span></li>
     <li><strong>Change it and recompute its hash.</strong> {{ verification(attempts[1]) }}<br><span class="muted small">The next entry still points to the old hash.</span></li>
-    <li><strong>Rewrite every later entry as well.</strong> {{ verification(attempts[2]) }}<br><span class="muted small">The chain is consistent again, but its head has changed from <code title="{{ original_head }}">{{ original_head[:16] }}</code> to <code title="{{ forged_head }}">{{ forged_head[:16] }}</code>. The receipts the parties already hold no longer match. Anchoring the head in Azure Confidential Ledger (ADR-010, tier 3) closes this last gap; it is not built yet.</span></li>
+    <li><strong>Rewrite every later entry as well.</strong> {{ verification(attempts[2]) }}<br><span class="muted small">The chain is consistent again, but its head has changed from <code title="{{ original_head }}">{{ original_head[:16] }}</code> to <code title="{{ forged_head }}">{{ forged_head[:16] }}</code>. The receipts the parties already hold no longer match. Anchoring each head in Azure Confidential Ledger (ADR-010, tier 3) closes this last gap: the accelerator anchors the heads wherever a ledger is configured (<code>gca anchors</code>).</span></li>
   </ol>
 </section>
 <p><a href="/cases/{{ case_id }}#audit">Back to the audit trail</a></p>
