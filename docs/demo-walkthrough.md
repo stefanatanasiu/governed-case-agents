@@ -26,7 +26,7 @@ Either way, use a browser window wider than 960 pixels, so the case view shows t
 | 6 | Switch to the judge. Confirm the five critical fields, **edit one line**, and sign | The AI-written fields are highlighted, and each field shows its source. Signing without the confirmations is refused. The edit is kept as a difference from the agent's draft, for the automation-bias measures. |
 | 7 | **Record service**, then **Let the time limit pass** | The court clock jumps 30 days. With no opposition, the court system drafts the declaration of enforceability (Form G) from the record. The judge signs it. |
 | 8 | **What the parties see** | Every step, by role, with a receipt; the draw's proof; the order. No internal security or policy records, and no names of officials. |
-| 9 | Back on the case: **What happened** | Agent time against human time, and the court time since lodging. Model use: about 7,000 tokens for the whole case, roughly two cents at the assumed price. "The judge decided; the agents did the paperwork." |
+| 9 | Back on the case: **What happened** | Agent time against human time, and the court time since lodging. Model use: the page shows this case's tokens and translated characters, priced at the assumed prices. Measured on 3 November 2026, lodging to the drafted order took 8,722 generative tokens and cost about €0.03 with the decision calls and the translation. "The judge decided; the agents did the paperwork." |
 
 ## More paths, for questions
 

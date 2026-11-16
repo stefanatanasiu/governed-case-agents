@@ -399,7 +399,7 @@ infra/           azd deployment: Bicep for the Azure resources, and the hooks fo
 - **Graph compilation.** The state graph is data, and every transition is checked against it. The workflow is still assembled in code rather than compiled from the graph.
 - **Synthetic data.** Eight hand-authored seed filings and the 200 generated DL-14 filings, demonstration corrections for six seed filings, a synthetic roster of eight judges, and synthetic calendars for three courtrooms, nine interpreters for seven languages and two law firms. Labels are not yet reviewed by a legal expert. EPO-2026-0001 is in Polish; the other filings' free text is in English, and Form A is reduced to the fields the slices check.
 - **Lithuanian procedure.** Points such as the time limits, the statutory interest rate, the glossary, the allocation rules and the wording of the orders are marked `[verify]` and need review by a legal expert.
-- **No licence yet.** A licence will be added through Microsoft's open-source release process. Until then, treat the code as internal. The console's two fonts, Inter and Source Serif 4, are third-party and under the SIL Open Font License 1.1 ([ui/static/fonts](src/governed_case_agents/ui/static/fonts/README.md)).
+- **No licence yet.** Publishing as open source was approved on 16 November 2026. The repository stays private until the release, which adds the licence through Microsoft's open-source release process; until then, treat the code as internal. The console's two fonts, Inter and Source Serif 4, are third-party and under the SIL Open Font License 1.1 ([ui/static/fonts](src/governed_case_agents/ui/static/fonts/README.md)).
 
 ## Roadmap
 
