@@ -12,7 +12,7 @@ import pytest
 
 from governed_case_agents.core.audit import verify_chain
 from governed_case_agents.llm.scripted import ScriptedChatClient
-from governed_case_agents.scenarios.eu_payment_order.runtime import Runtime
+from governed_case_agents.scenarios.eu_payment_order.runtime import PROMPT_VERSIONS, Runtime
 from governed_case_agents.scenarios.eu_payment_order.scripted_model import scenario_script
 
 pytestmark = pytest.mark.skipif(
@@ -461,8 +461,11 @@ def test_a_live_provider_is_checked_once_and_runs_share_its_client(tmp_path):
         assert "1 out-of-policy action" in page
         assert "no decision model is configured" in page, "without one, every filing takes the safe path"
         console.decide(injected, codes=["D05"])
-        models = {e["data"]["versions"]["model"] for e in console.runtime().audit.events(injected)}
-        assert models == {"scripted-model-0.1"}
+        versions = [e["data"]["versions"] for e in console.runtime().audit.events(injected)]
+        translating = PROMPT_VERSIONS["translation"]
+        assert {v["model"] for v in versions if v["prompt_version"] != translating} == {"scripted-model-0.1"}
+        assert {v["model"] for v in versions if v["prompt_version"] == translating} == {
+            "recorded-azure-ai-translator"}, "the translation steps name the engine that translated"
         assert client.post("/lodge", data={"seed": "EPO-2026-0002", "model": "other"}).status_code == 400
 
 

@@ -45,12 +45,13 @@ from .rules import RulePack
 from .scheduling import Bookings, Calendars, SchedulingRules
 from .screening import MessageGate, ScreeningRules
 from .scripted_model import decision_script, scenario_script
+from .translation import AGENT_ID as TRANSLATION_ID
 from .translation import Glossary
 
 PROMPT_VERSIONS = {AGENT_ID: PROMPT_VERSION, allocation_agent.AGENT_ID: allocation_agent.PROMPT_VERSION,
                    drafting.AGENT_ID: drafting.PROMPT_VERSION, drafting.CRITIC_ID: drafting.CRITIC_PROMPT_VERSION,
                    scheduling_agent.AGENT_ID: scheduling_agent.PROMPT_VERSION,
-                   "translation": "machine-translation-0.1.0"}
+                   TRANSLATION_ID: "machine-translation-0.1.0"}
 ENTROPY_SOURCES = ("witness", "drand")
 
 
@@ -280,22 +281,30 @@ class Runtime:
         return corrections.get(case_id) or corrections.get(case_id.rsplit("-", 1)[0])
 
     def versions(self, agent_id: str = AGENT_ID) -> dict[str, str]:
+        """What an event records about how `agent_id`'s work was produced: the graph, policy and rules versions, the
+        agent's prompt version, and its model. The Translation agent's model is the machine-translation engine, not
+        the language model the other agents run on."""
         return {
             "graph_version": self.graph.version,
             "policy_version": self.engine.version,
             "rules_version": self.rules.version,
             "prompt_version": PROMPT_VERSIONS[agent_id],
-            "model": self.model_id,
+            "model": self.translator.name if agent_id == TRANSLATION_ID else self.model_id,
         }
 
     def transition(self, case_id: str, target: str, *, actor: Mapping[str, str], summary: str,
                    approver: Mapping[str, str] | None = None, outputs: Any = None,
                    details: Mapping[str, Any] | None = None) -> str:
-        """Move a case to `target` if the graph permits it for this actor, and audit the move."""
+        """Move a case to `target` if the graph permits it for this actor, and audit the move.
+
+        An agent's move records that agent's versions; a person's or the system's, the runtime's.
+        """
         source = self.store.get(case_id)["state"]
         step = self.graph.check(source, target, actor["kind"])
         self.store.update(case_id, state=target)
+        agent = actor.get("id") if actor["kind"] == "agent" else None
+        versions = self.versions(agent) if agent in PROMPT_VERSIONS else self.versions()
         self.audit.append(case_id, "transition", actor=actor, summary=summary, from_state=source, to_state=target,
-                          trigger=step.trigger, outputs=outputs, approver=approver, versions=self.versions(),
+                          trigger=step.trigger, outputs=outputs, approver=approver, versions=versions,
                           party_visible=True, details=details)
         return source

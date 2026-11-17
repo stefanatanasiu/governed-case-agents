@@ -7,7 +7,9 @@ from datetime import timedelta
 from agent_framework import Content, Message
 from test_drafting import drafted, signed_by
 
+from governed_case_agents.core.audit import party_view
 from governed_case_agents.core.clock import CourtClock
+from governed_case_agents.core.policy import Mode
 from governed_case_agents.llm.scripted import ScriptedChatClient, first_user_text, system_text, tool_results
 from governed_case_agents.scenarios.eu_payment_order import counterparties, scheduling_agent
 from governed_case_agents.scenarios.eu_payment_order.models import (
@@ -19,7 +21,7 @@ from governed_case_agents.scenarios.eu_payment_order.models import (
     ResponsesRequest,
     SlotAnswerEntry,
 )
-from governed_case_agents.scenarios.eu_payment_order.runtime import Runtime
+from governed_case_agents.scenarios.eu_payment_order.runtime import PROMPT_VERSIONS, Runtime
 from governed_case_agents.scenarios.eu_payment_order.scheduling import Calendars
 from governed_case_agents.scenarios.eu_payment_order.scripted_model import _call, scenario_script
 from governed_case_agents.scenarios.eu_payment_order.workflow import (
@@ -74,6 +76,29 @@ async def test_an_opposition_leads_to_a_hearing_both_parties_can_attend(make_run
     assert run.state == "HearingScheduled", "only the judge assigned to the case"
     run = await record_hearing(rt, CASE, by=rt.store.get(CASE)["judge"])
     assert run.state == "JudicialProceedings" and rt.audit.verify(CASE).ok
+
+
+async def test_each_agents_steps_record_that_agents_prompt_and_model(make_runtime, filing):
+    """ADR-010: the trail, and the parties' view of it, say which prompt and model produced each agent's step. The
+    Translation agent's model is its machine-translation engine, not the agents' language model."""
+    rt = make_runtime()
+    rt.engine = rt.engine.with_mode(scheduling_agent.AGENT_ID, Mode.POST_REVIEW)  # the agent books the hearing itself
+    run = await opposed(rt, filing)
+    assert run.state == "HearingScheduled"
+    events = rt.audit.events(CASE)
+    moved = {e["data"]["actor"]["id"] for e in events
+             if e["type"] == "gca.transition" and e["data"]["actor"]["kind"] == "agent"}
+    assert moved == {"translation", "filing_completeness", "allocation", "order_drafting", "scheduling"}
+    for event in events:
+        actor, versions = event["data"]["actor"], event["data"]["versions"]
+        if actor["kind"] == "agent":
+            model = rt.translator.name if actor["id"] == "translation" else rt.model_id
+            assert (versions["prompt_version"], versions["model"]) == (PROMPT_VERSIONS[actor["id"]], model), \
+                f"{event['type']} by {actor['id']}"
+    translated = next(entry for entry in party_view(events) if entry["state"] == "Translated")
+    assert translated["who"] == "AI agent (translation)"
+    assert (translated["versions"]["model"], translated["versions"]["prompt_version"]) == (
+        rt.translator.name, PROMPT_VERSIONS["translation"])
 
 
 async def test_every_party_gets_the_same_offer_and_window_through_any_channel(tmp_path, filing):

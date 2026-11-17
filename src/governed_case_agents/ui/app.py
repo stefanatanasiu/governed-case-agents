@@ -63,6 +63,7 @@ from ..scenarios.eu_payment_order.models import (
 from ..scenarios.eu_payment_order.rules import render_form_b, run_checklist
 from ..scenarios.eu_payment_order.runtime import Runtime
 from ..scenarios.eu_payment_order.screening import percent, tools_withheld
+from ..scenarios.eu_payment_order.translation import AGENT_ID as TRANSLATION_ID
 from ..scenarios.eu_payment_order.translation import LANGUAGE_NAMES, TRANSLATOR_ROLE
 from ..scenarios.eu_payment_order.workflow import (
     ADJOURNMENT_GATE,
@@ -742,8 +743,11 @@ def _parse_model(value: str) -> bool:
 
 
 def _agent_model(events: list[dict[str, Any]]) -> str | None:
+    """The language model a case's agents ran on. The Translation agent's events name its machine-translation engine
+    instead, which is the same whichever model a run uses."""
     return next((event["data"]["versions"].get("model") for event in events
-                 if event["data"]["actor"]["kind"] == "agent"), None)
+                 if event["data"]["actor"]["kind"] == "agent" and event["data"]["actor"].get("id") != TRANSLATION_ID),
+                None)
 
 
 def _check_case_id(case_id: str) -> None:
