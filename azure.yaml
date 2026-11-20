@@ -2,7 +2,7 @@
 # deployment's container registry, so no local Docker is needed.
 name: governed-case-agents
 metadata:
-  template: governed-case-agents@0.1.0
+  template: governed-case-agents@1.0.0
 services:
   console:
     project: .

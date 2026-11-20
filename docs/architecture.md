@@ -1,4 +1,4 @@
-# Architecture notes (v0.1 walking skeleton)
+# Architecture notes (version 1.0)
 
 This page describes how the slices are built and which Agent Framework behaviours they rely on. The architecture decisions themselves are indexed in [adr/README.md](adr/README.md).
 
@@ -53,7 +53,7 @@ The wait after Form B is a third kind of stop, besides the two human gates: it e
 
 ## Where state lives
 
-| State | v0.1 (local) | Production design |
+| State | Version 1.0 (local) | Production design |
 |---|---|---|
 | Case record, proposals, review tasks, drafts, corrections, model runs | `.gca/cases/<case>.json` | Case-management system via MCP, mock LITEKO on Cosmos DB (ADR-002) |
 | Outbox (side effects) | `.gca/outbox/<case>.jsonl`, idempotent per key | Service Bus and the e-delivery integration |
@@ -206,7 +206,7 @@ Connecting the first live models (30 October 2026) surfaced six behaviours worth
 - **The record is the source of truth.** Pages are read from the case store and the audit trail, not from the worker's memory, so a restart loses nothing but the elapsed-time counters. The steps shown while the agent works are read from the audit trail as it is written.
 - **Truthful versions.** A run can use the scripted model even when the console has a live one, to show the controls against a model that follows injected instructions. Its decision is then recorded with the same model version as its run.
 
-## Design choices specific to the skeleton
+## Design choices specific to version 1.0
 
 - **The agent plans; the node routes.** The agent decides which tools to call. The workflow node decides where the matter goes, after checking the agent's answer against the deterministic checklist. A disagreement routes the matter to a human, never to a second model call.
 - **One side-effect function.** `send_form_b` is shared by the agent's tool (post-review) and the registrar gate (pre-approval), so both paths use the same template, audit event and idempotency rule.

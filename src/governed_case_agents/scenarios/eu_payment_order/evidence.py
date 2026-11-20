@@ -1,11 +1,11 @@
 """The AI Act evidence pack (WP-08; capstone plan §12, points 2 and 5).
 
-`gca evidence` assembles a draft of the technical documentation in Annex IV of the AI Act (Regulation (EU)
+`gca evidence` assembles the evidence for the technical documentation in Annex IV of the AI Act (Regulation (EU)
 2024/1689) from what the system itself holds: the scenario pack, the autonomy policy and its governance history, the
 model, prompt, rule and question versions, the latest evaluation, the audit schema and the operations measures. It
 is rebuilt on every change in CI, so it cannot drift from the code. What only people can write, such as the risk
 management system, the standards applied and the declaration of conformity, is listed as a gap with the work that
-closes it. It is a draft for the provider's documentation, not a conformity assessment.
+closes it. It is an input to the provider's documentation, not a conformity assessment.
 """
 
 from __future__ import annotations
@@ -119,9 +119,9 @@ def render(data: dict[str, Any]) -> str:
     """The pack as Markdown, under Annex IV's headings."""
     versions, out = data["versions"], []
     add = out.append
-    add(f"# Technical documentation (AI Act Annex IV): draft evidence pack\n\n*{data['scenario']['name']}*, "
+    add(f"# Technical documentation (AI Act Annex IV): evidence pack\n\n*{data['scenario']['name']}*, "
         f"Governed Case Agents {data['accelerator_version']}, scenario pack {data['scenario']['version']}. Generated "
-        f"{data['generated_at']} by `gca evidence` from the system's own configuration and records. A draft for the "
+        f"{data['generated_at']} by `gca evidence` from the system's own configuration and records. An input to the "
         "provider's technical documentation (Art. 11), not a conformity assessment. Sections marked **gap** need "
         "people to write them.\n")
 

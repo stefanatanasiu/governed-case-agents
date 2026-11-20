@@ -32,7 +32,7 @@ All filings were hand-authored for this accelerator. Every company, address and 
 - **Limits.** The labels are as good as the generator's variants: nobody has labelled the set independently, and a second labeller is still to come. Generated text is more regular than real filings, so real filings will be harder.
 
 ## Known limitations
-- Eight filings are enough for a walking skeleton, not for evaluation; the DL-14 full set above is the evaluation set.
+- Eight filings are enough for the demonstration and the tests, not for evaluation; the DL-14 full set above is the evaluation set.
 - EPO-2026-0001's free text is in Polish (changed on 2 Nov 2026, after the first live baselines), so the Translation agent has a real source to translate. The other filings' free text is in English, whatever their `language` field says; the Translation agent records the language it detects alongside the declared one.
 - `translations.json` holds Azure AI Translator output recorded for these texts and the corrections (`scripts/record_translations.py`). Offline runs and tests replay it instead of calling the service.
 - Form A is reduced to the fields the slices built so far check.

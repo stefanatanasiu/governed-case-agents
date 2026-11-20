@@ -1,4 +1,4 @@
-"""Command line for the walking skeleton: lodge filings, decide at gates, inspect audit trails, demo, evaluate, and
+"""Command line for Governed Case Agents: lodge filings, decide at gates, inspect audit trails, demo, evaluate, and
 serve the oversight console."""
 
 from __future__ import annotations
@@ -1060,7 +1060,7 @@ def _trace(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="gca", description="Governed Case Agents: walking skeleton CLI")
+    parser = argparse.ArgumentParser(prog="gca", description="Governed Case Agents: command line")
     parser.add_argument("--state", default=".gca",
                         help="directory for local case records, audit trails and checkpoints")
     parser.add_argument("--trace", action="store_true",

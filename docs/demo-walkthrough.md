@@ -52,7 +52,7 @@ Either way, use a browser window wider than 960 pixels, so the case view shows t
 - **What tampering looks like.** Three attempts on an in-memory copy. The third, rewriting every later entry, verifies again but changes the head: anchoring heads in Confidential Ledger (ADR-010, tier 3) closes that gap.
 - **Model use.** The queue page totals the measured tokens for the session and estimates the cost per application at an assumed price per million tokens; each case shows its own.
 - **Traces and operations.** Every case page links to its **Trace**: one waterfall per run and per wait, with each node, agent, model call, tool call and decision. *Operations* shows the cost per case and per 1,000 cases, latency per step, waits at gates, the override rate and the time in each stage. In Azure, the trace page shows the runs since the console last started; Application Insights has every run, with each case as one end-to-end transaction.
-- **The evidence pack.** `gca evidence --eval <report.json>` writes a draft of the AI Act Annex IV technical documentation from the configuration, the governance history and the evaluation; CI builds it on every push.
+- **The evidence pack.** `gca evidence --eval <report.json>` writes the evidence for the AI Act Annex IV technical documentation from the configuration, the governance history and the evaluation; CI builds it on every push.
 
 ## If something goes wrong
 

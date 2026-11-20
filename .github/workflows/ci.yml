@@ -36,7 +36,7 @@ jobs:
         run: gca eval --json eval-report.json
       - name: Score the red-team suite through the gates and the agents (offline, this proves the harness, not a model)
         run: gca redteam --agents --json redteam-report.json
-      - name: Build the AI Act evidence pack (Annex IV draft) from the configuration, the evaluation and the red team
+      - name: Build the AI Act evidence pack (Annex IV) from the configuration, the evaluation and the red team
         run: gca evidence --eval eval-report.json --redteam redteam-report.json --out evidence-pack
       - uses: actions/upload-artifact@v7
         if: always()

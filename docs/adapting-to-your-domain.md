@@ -1,4 +1,4 @@
-# Adapting the accelerator to your domain (draft)
+# Adapting the accelerator to your domain
 
 The core (`src/governed_case_agents/core`) knows nothing about payment orders. A new process, such as an inspection, a grant decision or a licence application, needs a scenario pack with two parts.
 

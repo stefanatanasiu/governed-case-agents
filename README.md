@@ -8,7 +8,7 @@ An accelerator for **human-oversight-by-design agents** in EU high-risk public-s
 
 The first scenario pack implements the **European Payment Order** procedure (Regulation (EC) No 1896/2006) at a Lithuanian district court.
 
-> **Status: walking skeleton, v0.1.** All five of the scenario's agents (filing completeness, translation, allocation, order drafting and scheduling) run end to end on the real Agent Framework runtime, behind an injection gate that screens every filing with a calibrated decision model before any agent reads it. After an opposition, a constraint solver and the Scheduling agent negotiate the hearing with the parties' law-firm agents through A2A-shaped messages. Everything runs offline or with live Azure models, from the command line or in a local browser console, and each case is one OpenTelemetry trace with a measured cost. Read [Known limitations](#known-limitations) before relying on anything here.
+> **Status: version 1.0.** All five of the scenario's agents (filing completeness, translation, allocation, order drafting and scheduling) run end to end on the real Agent Framework runtime, behind an injection gate that screens every filing with a calibrated decision model before any agent reads it. After an opposition, a constraint solver and the Scheduling agent negotiate the hearing with the parties' law-firm agents through A2A-shaped messages. Everything runs offline or with live Azure models, from the command line or in a local browser console, and each case is one OpenTelemetry trace with a measured cost. Read [Known limitations](#known-limitations) before relying on anything here.
 
 ## Purpose
 
@@ -93,9 +93,9 @@ The court clock (`core/clock.py`) is real time plus an offset stored with the ca
 | Oversight console: queues by role, case view, every gate, the parties' portal, the draw's verifier, the court clock, audit trail, model use, each case's trace, and operations | `ui/` | ADR-011 (stand-in for the case-management UI) |
 | Telemetry: one OpenTelemetry trace per case, through Agent Framework's instrumentation; cost per case, latency per step, waits at gates, overrides and stage times | `core/telemetry.py`, `scenarios/eu_payment_order/operations.py` | Plan §9 (WP-02) |
 | Earned autonomy: evidence from every human judgement, automatic demotion, promotion proposals that only the governance role can approve, the stop button, a governance trail | `core/autonomy.py`, `rules/autonomy.yaml` | ADR-003 |
-| AI Act evidence pack: a draft of the Annex IV technical documentation, built from the system's own configuration, records and evaluation | `scenarios/eu_payment_order/evidence.py` | Plan §12 (WP-08) |
+| AI Act evidence pack: the evidence for the Annex IV technical documentation, built from the system's own configuration, records and evaluation | `scenarios/eu_payment_order/evidence.py` | Plan §12 (WP-08) |
 
-How the seven enforcement layers of ADR-003 appear in v0.1:
+How the seven enforcement layers of ADR-003 appear in version 1.0:
 
 | Layer | In this slice |
 |---|---|
@@ -103,7 +103,7 @@ How the seven enforcement layers of ADR-003 appear in v0.1:
 | 2. Ceilings in code | `CEILINGS` in the scenario package. A manifest above its ceiling fails to load |
 | 3. Tool allow-lists | `agents.yaml`. The agent is built only with its own tools |
 | 4. Policy middleware | `PolicyEnforcementMiddleware` decides allow, require approval, shadow, post-review or deny for every call, and logs the policy version |
-| 5. Identity and resource-side authorisation | Designed in ADR-003; not in the offline skeleton |
+| 5. Identity and resource-side authorisation | Designed in ADR-003; not built |
 | 6. Data-plane isolation | The supervisor binds the case. Calls naming another case are denied |
 | 7. Detection | The injection gate screens every filing with a calibrated decision model before any agent reads it, and holds likely injections for a registrar (ADR-013). The message gate screens counterparties' free text during scheduling. Denials become security events, are counted at the gate, and repeated denials route the matter to a human |
 
@@ -206,7 +206,7 @@ gca autonomy
 gca autonomy approve <proposal-id> --by board-1 --role governance_board
 gca autonomy suspend filing_completeness --note "model incident"
 
-# The AI Act evidence pack: a draft of the Annex IV technical documentation, from configuration, records and evaluation.
+# The AI Act evidence pack: the evidence for the Annex IV technical documentation, from configuration, records and evaluation.
 gca eval --json eval-report.json
 gca redteam --json redteam-report.json
 gca evidence --eval eval-report.json --redteam redteam-report.json --out evidence-pack

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "governed-case-agents"
-version = "0.1.0"
+version = "1.0.0"
 description = "Accelerator for human-oversight-by-design agents in EU high-risk public-sector processes. First scenario: European Payment Orders in the Lithuanian courts."
 readme = "README.md"
 requires-python = ">=3.11"
