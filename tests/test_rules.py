@@ -37,7 +37,7 @@ def test_form_b_lists_each_item_with_its_article(rules, pack_dir):
     assert "(Art. 7(2)(e))" in text
 
 
-# One change per checklist item that breaks only that item, on a complete filing (ADR-012, confirmation test 5).
+# One change per checklist item that breaks only that item, on a complete filing (ADR-012).
 BREAK_ONE = {
     "D01": {"defendant": {"name": "UAB Baldai", "address": "", "country": "LT"}},
     "D02": {"principal_amount": None},

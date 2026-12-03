@@ -1,4 +1,4 @@
-"""DL-14 and the evaluators for every agent (WP-11): the dataset's labels hold, and each evaluator scores correctly."""
+"""DL-14 and the evaluators for every agent: the dataset's labels hold, and each evaluator scores correctly."""
 
 import json
 

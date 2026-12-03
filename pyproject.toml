@@ -21,7 +21,7 @@ foundry = ["agent-framework-foundry>=1.0", "azure-identity>=1.17"]
 openai = ["agent-framework-openai>=1.0"]
 ui = ["fastapi>=0.115", "uvicorn>=0.30", "jinja2>=3.1", "python-multipart>=0.0.9"]
 telemetry = ["opentelemetry-sdk>=1.30", "opentelemetry-exporter-otlp-proto-http>=1.30"]
-# Running in Azure (WP-03, WP-10): Application Insights, managed identities, and the state directory in Blob Storage.
+# Running in Azure: Application Insights, managed identities, and the state directory in Blob Storage.
 azure = ["azure-monitor-opentelemetry-exporter>=1.0.0b50", "azure-identity>=1.17", "azure-storage-blob>=12.20",
          "azure-cosmos>=4.7", "azure-confidentialledger>=1.1", "azure-servicebus>=7.11"]
 # Checking the drand beacon's BLS signature (ADR-004): a pure-Python pairing library.

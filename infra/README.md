@@ -7,16 +7,16 @@ reached with Microsoft Entra ID: no account keys, no connection strings with sec
 
 | Resource | Purpose | Decision |
 |---|---|---|
-| Container App `ca-console-*`, one replica, with a user-assigned managed identity | The oversight console and the supervisor workflow; Entra sign-in in front of it (Easy Auth), `/healthz` open | WP-03, ADR-011 |
+| Container App `ca-console-*`, one replica, with a user-assigned managed identity | The oversight console and the supervisor workflow; Entra sign-in in front of it (Easy Auth), `/healthz` open | ADR-011 |
 | AI Services account `ais-*`, local auth disabled | EU Data Zone deployments: gpt-6.1-sol (the agents, chosen by the bake-off), Microsoft-Decision-1 (calibrated decisions), Mistral-Large-3 (the critic, another model family) | ADR-007, ADR-008, ADR-009, ADR-013 |
-| Log Analytics and Application Insights, local auth disabled | One trace per case; the console publishes with its identity | WP-02, WP-03 |
-| Container Registry `cr*`, admin user off | The console image, built remotely by azd | WP-03 |
-| Storage account `st*`, shared keys and public network access off | The append-only files of the state directory (`core/statefs.py`): the audit trails, the governance trail and the ledger, as append blobs in container `audit-log`, whose time-based immutability policy allows appends only. Container `state` held the other files until Cosmos DB took them over | WP-10, ADR-001, ADR-010 |
-| Cosmos DB account `cosmos-*`, serverless, local auth and public network access off | Every other file of the state directory, one item per file: case records, outboxes, runs, journals, checkpoints (plain JSON, never pickle), the court clock and the bookings. The console's identity has a data-plane role on that one container | WP-10, ADR-001, ADR-002 |
-| Service Bus namespace `sb-*`, Basic, local auth off | Time limits as scheduled messages on `time-limits`, received by the console when they fall; each committed run's notices on `notices`, the stand-in for e-delivery (`core/messaging.py`). Basic has no private endpoint | WP-10, ADR-001 |
-| Azure Confidential Ledger `acl-*`, only with `GCA_DEPLOY_LEDGER=true` | Anchors: every ledger entry, and each case's audit head after every write (`core/anchors.py`, `gca anchors`). About $0.149 an hour while it exists, so the demonstration creates it to verify anchoring and then deletes it | WP-10, ADR-004, ADR-010 |
-| Key Vault `kv-*`, RBAC, public network access off | Secrets the console reads with its identity when it starts (`core/vault.py`): the Application Insights connection string. The platform's Key Vault references cannot reach a vault that takes no public traffic | WP-10, ADR-002 |
-| Virtual network, three private endpoints and three private DNS zones | The subscription keeps storage and Key Vault off the public network, so the Container Apps environment joins a virtual network and reaches them, and Cosmos DB, privately | WP-10, ADR-009 |
+| Log Analytics and Application Insights, local auth disabled | One trace per case; the console publishes with its identity | ADR-010, tier 1 |
+| Container Registry `cr*`, admin user off | The console image, built remotely by azd | ADR-002 |
+| Storage account `st*`, shared keys and public network access off | The append-only files of the state directory (`core/statefs.py`): the audit trails, the governance trail and the ledger, as append blobs in container `audit-log`, whose time-based immutability policy allows appends only. Container `state` held the other files until Cosmos DB took them over | ADR-001, ADR-010 |
+| Cosmos DB account `cosmos-*`, serverless, local auth and public network access off | Every other file of the state directory, one item per file: case records, outboxes, runs, journals, checkpoints (plain JSON, never pickle), the court clock and the bookings. The console's identity has a data-plane role on that one container | ADR-001, ADR-002 |
+| Service Bus namespace `sb-*`, Basic, local auth off | Time limits as scheduled messages on `time-limits`, received by the console when they fall; each committed run's notices on `notices`, the stand-in for e-delivery (`core/messaging.py`). Basic has no private endpoint | ADR-001 |
+| Azure Confidential Ledger `acl-*`, only with `GCA_DEPLOY_LEDGER=true` | Anchors: every ledger entry, and each case's audit head after every write (`core/anchors.py`, `gca anchors`). About $0.149 an hour while it exists, so the demonstration creates it to verify anchoring and then deletes it | ADR-004, ADR-010 |
+| Key Vault `kv-*`, RBAC, public network access off | Secrets the console reads with its identity when it starts (`core/vault.py`): the Application Insights connection string. The platform's Key Vault references cannot reach a vault that takes no public traffic | ADR-002 |
+| Virtual network, three private endpoints and three private DNS zones | The subscription keeps storage and Key Vault off the public network, so the Container Apps environment joins a virtual network and reaches them, and Cosmos DB, privately | ADR-009 |
 | Policy assignment *Allowed locations* | Resources in this group may only be created in EU regions | ADR-009 |
 
 The rule authority's public key is set in the app's configuration (`GCA_RULES_AUTHORITY`) from the repository at deploy
@@ -96,7 +96,7 @@ is [docs/demo-walkthrough.md](../docs/demo-walkthrough.md).
 - the audit-log container's immutability policy;
 - the compliance state of the EU-only location policy.
 
-It removes subscription IDs, so the output can be committed. This is the evidence for data residency (threat T-25),
+It removes subscription IDs, so the output can be committed. This is the evidence for data residency,
 which a unit test cannot give.
 
 ```powershell
@@ -133,7 +133,7 @@ The same day, from inside the console's container:
   moved past the deadline without its own sweep and the time limit placed for at once: the console received it within
   seconds and the matter moved to *Form D drafted*.
 
-**Acceptance (WP-10), 6 Nov 2026:** `azd up` from nothing, the happy path, and `azd down`, in new azd environments:
+**Acceptance, 6 Nov 2026:** `azd up` from nothing, the happy path, and `azd down`, in new azd environments:
 - **First run.** `azd up` into a new resource group built every resource in 12 min 24 s, but the console never became
   ready: its ingress still targeted the placeholder image's port. The post-deploy hook now fixes that.
 - **The happy path, on that environment.** EPO-2026-0001 ran to *Enforceable*: the rule pack checked against

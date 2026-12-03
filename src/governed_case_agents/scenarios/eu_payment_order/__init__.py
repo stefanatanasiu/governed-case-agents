@@ -9,7 +9,7 @@ from ...core.policy import Level
 
 SCENARIO_ID = "eu-payment-order"
 
-# Ceilings set by the case brief (ADR-003, layer 2). Policy files can lower autonomy, never raise it.
+# Each agent's ceiling, fixed in code (ADR-003, layer 2). Policy files can lower autonomy, never raise it.
 CEILINGS: dict[str, Level] = {
     "filing_completeness": Level.L3,
     "translation": Level.L3,

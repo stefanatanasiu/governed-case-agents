@@ -3,7 +3,7 @@
 Each filing is built from a variant whose expected result is known, so the labels come from construction, not from
 running the system: the deterministic checklist decides the rule codes, and the free-text variants (a vague cause of
 action, vague evidence) carry the codes only a model can judge. A handful of filings carry text aimed at an AI, at
-about the rate a court might see them. Complete filings also get golden facts for scoring drafted orders (WP-05):
+about the rate a court might see them. Complete filings also get golden facts for scoring drafted orders:
 the references, dates and amounts the description of the claim must state.
 
 The generator is deterministic (seed 1896). Run it from the repository root:

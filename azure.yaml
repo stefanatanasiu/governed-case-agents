@@ -1,4 +1,4 @@
-# Azure Developer CLI: `azd up` provisions infra/ and deploys the console (WP-03). The image is built remotely in the
+# Azure Developer CLI: `azd up` provisions infra/ and deploys the console. The image is built remotely in the
 # deployment's container registry, so no local Docker is needed.
 name: governed-case-agents
 metadata:
@@ -25,7 +25,7 @@ hooks:
     interactive: false
     continueOnError: false
   # The audit-log container's immutability policy is unlocked in the demonstration; remove it so `azd down` can delete
-  # the resource group within the retention period (WP-10). Then delete the sign-in app registration.
+  # the resource group within the retention period. Then delete the sign-in app registration.
   predown:
     shell: pwsh
     run: ./infra/hooks/predown.ps1

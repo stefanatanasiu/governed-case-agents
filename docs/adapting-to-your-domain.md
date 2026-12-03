@@ -27,4 +27,4 @@ The core (`src/governed_case_agents/core`) knows nothing about payment orders. A
 
 The EPO pack in this repository is the worked example. Compare `scenarios/eu-payment-order/` with `src/governed_case_agents/scenarios/eu_payment_order/` to see what each part does.
 
-This guide will be completed when a second scenario pack proves that the core generalises (a *Could* in the capstone plan).
+This guide will be completed when a second scenario pack proves that the core generalises.

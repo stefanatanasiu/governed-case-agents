@@ -1,4 +1,4 @@
-// Everything inside the resource group (WP-03, WP-10). See main.bicep.
+// Everything inside the resource group. See main.bicep.
 param location string
 param tags object
 param principalId string
@@ -234,7 +234,7 @@ resource deployerOpenAi 'Microsoft.Authorization/roleAssignments@2022-04-01' = i
   }
 }
 
-// The network (WP-10). The subscription keeps storage accounts and key vaults off the public network, so the console
+// The network. The subscription keeps storage accounts and key vaults off the public network, so the console
 // reaches them over private endpoints from a virtual network its Container Apps environment joins.
 resource vnet 'Microsoft.Network/virtualNetworks@2024-05-01' = {
   name: 'vnet-${token}'
@@ -314,7 +314,7 @@ resource vaultZoneLink 'Microsoft.Network/privateDnsZones/virtualNetworkLinks@20
   }
 }
 
-// Case state (WP-10): the state directory in Blob Storage (core/statefs.py), reached with the managed identity only.
+// Case state: the state directory in Blob Storage (core/statefs.py), reached with the managed identity only.
 // Case records, checkpoints and runs go in 'state'. The audit trails and the ledger go in 'audit-log', as append blobs
 // under a time-based immutability policy that allows appends only: nothing written there can be changed or deleted
 // while the policy holds. It is unlocked and one day long for the demonstration; production locks it for years.
@@ -416,7 +416,7 @@ resource blobAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
-// Case records, runs, journals and checkpoints (WP-10, ADR-001, ADR-002): a serverless Cosmos DB account with one
+// Case records, runs, journals and checkpoints (ADR-001, ADR-002): a serverless Cosmos DB account with one
 // container, one item per file and a partition per kind of file (core/statefs.py, CosmosBackend). Microsoft Entra ID
 // only, and private. The audit trails and the ledger stay append blobs in 'audit-log' above, under the immutability
 // policy that Cosmos DB has no equivalent of.
@@ -541,7 +541,7 @@ resource cosmosEndpointDns 'Microsoft.Network/privateEndpoints/privateDnsZoneGro
   }
 }
 
-// Secrets (WP-10): the console reads them from Key Vault with its managed identity when it starts, never from its
+// Secrets: the console reads them from Key Vault with its managed identity when it starts, never from its
 // configuration.
 resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
   name: 'kv-${token}'
@@ -649,7 +649,7 @@ resource anchorLedger 'Microsoft.ConfidentialLedger/ledgers@2022-05-13' = if (le
   }
 }
 
-// Time limits and notices (WP-10, ADR-001; core/messaging.py): a Basic namespace, Microsoft Entra ID only. Basic has
+// Time limits and notices (ADR-001; core/messaging.py): a Basic namespace, Microsoft Entra ID only. Basic has
 // queues and scheduled messages but no private endpoints, which need Premium; the subscription allows public access
 // to Service Bus, and nothing here accepts a key. A message lives at most 14 days once enqueued.
 resource bus 'Microsoft.ServiceBus/namespaces@2024-01-01' = {

@@ -152,7 +152,7 @@ class Runtime:
         that never restarts.
         With GCA_STATE_BLOB_URL set, as in Azure, the state directory lives in Blob Storage (core/statefs.py): case
         records, checkpoints and runs in one container, and the audit trails and the ledger in a container that only
-        lets them grow (WP-10). GCA_STATE_COSMOS_URL as well puts the records, runs and checkpoints in Cosmos DB.
+        lets them grow. GCA_STATE_COSMOS_URL as well puts the records, runs and checkpoints in Cosmos DB.
         GCA_STATE_BLOB_PREFIX keeps several deployments apart in one account.
         `anchors` is the independent ledger that audit heads and ledger entries are anchored in: by default Azure
         Confidential Ledger when GCA_ANCHOR_LEDGER_URL is set, otherwise none (core/anchors.py).

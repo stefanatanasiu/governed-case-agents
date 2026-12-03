@@ -1,5 +1,5 @@
-"""Checkpoints are plain JSON with no pickled data, and loading builds only registered types (threat T-05, gap
-G-19). Checkpoints in Agent Framework's pickle-based encoding, from older sessions, still load unless refused."""
+"""Checkpoints are plain JSON with no pickled data, and loading builds only registered types. Checkpoints in Agent
+Framework's pickle-based encoding, from older sessions, still load unless refused."""
 
 import json
 from datetime import UTC, datetime

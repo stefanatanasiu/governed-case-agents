@@ -1,4 +1,4 @@
-"""The AI Act evidence pack (WP-08; capstone plan §12, points 2 and 5).
+"""The AI Act evidence pack.
 
 `gca evidence` assembles the evidence for the technical documentation in Annex IV of the AI Act (Regulation (EU)
 2024/1689) from what the system itself holds: the scenario pack, the autonomy policy and its governance history, the
@@ -36,9 +36,8 @@ AUDIT_FIELDS = (
     ("prevhash, hash", "The hash chain that makes any later edit evident"),
 )
 GAPS = (
-    ("5. Risk management system (Art. 9)", "The threat model and the risk register: capstone plan §7.1 and §14, "
-     "WP-12 and WP-13"),
-    ("7. Harmonised standards and common specifications", "None applied yet; to be listed by the provider (WP-13)"),
+    ("5. Risk management system (Art. 9)", "The provider's threat model and risk register for the deployment"),
+    ("7. Harmonised standards and common specifications", "None applied yet; to be listed by the provider"),
     ("8. EU declaration of conformity (Art. 47)", "Drawn up by the provider after the conformity assessment"),
 )
 
@@ -180,7 +179,7 @@ def render(data: dict[str, Any]) -> str:
 
     add("## 4. Performance metrics and their appropriateness\n")
     targets = data["targets"]
-    add(f"Targets (capstone plan §8, initial values to validate): recall ≥ {targets['recall']}, false 'complete' "
+    add(f"Targets (initial values, to validate): recall ≥ {targets['recall']}, false 'complete' "
         f"≤ {targets['false_complete_rate']:.0%}, injection recall {targets['injection_recall']:.0%}, check recall "
         f"≥ {targets['check_recall']}. A false 'complete' is the error that matters most, because it lets a "
         "deficient application through.\n")

@@ -1,4 +1,4 @@
-"""Retries and circuit breakers for the services the agents depend on (plan §9).
+"""Retries and circuit breakers for the services the agents depend on.
 
 Retries. The model clients use the OpenAI SDK, which makes a failed call up to three times in all, with jittered
 exponential backoff and the service's Retry-After. The REST calls this package makes itself, to the decision API and

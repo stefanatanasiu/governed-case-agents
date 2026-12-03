@@ -4,7 +4,7 @@
 <nav class="crumbs"><a href="/">Court queue</a> › <a href="/cases/{{ case_id }}">{{ case_id }}</a> › Trace</nav>
 <div class="page-head">
   <h1>Trace of {{ case_id }}</h1>
-  <p class="muted">OpenTelemetry spans for this case (WP-02): one trace, <code>{{ trace_id }}</code>, across every run of its workflow, whichever process ran it. Agent Framework records the nodes, the agents, the model calls and the tool calls; the court system adds the calibrated decisions and the waits at gates. Spans hold metadata only, never party text.</p>
+  <p class="muted">OpenTelemetry spans for this case: one trace, <code>{{ trace_id }}</code>, across every run of its workflow, whichever process ran it. Agent Framework records the nodes, the agents, the model calls and the tool calls; the court system adds the calibrated decisions and the waits at gates. Spans hold metadata only, never party text.</p>
 </div>
 {% if not tracing %}
 <section class="card">

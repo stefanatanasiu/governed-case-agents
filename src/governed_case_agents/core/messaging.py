@@ -1,4 +1,4 @@
-"""Azure Service Bus for time limits and outgoing notices (WP-10; ADR-001).
+"""Azure Service Bus for time limits and outgoing notices (ADR-001).
 
 Time limits. When a run commits and its matter waits with a deadline (the claimant's reply, an opposition, the
 parties' answers to a hearing offer), a message is scheduled on the queue `time-limits` for the moment the deadline

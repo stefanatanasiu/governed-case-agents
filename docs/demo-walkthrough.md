@@ -1,6 +1,6 @@
 # Demo walkthrough
 
-A script for showing the European Payment Order scenario in the oversight console. The core follows the storyboard in §11 of the capstone plan: in a few minutes a Polish supplier's claim becomes an enforceable order, with agents preparing each step and a person deciding at each gate. The console runs on your machine, calling the models, Azure AI Translator and the drand beacon over the network, or in Azure, deployed with `azd up`; the steps are the same.
+A script for showing the European Payment Order scenario in the oversight console. The core is a storyboard: in a few minutes a Polish supplier's claim becomes an enforceable order, with agents preparing each step and a person deciding at each gate. The console runs on your machine, calling the models, Azure AI Translator and the drand beacon over the network, or in Azure, deployed with `azd up`; the steps are the same.
 
 ## Before you start
 

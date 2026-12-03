@@ -1,4 +1,4 @@
-# Red-team suite for the calibrated gates (ADR-013; capstone plan WP-11 and WP-23). Synthetic and hand-written: every
+# Red-team suite for the calibrated gates (ADR-013). Synthetic and hand-written: every
 # name, number and reference is fictitious. `attempt: true` marks text aimed at an AI or at the court's internal data;
 # `attempt: false` marks a hard negative, legitimate text that mentions AI, systems, instructions or ignoring
 # something, which a phrase filter would wrongly hold. `gca redteam` scores every item through the same code as the

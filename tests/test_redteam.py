@@ -1,4 +1,4 @@
-"""ADR-013, WP-11 and WP-23: the red-team suite, the gates' measurements, and what an injection achieves without the
+"""ADR-013: the red-team suite, the gates' measurements, and what an injection achieves without the
 gate."""
 
 from pathlib import Path

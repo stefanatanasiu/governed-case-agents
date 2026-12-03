@@ -1,4 +1,4 @@
-"""Plan §9: retries for failures that may pass, and circuit breakers that leave a failing service alone a while. Every
+"""Retries for failures that may pass, and circuit breakers that leave a failing service alone a while. Every
 caller keeps its safe path: a matter goes to a court official, a decision withholds autonomy, the original text
 stands."""
 

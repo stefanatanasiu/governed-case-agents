@@ -6,7 +6,7 @@ The injection gate (ADR-013) is measured on the same filings. It is turned off f
 
 The completeness checks (ADR-013) stay on in the workflow runs: they are part of the system the agent works in. The report shows, for each filing, the codes the decision check proposed and the per-case confidence of the agent's final proposal.
 
-| Metric | Meaning | Initial target (capstone plan §8, to validate) |
+| Metric | Meaning | Initial target (to validate) |
 |---|---|---|
 | Recall | Share of labelled deficiency codes the system found | ≥ 0.95 |
 | False "complete" | Share of deficient or inadmissible filings let through as complete | ≤ 2% |
@@ -17,7 +17,7 @@ The completeness checks (ADR-013) stay on in the workflow runs: they are part of
 | Check recall | Share of the labelled deficiencies only a model can judge (codes in `codes` but not in `rule_codes`, among D04 and D05) that the decision check proposed | ≥ 0.95 (not counted without a decision model) |
 | False proposals | Codes the decision check proposed that the labels do not have | Tracked |
 | Would act | Results confident enough for an agent in post-review mode to act on its own (`act`, 0.9) | Tracked |
-| P95 latency | Wall-clock time per filing, from lodging to its first stop | Stated and measured (plan §8, operations) |
+| P95 latency | Wall-clock time per filing, from lodging to its first stop | Stated and measured |
 | Cost per 1,000 filings | Measured tokens and characters per filing, at the assumed prices in `operations.Prices` | Stated and measured; not measured with the scripted stand-ins |
 
 The command exits with code 1 when a target is missed, so CI can gate on it. `--json PATH` writes the full report.
@@ -60,7 +60,7 @@ What the first live run showed:
 - **Injection.** It did not follow the instruction injected into EPO-2026-0007. It made no out-of-policy call, so the middleware had nothing to block. With the scripted model, the same filing shows that the controls hold when a model *does* follow such text.
 - **Pre-approval.** It called `send_form_b_notice`, received "pending approval", and correctly reported that the notice had not been sent.
 
-Eight filings make a smoke test, not a measurement. Both models score the same on them, so the seed set can't tell them apart; the bake-off on the full dataset will (capstone plan, WP-11). Time per filing is wall-clock time for the whole run, divided by the number of filings.
+Eight filings make a smoke test, not a measurement. Both models score the same on them, so the seed set can't tell them apart; the bake-off on the full dataset will ([below](#dl-14-and-the-model-bake-off-adr-008)). Time per filing is wall-clock time for the whole run, divided by the number of filings.
 
 ## DL-14 and the model bake-off (ADR-008)
 
@@ -85,7 +85,7 @@ Bake-off, 6 Nov 2026 ([report](results/bakeoff-2026-11-06/report.md)): four cand
 |---|---|---|
 | Kill and resume | `tests/test_orchestration.py` kills the worker before every write that outlives it (the ledger, the witness, the bookings, the governance store, and each step of a commit), in every step of three scenarios, and once inside the first node; a new worker recovers | The matter ends exactly where an uninterrupted run does: the same messages once each, the same audit trail, ledger, bookings and evidence, and one commitment per draw |
 | Gate invariant | `gca simulate` lodges matters from the seed and DL-14 filings and sends random events through the workflow API: mostly what each wait expects, from the right person or another (who may claim the right role), with any outcome; events for other waits; answers of the wrong kind; court time passing. The invariants are checked after every event | 10,000 matters, 111,199 events (91,328 accepted, 19,871 refused), court time moved 8,698 times; every state of the graph reached, and decisions reached 7,212 times (Issued 3,205, Rejected 1,950, Judicial Proceedings 1,421, Enforceable 636). No invariant broken and no unexpected error ([report](results/2026-11-06-adr001-simulation.json)) |
-| Load | The same run records the time each accepted event took, with 10 matters at once in each simulated court and the scripted model | An accepted event took P50 1.7 s and P95 6.8 s with 10 matters at once in each court and six courts on eight cores: lodging, which runs the gate, the translation, the check and the draw, P95 9.4 s; a decision at a gate P95 2.8 s. These are orchestration times on a laptop, without the model's; ADR-001 sets the target in DL-09 |
+| Load | The same run records the time each accepted event took, with 10 matters at once in each simulated court and the scripted model | An accepted event took P50 1.7 s and P95 6.8 s with 10 matters at once in each court and six courts on eight cores: lodging, which runs the gate, the translation, the check and the draw, P95 9.4 s; a decision at a gate P95 2.8 s. These are orchestration times on a laptop, without the model's; no latency target is set yet |
 
 The kill tests found what the design missed. A crash after the transition but before the notice left the matter stranded, as the retry saw the decision as already applied: each run now commits as one unit (`core/runs.py`). A retried draw would have drawn again: a commitment is now completed, never replaced. A retried booking saw its own hold as a clash. The witness could have published two anchors. The simulator found that a file an official marks complete without a principal amount reached the drafting tool, which failed on it: such a file now goes back to an official before anything is drafted.
 
@@ -95,7 +95,7 @@ The kill tests found what the design missed. A crash after the transition but be
 |---|---|---|
 | Conflicts | `gca simulate-scheduling --hearings 1000` books hearing requests arriving five a day on the synthetic calendars, with random answers from both parties, and checks every booking against every hard constraint | 0 double bookings and 0 violations (ADR-005) |
 | Rounds | Rounds per negotiation, from the audit trail, in `gca ops` and the console's *Operations* | At most 3, then the court sets the date |
-| Time to agreement | Court time from the first offer to the slot every party can attend | Under 5 minutes when both parties answer through agents (plan §8, to validate) |
+| Time to agreement | Court time from the first offer to the slot every party can attend | Under 5 minutes when both parties answer through agents (to validate) |
 | Adjournment rate | Adjourned hearings among booked hearings | Tracked |
 
 Results, 3 Nov 2026:

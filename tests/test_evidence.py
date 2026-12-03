@@ -1,4 +1,4 @@
-"""WP-08: the AI Act evidence pack is assembled from the system's own configuration, records and evaluation."""
+"""The AI Act evidence pack is assembled from the system's own configuration, records and evaluation."""
 
 import json
 

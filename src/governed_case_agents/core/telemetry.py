@@ -1,4 +1,4 @@
-"""Telemetry (WP-02, plan §9): OpenTelemetry traces keyed by case.
+"""Telemetry: OpenTelemetry traces keyed by case.
 
 Agent Framework instruments agent runs, model calls, tool calls and workflow nodes with OpenTelemetry. This module
 adds the case. Every run of a matter's workflow, whether it lodges the matter or resumes it after a gate, is wrapped
@@ -139,7 +139,7 @@ def configure(state_dir: Path, *, service_name: str = "governed-case-agents") ->
     """Set up tracing once per process. Returns the spans file, or None without the "telemetry" extra.
 
     With APPLICATIONINSIGHTS_CONNECTION_STRING set and the "azure" extra installed, spans also go to Application
-    Insights, where each case is one end-to-end transaction (WP-03).
+    Insights, where each case is one end-to-end transaction.
     """
     global _configured
     if _configured is not None:

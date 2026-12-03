@@ -1,4 +1,4 @@
-"""Random event orders over many matters: ADR-001 confirmation tests 1 (the gate invariant) and 5 (load).
+"""Random event orders over many matters: ADR-001's gate-invariant and load tests.
 
 Each simulated matter is lodged from a filing in the scenario pack, then receives random events through the workflow
 API the console and the CLI use. Most are what its current wait expects, from the right person or from someone else
@@ -18,7 +18,7 @@ invariants:
 4. The audit chain verifies, and no run is left half-done (core/runs.py).
 
 The time every accepted event took is recorded with the number of matters running at once: the transition latency
-of ADR-001 test 5, without model time, since the simulation runs the scripted model.
+of ADR-001's load test, without model time, since the simulation runs the scripted model.
 """
 
 from __future__ import annotations

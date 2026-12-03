@@ -1,15 +1,15 @@
-"""Evaluators for the agents beyond completeness (WP-11, ADR-008): allocation, order drafting, scheduling, translation.
+"""Evaluators for the agents beyond completeness (ADR-008): allocation, order drafting, scheduling, translation.
 
 Complete DL-14 filings run through the real workflow as far as each evaluator needs, with the court president,
 the judge and the service steps decided in code:
 - Allocation: the agent's explanation names the drawn judge and no other, and states the size of the pool and the
   judge's chance.
-- Order drafting (WP-05, ADR-007): the description of the claim against the filing's golden facts. Coverage: the
+- Order drafting (ADR-007): the description of the claim against the filing's golden facts. Coverage: the
   contract and invoice references and the delivery date it must state. Consistency: no number the sources lack and
-  no date the filing does not contain. Citation validity and template conformance, as plan §8 names them.
+  no date the filing does not contain. Citation validity and template conformance as well.
 - Scheduling (ADR-005): after an opposition, the Scheduling agent proposes the slot the solver resolved, explains it
   with its date, time and courtroom, and names no judge, because the explanation goes to both parties.
-Translation (WP-06, ADR-006) is measured on every DL-14 text that needs it: whether the glossary's Lithuanian term
+Translation (ADR-006) is measured on every DL-14 text that needs it: whether the glossary's Lithuanian term
 was used for every glossary term in the source, and whether the blocking checks on numbers, references and names
 passed. The engine is Azure AI Translator, its recordings, or a generative model, for the engine bake-off.
 """
@@ -317,7 +317,7 @@ async def evaluate_agents(state_dir: Path, *, provider: str = "scripted", model:
     return report
 
 
-# Translation (WP-06, ADR-006)
+# Translation (ADR-006)
 
 @dataclass(frozen=True)
 class TranslationScore:

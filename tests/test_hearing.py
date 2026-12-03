@@ -1,4 +1,4 @@
-"""ADR-005 and WP-09: the opposition branch. Identical offers, bounded rounds, the solver resolves, and only a judge
+"""ADR-005: the opposition branch. Identical offers, bounded rounds, the solver resolves, and only a judge
 adjourns."""
 
 import json

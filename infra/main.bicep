@@ -1,9 +1,9 @@
-// Azure deployment of the accelerator (WP-03): `azd up` creates everything in one resource group, and `azd down`
+// Azure deployment of the accelerator: `azd up` creates everything in one resource group, and `azd down`
 // removes it. One Container App runs the oversight console and the supervisor workflow under a user-assigned managed
 // identity. The models are EU Data Zone deployments in an AI Services account of its own, with local keys disabled.
 // Traces go to Application Insights. Nothing uses a key: every service is reached with Microsoft Entra ID.
-// WP-10 adds the case state in Blob Storage, with the audit trails and the ledger in an append-only container, secrets
-// in Key Vault, both behind private endpoints in a virtual network, and a policy that allows EU regions only.
+// It also adds the case state in Blob Storage, with the audit trails and the ledger in an append-only container,
+// secrets in Key Vault, both behind private endpoints in a virtual network, and a policy that allows EU regions only.
 targetScope = 'subscription'
 
 @minLength(1)

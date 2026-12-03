@@ -1,4 +1,4 @@
-"""WP-02: one OpenTelemetry trace per case, holding the workflow's nodes, the agents, the decisions and the waits."""
+"""One OpenTelemetry trace per case, holding the workflow's nodes, the agents, the decisions and the waits."""
 
 import json
 

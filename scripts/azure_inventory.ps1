@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Writes evidence of where a deployment runs and how its services are reached (threat T-25, gap G-15).
+    Writes evidence that a deployment's data stays in the EU: where it runs and how its services are reached.
 
 .DESCRIPTION
     For every resource in the group: its region, and the network and authentication settings that keep data in the

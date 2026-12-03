@@ -1,4 +1,4 @@
-"""ADR-005 and WP-09: the solver computes every candidate slot, resolution ignores the order of the answers, and no
+"""ADR-005: the solver computes every candidate slot, resolution ignores the order of the answers, and no
 booking ever breaks a hard constraint."""
 
 import itertools

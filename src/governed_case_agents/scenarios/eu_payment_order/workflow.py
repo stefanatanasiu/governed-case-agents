@@ -175,7 +175,7 @@ def _decision_attributes(entry: Mapping[str, Any]) -> dict[str, Any]:
 
 def _record_model_run(rt: Runtime, case_id: str, agent_id: str, response: Any, started: float,
                       model: str | None = None) -> dict[str, Any]:
-    """Model, time and tokens of one agent run, for the case record and its audit event (WP-02)."""
+    """Model, time and tokens of one agent run, for the case record and its audit event."""
     usage = response.usage_details or {}
     run = {"at": rt.clock().isoformat(), "agent": agent_id, "model": model or rt.model_id,
            "seconds": round(time.perf_counter() - started, 2),
@@ -676,7 +676,7 @@ class CompletenessCheck(Executor):
                       details={"model_run": model_run, "confidence": assessment})
         if result.status is CompletenessStatus.COMPLETE:
             if value is not None and value < rt.check_rules.act:
-                # A false "complete" is the error that matters most (§8): the least certain go to a person first.
+                # A false "complete" is the error that matters most: the least certain go to a person first.
                 await _needs_attention(rt, ctx, case_id, f"the agent found the application complete, but the decision "
                                                          f"check doubts it (confidence {screening.percent(value)}); a "
                                                          "registrar checks the application")

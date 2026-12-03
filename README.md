@@ -83,7 +83,7 @@ The court clock (`core/clock.py`) is real time plus an offset stored with the ca
 | Calibrated decisions (Microsoft-Decision-1): the injection gate, the completeness checks on the free text, per-case confidence, and the message gate on counterparties' free text; a red-team suite that measures the gates | `core/decisions.py`, `scenarios/eu_payment_order/screening.py`, `scenarios/eu_payment_order/checks.py`, `scenarios/eu_payment_order/redteam.py`, `rules/decisions.yaml`, `data/redteam.yaml` | ADR-013 |
 | Verifiable draw, ledger stand-in, drand beacon and offline witness | `core/draw.py`, `core/ledger.py`, `core/entropy.py` | ADR-004, ADR-010 |
 | Machine translation with glossary and preservation checks; the court translator's tasks: certified evidence, and documents served abroad | `core/translation.py`, `scenarios/eu_payment_order/translation.py` | ADR-006 |
-| Retries with backoff for the REST calls, and a circuit breaker per model, decision and translation service | `core/resilience.py` | Plan §9 |
+| Retries with backoff for the REST calls, and a circuit breaker per model, decision and translation service | `core/resilience.py` | [Architecture notes](docs/architecture.md#where-state-lives) |
 | Versioned rule packs: checklist, allocation rules, order rules, scheduling rules, glossary; Forms B, D, E and G, the hearing notice and the adjournment order | `rules.py`, `rules/`, `templates/` | ADR-012, ADR-007 |
 | Agents: Filing Completeness, Allocation, Order Drafting (with its critic), Scheduling | `agent.py`, `allocation.py`, `drafting.py`, `scheduling_agent.py` in `scenarios/eu_payment_order/` | ADR-003, ADR-004, ADR-005, ADR-007, ADR-008 |
 | Hearing scheduling: CP-SAT solver over synthetic calendars, the bookings ledger, order-independent resolution, and a 1,000-hearing simulation | `scenarios/eu_payment_order/scheduling.py`, `rules/scheduling.yaml`, `data/calendars.json` | ADR-005 |
@@ -91,9 +91,9 @@ The court clock (`core/clock.py`) is real time plus an offset stored with the ca
 | Local case store and outbox (mock system of record) | `core/store.py` | ADR-002 (stand-in) |
 | Model clients: scripted, Foundry, Azure OpenAI, and a critic on another family | `llm/` | ADR-008 |
 | Oversight console: queues by role, case view, every gate, the parties' portal, the draw's verifier, the court clock, audit trail, model use, each case's trace, and operations | `ui/` | ADR-011 (stand-in for the case-management UI) |
-| Telemetry: one OpenTelemetry trace per case, through Agent Framework's instrumentation; cost per case, latency per step, waits at gates, overrides and stage times | `core/telemetry.py`, `scenarios/eu_payment_order/operations.py` | Plan §9 (WP-02) |
+| Telemetry: one OpenTelemetry trace per case, through Agent Framework's instrumentation; cost per case, latency per step, waits at gates, overrides and stage times | `core/telemetry.py`, `scenarios/eu_payment_order/operations.py` | [Architecture notes](docs/architecture.md#design-choices-specific-to-version-10) |
 | Earned autonomy: evidence from every human judgement, automatic demotion, promotion proposals that only the governance role can approve, the stop button, a governance trail | `core/autonomy.py`, `rules/autonomy.yaml` | ADR-003 |
-| AI Act evidence pack: the evidence for the Annex IV technical documentation, built from the system's own configuration, records and evaluation | `scenarios/eu_payment_order/evidence.py` | Plan §12 (WP-08) |
+| AI Act evidence pack: the evidence for the Annex IV technical documentation, built from the system's own configuration, records and evaluation | `scenarios/eu_payment_order/evidence.py` | No ADR |
 
 How the seven enforcement layers of ADR-003 appear in version 1.0:
 
@@ -186,7 +186,7 @@ gca audit EPO-2026-0002 --party-view
 # Change the autonomy mode for a run: shadow | pre_approval | post_review | suspended
 gca --state .gca/post-review run scenarios/eu-payment-order/data/filings/EPO-2026-0003.json --mode post_review
 
-# Evaluate completeness checking against the labelled seed set (plan targets: recall >= 0.95, false 'complete' <= 2%).
+# Evaluate completeness checking against the labelled seed set (targets: recall >= 0.95, false 'complete' <= 2%).
 # It also reports P95 latency per filing and, on a live model, the cost per 1,000 filings.
 gca eval
 
@@ -216,7 +216,7 @@ gca simulate --matters 10000 --workers 6 --json simulation.json
 # Finish the runs a stopped or crashed worker left half-done. The console does this when it starts.
 gca recover
 
-# In Azure (WP-10): compare the audit trails and the ledger with their anchors in Azure Confidential Ledger, and
+# In Azure: compare the audit trails and the ledger with their anchors in Azure Confidential Ledger, and
 # check a receipt; anchor what was written before anchoring began; list the time limits scheduled on Service Bus,
 # the notices sent and any message dead-lettered after ten failed deliveries.
 gca anchors verify --receipt
@@ -305,7 +305,7 @@ Only accounts assigned to the app can sign in. `azd up` assigns the person who d
 
 Costs use assumed prices: €3 per million generative tokens, €0.04 per million decision-model tokens and €9.20 per million translated characters. Set `GCA_PRICE_EUR_PER_MILLION_TOKENS`, `GCA_PRICE_EUR_PER_MILLION_DECISION_TOKENS` and `GCA_PRICE_EUR_PER_MILLION_CHARACTERS` to change them.
 
-**Traces.** With the `telemetry` extra, the console writes OpenTelemetry spans to `telemetry/spans.jsonl` in its state folder and draws them on each case's trace page. Set the standard `OTEL_EXPORTER_OTLP_ENDPOINT` to send them to a collector as well, such as the AI Toolkit's trace viewer in VS Code or an Aspire dashboard. Spans carry metadata only: model, tokens, timings and decisions, never party text. In Azure the spans also go to Application Insights, where each case is one end-to-end transaction (WP-03). There, the file is on the container's own disk, so a case's trace page shows only the runs since the console last started; Application Insights keeps them all.
+**Traces.** With the `telemetry` extra, the console writes OpenTelemetry spans to `telemetry/spans.jsonl` in its state folder and draws them on each case's trace page. Set the standard `OTEL_EXPORTER_OTLP_ENDPOINT` to send them to a collector as well, such as the AI Toolkit's trace viewer in VS Code or an Aspire dashboard. Spans carry metadata only: model, tokens, timings and decisions, never party text. In Azure the spans also go to Application Insights, where each case is one end-to-end transaction. There, the file is on the container's own disk, so a case's trace page shows only the runs since the console last started; Application Insights keeps them all.
 
 With a live model, each run can still use the scripted model instead, from the *Model for the run* list. gpt-6-astra ignores the instruction injected into EPO-2026-0007, so the middleware has nothing to block. The scripted model follows it, which shows the block.
 

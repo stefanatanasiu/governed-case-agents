@@ -1,4 +1,4 @@
-"""Completeness evaluation (capstone plan §8): recall on deficiencies and the rate of deficient filings let through,
+"""Completeness evaluation: recall on deficiencies and the rate of deficient filings let through,
 plus the calibrated decisions on the same labelled filings (ADR-013): the injection gate, and the completeness
 checks on the free text with the per-case confidence they give the agent's proposal.
 

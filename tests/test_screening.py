@@ -1,4 +1,4 @@
-"""ADR-013 and WP-23: the injection gate screens every filing with a calibrated decision before any agent reads it."""
+"""ADR-013: the injection gate screens every filing with a calibrated decision before any agent reads it."""
 
 import json
 

@@ -1,4 +1,4 @@
-"""ADR-013 and WP-23: decision checks on the free text, and the per-case confidence that scales earned autonomy."""
+"""ADR-013: decision checks on the free text, and the per-case confidence that scales earned autonomy."""
 
 import json
 

@@ -1,4 +1,4 @@
-"""ADR-003 and WP-08: earned autonomy. Demotion is automatic; promotion takes effect only with a recorded approval."""
+"""ADR-003: earned autonomy. Demotion is automatic; promotion takes effect only with a recorded approval."""
 
 import json
 

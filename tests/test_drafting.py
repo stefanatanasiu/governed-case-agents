@@ -1,4 +1,4 @@
-"""ADR-007 confirmation and WP-05: the drafted order for payment, the judge's signature, service, and the opposition
+"""ADR-007 confirmation: the drafted order for payment, the judge's signature, service, and the opposition
 period that ends in an opposition or a declaration of enforceability."""
 
 import json

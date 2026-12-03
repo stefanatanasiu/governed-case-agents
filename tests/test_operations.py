@@ -1,4 +1,4 @@
-"""WP-02: cost per case, latency per step, waits at gates, overrides and stage times, from records and the audit."""
+"""Cost per case, latency per step, waits at gates, overrides and stage times, from records and the audit."""
 
 from datetime import timedelta
 

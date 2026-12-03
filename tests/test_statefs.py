@@ -1,4 +1,4 @@
-"""WP-10: the state directory on a storage backend. Everything the court keeps goes through it, nothing reaches the
+"""The state directory on a storage backend. Everything the court keeps goes through it, nothing reaches the
 local disk, the audit trails and the ledger only ever grow, and a new worker carries on from what the backend holds.
 In Azure the backend is Blob Storage (statefs.BlobBackend), or Cosmos DB for every file but the append-only ones
 (statefs.SplitBackend with statefs.CosmosBackend). These tests use the in-memory backend and a stand-in for a Cosmos DB

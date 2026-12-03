@@ -1,4 +1,4 @@
-"""Anchors in an independent ledger: Azure Confidential Ledger (ADR-010, tier 3; ADR-004; threats T-10, T-22).
+"""Anchors in an independent ledger: Azure Confidential Ledger (ADR-010, tier 3; ADR-004).
 
 The audit trails and the local ledger are hash chains in storage the court's operators can reach. A chain verifies
 by itself, so an operator who cut it short, or rewrote it and recomputed every hash, would leave a chain that still

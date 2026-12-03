@@ -1,4 +1,4 @@
-"""Secrets from Azure Key Vault, read with the app's managed identity when it starts (WP-10).
+"""Secrets from Azure Key Vault, read with the app's managed identity when it starts.
 
 The vault accepts no public traffic, so the platform's Key Vault references cannot reach it: the app reads the
 secrets itself, over the private endpoint in its virtual network. `GCA_KEY_VAULT_URL` names the vault. Each secret

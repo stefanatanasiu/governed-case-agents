@@ -780,7 +780,7 @@ def _bus(args: argparse.Namespace) -> int:
     rt = Runtime.create(args.state, provider=args.model)
     messaging = rt.messaging
     if not messaging.enabled:
-        print("Service Bus is off: set GCA_SERVICE_BUS_NAMESPACE (WP-10). Time limits end by the court clock alone.")
+        print("Service Bus is off: set GCA_SERVICE_BUS_NAMESPACE. Time limits end by the court clock alone.")
         return 0
     if args.action == "retry":
         sent, left = messaging.retry()
@@ -816,7 +816,7 @@ def _bus(args: argparse.Namespace) -> int:
 
 
 def _time_limit_loop(state: Path, model: str, every: float = 30.0) -> None:
-    """Deliver the time limits Service Bus releases, for as long as the console runs (WP-10)."""
+    """Deliver the time limits Service Bus releases, for as long as the console runs."""
     from .core.messaging import TIME_LIMITS
     from .core.messaging import from_environment as bus_from_environment
 
@@ -1295,7 +1295,7 @@ def build_parser() -> argparse.ArgumentParser:
     rec = sub.add_parser("recover", help="finish the runs a stopped or crashed worker left half-done (ADR-001)")
     rec.add_argument("--model", choices=PROVIDERS, default="scripted")
     sim = sub.add_parser("simulate", help="random event orders over many matters: the gate invariant and latency "
-                                          "(ADR-001 tests 1 and 5)")
+                                          "(ADR-001)")
     sim.add_argument("--matters", type=int, default=200)
     sim.add_argument("--seed", type=int, default=1)
     sim.add_argument("--batch", type=int, default=50, help="matters per simulated court (state directory)")
@@ -1352,7 +1352,7 @@ def main(argv: list[str] | None = None) -> int:
                 "sign-adjournment": _sign_adjournment, "hearing-held": _hearing_held, "redteam": _redteam,
                 "eval-agents": _eval_agents, "eval-translation": _eval_translation, "recover": _recover,
                 "perturb": _perturb, "calibrate": _calibrate}
-    # In Azure every command traces, so a case moved from the command line keeps one complete trace (WP-03).
+    # In Azure every command traces, so a case moved from the command line keeps one complete trace.
     tracing = args.trace or bool(os.environ.get("APPLICATIONINSIGHTS_CONNECTION_STRING"))
     if tracing and args.command not in ("serve", "demo"):
         telemetry.configure(Path(args.state))

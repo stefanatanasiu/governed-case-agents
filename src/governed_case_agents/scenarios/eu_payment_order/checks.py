@@ -1,4 +1,4 @@
-"""Decision checks on an application's free text, and the per-case confidence they give (ADR-013, WP-23).
+"""Decision checks on an application's free text, and the per-case confidence they give (ADR-013).
 
 The checklist can only see that a free-text field is blank. Just before the Filing Completeness agent reads a
 filing, Microsoft-Decision-1 answers, in one request, whether the claim description states the cause of action (D04)

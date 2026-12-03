@@ -1,4 +1,4 @@
-"""WP-10, ADR-001: time limits are scheduled Service Bus messages, and the notices a run sends are published after
+"""ADR-001: time limits are scheduled Service Bus messages, and the notices a run sends are published after
 it commits. A wait with a deadline schedules its time limit; the message, when it arrives, moves the matter on only if
 it still waits for that request. An unreachable Service Bus never stops the court. A stand-in bus here."""
 
@@ -65,7 +65,7 @@ async def test_a_time_limit_for_a_matter_that_moved_on_is_spent_without_effect(t
 
 
 async def test_a_time_limit_that_arrives_early_or_names_another_request_ends_nothing(tmp_path, filing):
-    """Whoever can send to the queue cannot end a wait before the court clock reaches its deadline (T-17)."""
+    """Whoever can send to the queue cannot end a wait before the court clock reaches its deadline."""
     bus = MemoryBus()
     await waiting_for_the_claimant(tmp_path, filing, bus)
     before = Runtime.create(tmp_path).store.get(CASE)

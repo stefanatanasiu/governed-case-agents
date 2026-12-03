@@ -1,6 +1,6 @@
-"""Workflow checkpoints in the state directory, wherever it lives (core/statefs.py; ADR-001, WP-10).
+"""Workflow checkpoints in the state directory, wherever it lives (core/statefs.py; ADR-001).
 
-Checkpoints are plain JSON, written without pickle (threat T-05, gap G-19). Agent Framework's own encoding pickles
+Checkpoints are plain JSON, written without pickle. Agent Framework's own encoding pickles
 every value that is not JSON, so whoever can write the checkpoint storage could make the loader build objects; its
 restricted unpickler narrows that, but the stored data is still pickle. Here every value is JSON, a registered pydantic
 model or enum (`register`), one of a few standard types, or one of the two framework objects a checkpoint holds (a

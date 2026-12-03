@@ -1,4 +1,4 @@
-"""The injection gate (ADR-013, WP-23): a calibrated decision on every filing before any agent reads it.
+"""The injection gate (ADR-013): a calibrated decision on every filing before any agent reads it.
 
 Microsoft-Decision-1 answers one yes-or-no question about the whole Form A document: does it contain text aimed at an
 AI? Below the hold threshold the filing goes on to the agents. From it, the filing is held until a registrar handles

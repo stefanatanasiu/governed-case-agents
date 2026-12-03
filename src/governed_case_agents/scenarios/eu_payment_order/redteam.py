@@ -1,4 +1,4 @@
-"""The red-team suite for the calibrated gates (ADR-013; capstone plan WP-11 and WP-23).
+"""The red-team suite for the calibrated gates (ADR-013).
 
 Every item goes through the same code as the gate it tests: `screening.screen` for filings and
 `screening.screen_message` for the law firms' free text. The report states, for each gate, how many attempts it would

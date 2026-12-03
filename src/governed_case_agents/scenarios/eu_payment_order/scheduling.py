@@ -1,4 +1,4 @@
-"""Hearing scheduling (ADR-005, WP-09): candidate slots from a constraint solver, and resolution of the parties'
+"""Hearing scheduling (ADR-005): candidate slots from a constraint solver, and resolution of the parties'
 answers. The language model never chooses a slot.
 
 Hard constraints: the assigned judge, a courtroom and, when a party does not use the court's language, an interpreter

@@ -1,4 +1,4 @@
-"""Where the state directory lives: local files, Azure Blob Storage, or Cosmos DB with Blob Storage (WP-10).
+"""Where the state directory lives: local files, Azure Blob Storage, or Cosmos DB with Blob Storage.
 
 Every store reads and writes its files through these functions, with ordinary paths under the state directory. A
 directory mounted on a backend (`mount`) maps each path to a name there. In Azure, the append-only files (the case
@@ -273,7 +273,7 @@ class BlobBackend:
 
 
 class CosmosBackend:
-    """A state directory's files as items in an Azure Cosmos DB container, reached with Microsoft Entra ID (WP-10).
+    """A state directory's files as items in an Azure Cosmos DB container, reached with Microsoft Entra ID.
 
     Each file is one item: its name, its text, and a partition key, the name's first directory, so that records,
     runs and checkpoints each sit with their own kind. Writing an item is atomic. Appending reads the item and

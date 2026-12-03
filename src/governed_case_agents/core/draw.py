@@ -183,7 +183,7 @@ def verify(bundle: Mapping[str, Any], ledger: Ledger, sources: Mapping[str, Entr
 
 
 def audit_draws(ledger: Ledger) -> list[dict[str, Any]]:
-    """Commitments without exactly one reveal, duplicates and stray reveals: possible re-rolls (ADR-004, test 3)."""
+    """Commitments without exactly one reveal, duplicates and stray reveals: possible re-rolls (ADR-004)."""
     flags: list[dict[str, Any]] = []
     commits = ledger.entries("draw.commit")
     by_draw: dict[tuple[str, int], list[dict[str, Any]]] = defaultdict(list)

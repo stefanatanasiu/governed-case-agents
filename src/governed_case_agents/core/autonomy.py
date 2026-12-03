@@ -1,4 +1,4 @@
-"""Earned autonomy (ADR-003, WP-08): evidence, automatic demotion, and promotion only with a recorded approval.
+"""Earned autonomy (ADR-003): evidence, automatic demotion, and promotion only with a recorded approval.
 
 Each time a person judges an agent's work (approves or changes its proposal, reviews what it did, or checks a matter
 themselves), the scenario records an outcome here: whether the person agreed, and, if not, what kind of error it was.

@@ -1,4 +1,4 @@
-"""ADR-006 and WP-06: Lithuanian working copies of the claimant's free text, the checks that guard them, and the court
+"""ADR-006: Lithuanian working copies of the claimant's free text, the checks that guard them, and the court
 translator's approval that a translation served abroad or relied on as evidence needs."""
 
 import pytest

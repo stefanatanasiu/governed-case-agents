@@ -1,4 +1,4 @@
-# Sign-in for the console in Azure (WP-03, ADR-011): Microsoft Entra ID through Container Apps authentication.
+# Sign-in for the console in Azure (ADR-011): Microsoft Entra ID through Container Apps authentication.
 # Creates or updates an app registration whose sign-in requires an assignment, assigns the person deploying, and turns
 # authentication on for every path except /healthz, which the platform's probes and the verification use.
 # azd runs this after every provision, with the deployment's outputs in the environment.

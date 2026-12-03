@@ -1,7 +1,7 @@
-"""Operations metrics (WP-02, plan §9): cost per case, latency per step, waits at gates, overrides and stage times.
+"""Operations metrics: cost per case, latency per step, waits at gates, overrides and stage times.
 
 They are computed from the case records and the audit trail, which every run writes whether tracing is on or not.
-The prices are assumptions until contract prices are known (capstone plan, DL-10); each can be set in the
+The prices are assumptions until contract prices are known; each can be set in the
 environment. Only measured usage is priced: the scripted stand-ins and recorded translations cost nothing.
 """
 

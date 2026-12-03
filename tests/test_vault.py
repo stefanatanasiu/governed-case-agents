@@ -1,4 +1,4 @@
-"""WP-10: secrets come from Key Vault when the app starts; local settings win, and a failure never stops the app."""
+"""Secrets come from Key Vault when the app starts; local settings win, and a failure never stops the app."""
 
 import urllib.error
 
