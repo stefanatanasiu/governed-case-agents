@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,8 @@ name = "governed-case-agents"
 version = "1.0.0"
 description = "Accelerator for human-oversight-by-design agents in EU high-risk public-sector processes. First scenario: European Payment Orders in the Lithuanian courts."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
     "agent-framework-core>=1.23,<2",

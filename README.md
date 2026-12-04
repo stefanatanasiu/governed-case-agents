@@ -8,7 +8,7 @@ An accelerator for **human-oversight-by-design agents** in EU high-risk public-s
 
 The first scenario pack implements the **European Payment Order** procedure (Regulation (EC) No 1896/2006) at a Lithuanian district court.
 
-> **Status: version 1.0.** All five of the scenario's agents (filing completeness, translation, allocation, order drafting and scheduling) run end to end on the real Agent Framework runtime, behind an injection gate that screens every filing with a calibrated decision model before any agent reads it. After an opposition, a constraint solver and the Scheduling agent negotiate the hearing with the parties' law-firm agents through A2A-shaped messages. Everything runs offline or with live Azure models, from the command line or in a local browser console, and each case is one OpenTelemetry trace with a measured cost. Read [Known limitations](#known-limitations) before relying on anything here.
+> **Status: version 1.0.** All five of the scenario's agents (filing completeness, translation, allocation, order drafting and scheduling) run end to end on the real Agent Framework runtime, behind an injection gate that screens every filing with a calibrated decision model before any agent reads it. After an opposition, a constraint solver and the Scheduling agent negotiate the hearing with the parties' law-firm agents through A2A-shaped messages. Everything runs offline or with live Azure models, from the command line or in a local browser console, and each case is one OpenTelemetry trace with a measured cost. Read [Known limitations](#known-limitations) before relying on anything here. Licensed under the [MIT License](LICENSE).
 
 ## Purpose
 
@@ -401,7 +401,6 @@ infra/           azd deployment: Bicep for the Azure resources, and the hooks fo
 - **Graph compilation.** The state graph is data, and every transition is checked against it. The workflow is still assembled in code rather than compiled from the graph.
 - **Synthetic data.** Eight hand-authored seed filings and the 200 generated DL-14 filings, demonstration corrections for six seed filings, a synthetic roster of eight judges, and synthetic calendars for three courtrooms, nine interpreters for seven languages and two law firms. Labels are not yet reviewed by a legal expert. EPO-2026-0001 is in Polish; the other filings' free text is in English, and Form A is reduced to the fields the slices check.
 - **Lithuanian procedure.** Points such as the time limits, the statutory interest rate, the glossary, the allocation rules and the wording of the orders are marked `[verify]` and need review by a legal expert.
-- **No licence yet.** Publishing as open source was approved on 16 November 2026. The repository stays private until the release, which adds the licence through Microsoft's open-source release process; until then, treat the code as internal. The console's two fonts, Inter and Source Serif 4, are third-party and under the SIL Open Font License 1.1 ([ui/static/fonts](src/governed_case_agents/ui/static/fonts/README.md)).
 
 ## Roadmap
 
@@ -416,3 +415,9 @@ infra/           azd deployment: Bicep for the Azure resources, and the hooks fo
 - Regulation (EU) 2024/1689, the Artificial Intelligence Act: Articles 9, 12–14, 26–27, 72 and 86, and Annex III.
 - [Microsoft Agent Framework documentation](https://learn.microsoft.com/agent-framework/).
 - [CloudEvents 1.0 specification](https://cloudevents.io/).
+
+## Licence
+
+Licensed under the [MIT License](LICENSE). Copyright (c) Microsoft Corporation.
+
+The console's two fonts, Inter and Source Serif 4, are third-party and keep their own licence, the SIL Open Font License 1.1 ([ui/static/fonts](src/governed_case_agents/ui/static/fonts/README.md)).

@@ -11,7 +11,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     GCA_SCENARIO_DIR=/app/scenarios/eu-payment-order
 
 WORKDIR /app
-COPY pyproject.toml README.md ./
+COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 RUN pip install ".[ui,openai,foundry,telemetry,azure,drand]"
 COPY scenarios ./scenarios
