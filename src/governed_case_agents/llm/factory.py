@@ -2,13 +2,13 @@
 
 Environment variables:
 - azure_openai (pip install -e .[openai,foundry]):
-  GCA_AZURE_OPENAI_MODEL      deployment name, e.g. gpt-6-astra
+  GCA_AZURE_OPENAI_MODEL      lead deployment, e.g. mistral-large-4-latest
   GCA_AZURE_OPENAI_BASE_URL   full v1 base URL, e.g. https://<resource>.services.ai.azure.com/openai/v1
   or GCA_AZURE_OPENAI_ENDPOINT (+ optional GCA_AZURE_OPENAI_API_VERSION) for a classic resource endpoint
 - foundry (pip install -e .[foundry]):
   GCA_FOUNDRY_PROJECT_ENDPOINT, GCA_FOUNDRY_MODEL
 - GCA_CRITIC_MODEL (optional, azure_openai only): a deployment from another model family on the same resource,
-  such as grok-4.7, for the critics that review drafts. Without it, critics use the main model.
+  such as gpt-6.3-astra, for the critics that review drafts. Without it, critics use the main model.
 - GCA_DECISION_MODEL (optional, azure_openai only): a Microsoft-Decision-1 deployment on the same resource, such as
   Decision-1, for the injection gate (ADR-013). Without it, the gate takes the safe path for every filing. The
   caller needs a role with the AIServices provider action, such as Foundry User.
@@ -52,7 +52,7 @@ def make_credential() -> Any:
 
 
 def _uses_chat_completions(model: str) -> bool:
-    """Families served on Azure through chat completions only, not the Responses API."""
+    """Families for which this workflow uses the Chat Completions tool loop."""
     return model.lower().startswith(CHAT_COMPLETIONS_FAMILIES)
 
 
@@ -84,7 +84,7 @@ def live_model_id(provider: str) -> str:
 def make_critic_client(provider: str) -> tuple[Any, str] | None:
     """A second model family for critics (ADR-007, ADR-008), if GCA_CRITIC_MODEL names one on the same resource.
 
-    Some families, such as grok-4.7, are served only through chat completions, so the critic uses that client.
+    The tool-free reviewer uses Chat Completions, including when a GPT deployment reviews a Mistral draft.
     """
     model = os.environ.get("GCA_CRITIC_MODEL")
     if provider != "azure_openai" or not model:

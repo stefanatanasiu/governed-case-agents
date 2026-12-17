@@ -61,7 +61,7 @@ $resources = foreach ($item in Invoke-Az resource list -g $ResourceGroup) {
 
 $models = foreach ($account in $resources | Where-Object type -eq "Microsoft.CognitiveServices/accounts") {
     Invoke-Az cognitiveservices account deployment list -g $ResourceGroup -n $account.name `
-        --query "[].{account: '$($account.name)', name: name, sku: sku.name, model: properties.model.name, version: properties.model.version}"
+        --query "[].{account: '$($account.name)', name: name, sku: sku.name, capacity: sku.capacity, model: properties.model.name, version: properties.model.version, versionUpgrade: properties.versionUpgradeOption}"
 }
 
 $immutability = foreach ($account in $resources | Where-Object type -eq "Microsoft.Storage/storageAccounts") {

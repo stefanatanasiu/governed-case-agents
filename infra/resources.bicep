@@ -10,6 +10,8 @@ param deployLedger string = 'false'
 @description('The demonstration session: a prefix for every name in the state storage. Empty or "default" is the default session.')
 param statePrefix string = ''
 
+param modelPair 'mistral4' | 'astra' | 'sol'
+
 var token = toLower(uniqueString(subscription().id, resourceGroup().id, location))
 var placeholder = empty(consoleImageName)
 var ledgerOn = toLower(deployLedger) == 'true'
@@ -136,8 +138,8 @@ resource ai 'Microsoft.CognitiveServices/accounts@2025-06-01' = {
 }
 
 // Deployments on one account are created one after another: the service refuses concurrent changes.
-// The agents' model is the bake-off's choice, gpt-6.1-sol; gpt-6-astra is the runner-up (ADR-008).
-resource generative 'Microsoft.CognitiveServices/accounts/deployments@2025-06-01' = {
+// Keep the Sol / Large 3 baseline available for rollback, even when the preview is not available.
+resource sol 'Microsoft.CognitiveServices/accounts/deployments@2025-06-01' = {
   parent: ai
   name: 'gpt-6.1-sol'
   sku: {
@@ -158,7 +160,7 @@ resource decision 'Microsoft.CognitiveServices/accounts/deployments@2025-06-01' 
   parent: ai
   name: 'Decision-1'
   dependsOn: [
-    generative
+    sol
   ]
   sku: {
     name: 'DataZoneStandard'
@@ -173,8 +175,7 @@ resource decision 'Microsoft.CognitiveServices/accounts/deployments@2025-06-01' 
   }
 }
 
-// The critic comes from another model family (ADR-007, ADR-008). grok-4.7 has no EU Data Zone option; Mistral does.
-resource critic 'Microsoft.CognitiveServices/accounts/deployments@2025-06-01' = {
+resource large3 'Microsoft.CognitiveServices/accounts/deployments@2025-06-01' = {
   parent: ai
   name: 'Mistral-Large-3'
   dependsOn: [
@@ -192,6 +193,56 @@ resource critic 'Microsoft.CognitiveServices/accounts/deployments@2025-06-01' = 
     }
   }
 }
+
+var large4Name = 'mistral-large-4-latest'
+var astraName = 'gpt-6.3-astra'
+
+resource large4 'Microsoft.CognitiveServices/accounts/deployments@2026-11-01' = if (modelPair != 'sol') {
+  parent: ai
+  name: large4Name
+  dependsOn: [
+    large3
+  ]
+  sku: {
+    name: 'DataZoneStandard'
+    capacity: 50
+  }
+  properties: {
+    model: {
+      format: 'Mistral AI'
+      name: large4Name
+      version: '1'
+    }
+    versionUpgradeOption: 'OnceNewDefaultVersionAvailable'
+  }
+}
+
+resource astra 'Microsoft.CognitiveServices/accounts/deployments@2026-11-01' = if (modelPair != 'sol') {
+  parent: ai
+  name: astraName
+  dependsOn: [
+    large4
+  ]
+  sku: {
+    name: 'DataZoneStandard'
+    capacity: 50
+  }
+  properties: {
+    model: {
+      format: 'OpenAI'
+      name: astraName
+      version: '2026-12-11'
+    }
+    versionUpgradeOption: 'NoAutoUpgrade'
+  }
+}
+
+var pairs = {
+  mistral4: { lead: large4Name, critic: astraName }
+  astra: { lead: astraName, critic: large4Name }
+  sol: { lead: sol.name, critic: large3.name }
+}
+var selected = pairs[modelPair]
 
 resource consoleOpenAi 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(ai.id, identity.id, roles.openAiUser)
@@ -753,7 +804,8 @@ resource console 'Microsoft.App/containerApps@2025-07-01' = {
     acrPull
     consoleAi
     consoleOpenAi
-    critic
+    large3
+    astra
     blobAccess
     blobEndpointDns
     cosmosAccess
@@ -797,8 +849,8 @@ resource console 'Microsoft.App/containerApps@2025-07-01' = {
           env: concat([
             { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
             { name: 'GCA_AZURE_OPENAI_BASE_URL', value: 'https://${ai.properties.customSubDomainName}.services.ai.azure.com/openai/v1' }
-            { name: 'GCA_AZURE_OPENAI_MODEL', value: generative.name }
-            { name: 'GCA_CRITIC_MODEL', value: critic.name }
+            { name: 'GCA_AZURE_OPENAI_MODEL', value: selected.lead }
+            { name: 'GCA_CRITIC_MODEL', value: selected.critic }
             { name: 'GCA_DECISION_MODEL', value: decision.name }
             { name: 'GCA_ENTROPY_SOURCE', value: 'drand' }
             { name: 'GCA_AUTONOMY_PROFILE', value: 'demonstration' }
@@ -836,8 +888,8 @@ output registryLoginServer string = registry.properties.loginServer
 output consoleName string = console.name
 output consoleFqdn string = console.properties.configuration.ingress.fqdn
 output openAiBaseUrl string = 'https://${ai.properties.customSubDomainName}.services.ai.azure.com/openai/v1'
-output generativeDeployment string = generative.name
-output criticDeployment string = critic.name
+output generativeDeployment string = selected.lead
+output criticDeployment string = selected.critic
 output decisionDeployment string = decision.name
 output insightsName string = insights.name
 output identityClientId string = identity.properties.clientId

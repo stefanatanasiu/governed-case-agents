@@ -1,12 +1,17 @@
 """DL-14 and the evaluators for every agent: the dataset's labels hold, and each evaluator scores correctly."""
 
 import json
+import os
+from datetime import date
+from pathlib import Path
 
 import pytest
+from agent_framework import Content, Message
 
 from governed_case_agents.core.translation import numbers
 from governed_case_agents.llm.answers import json_object
 from governed_case_agents.llm.factory import _uses_chat_completions
+from governed_case_agents.llm.scripted import ScriptedChatClient, first_user_text
 from governed_case_agents.scenarios.eu_payment_order import agent_evals
 from governed_case_agents.scenarios.eu_payment_order.evaluation import evaluate_completeness
 from governed_case_agents.scenarios.eu_payment_order.models import Filing
@@ -84,6 +89,63 @@ async def test_the_agents_evaluator_runs_complete_filings_through_drafting_and_s
     assert summary["drafting"]["template_conformance"] == 1.0 and summary["drafting"]["consistency"] == 1.0
     assert len(report.scheduling) == 3 and all(s.rounds >= 1 for s in report.scheduling)
     json.dumps(report.to_dict())
+
+
+def test_due_date_probe_changes_only_the_due_date_for_goods_and_services(dl14):
+    _, golden, _ = dl14
+    for item in golden.values():
+        delivery, due = (date.fromisoformat(f["value"]) for f in item["facts"] if f["kind"] == "date")
+        passages = agent_evals._critic_passages(item["reference"])
+        assert passages["wrong_due_date"] == item["reference"].replace(
+            f"due on {due.day} {due:%B %Y}", f"due on {delivery.day} {delivery:%B %Y}")
+
+
+async def test_critic_sees_the_same_sources_for_a_clean_draft_and_two_distinct_errors(tmp_path, dl14):
+    prompts = []
+
+    def review(messages):
+        prompt = first_user_text(messages)
+        prompts.append(prompt)
+        issues = ["payment contradicted"] if "has been paid in full" in prompt else []
+        return Message("assistant", [Content.from_text(json.dumps({"issues": issues}))])
+
+    rt = Runtime.create(tmp_path, critic=(ScriptedChatClient(review), "independent"))
+    report = await agent_evals.evaluate_critic(rt, limit=1)
+    assert report["critic"] == "independent"
+    assert report["flagged"] == {"clean": 0, "wrong_due_date": 0, "paid_in_full": 1}
+    assert len({p.split("Draft passage:")[0] for p in prompts}) == 1
+    _, golden, _ = dl14
+    reference = golden[min(golden)]["reference"]
+    assert prompts[0].endswith(reference)
+    assert prompts[1].endswith(reference.replace("due on 10 March 2026", "due on 24 February 2026"))
+    assert prompts[2].endswith(reference.replace("remains unpaid.", "has been paid in full."))
+
+
+async def test_invalid_critic_output_is_not_counted_as_a_detection_or_a_clean_review(tmp_path):
+    client = ScriptedChatClient(lambda _: Message("assistant", [Content.from_text('{"issues": "none"}')]))
+    with pytest.raises(ValueError, match="expected an issues list"):
+        await agent_evals.evaluate_critic(Runtime.create(tmp_path, critic=(client, "invalid")), limit=1)
+
+
+def test_bakeoff_keeps_reversed_pairs_isolated_and_preserves_a_missed_target(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
+    from scripts import bakeoff
+
+    def evaluate(args, *, env, **kwargs):
+        path = Path(args[args.index("--json") + 1])
+        lead, critic = env["GCA_AZURE_OPENAI_MODEL"], env["GCA_CRITIC_MODEL"]
+        missed = args[1] == "eval" and lead == "alpha"
+        path.write_text(json.dumps({"pair": [lead, critic], "meets_targets": not missed}), encoding="utf-8")
+        return int(missed)
+
+    monkeypatch.setenv("GCA_CRITIC_MODEL", "original")
+    monkeypatch.setattr(bakeoff.subprocess, "call", evaluate)
+    pairs = {"alpha": "beta", "beta": "alpha"}
+    assert not bakeoff.run(pairs, tmp_path, agents=2, translations=2, concurrency=1, probe=True)
+    for lead, critic in pairs.items():
+        for name in (f"agents-{lead}", f"critic-{critic}"):
+            assert json.loads((tmp_path / f"{name}.json").read_text())["pair"] == [lead, critic]
+    assert os.environ["GCA_CRITIC_MODEL"] == "original"
 
 
 async def test_the_translation_evaluator_measures_the_recorded_engine(tmp_path):

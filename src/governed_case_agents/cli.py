@@ -555,6 +555,18 @@ async def _eval_agents(args: argparse.Namespace) -> int:
     return 0
 
 
+async def _eval_critic(args: argparse.Namespace) -> int:
+    with tempfile.TemporaryDirectory(prefix="gca-critic-") as scratch:
+        rt = Runtime.create(Path(scratch), provider=args.model)
+        report = await agent_evals.evaluate_critic(rt, limit=args.limit, concurrency=args.concurrency)
+    print(f"Critic {report['critic']}, {report['cases']} filings, three passages per filing:")
+    for variant, count in report["flagged"].items():
+        print(f"  {variant}: {count}/{report['cases']} flagged")
+    if args.json:
+        Path(args.json).write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    return 0
+
+
 async def _eval_translation(args: argparse.Namespace) -> int:
     from .llm.factory import make_live_client
 
@@ -1252,6 +1264,13 @@ def build_parser() -> argparse.ArgumentParser:
     eva.add_argument("--no-scheduling", action="store_true", help="stop after drafting")
     eva.add_argument("--json", metavar="PATH", help="also write the report as JSON")
 
+    evc = sub.add_parser("eval-critic", help="review clean passages and two seeded errors per filing")
+    evc.add_argument("--model", choices=PROVIDERS, default="scripted",
+                     help="azure_openai uses GCA_CRITIC_MODEL when configured, otherwise the main model")
+    evc.add_argument("--limit", type=int, default=20, help="complete filings to sample (default 20)")
+    evc.add_argument("--concurrency", type=int, default=2)
+    evc.add_argument("--json", metavar="PATH", help="also write the reviews and flag counts as JSON")
+
     evt = sub.add_parser("eval-translation", help="evaluate the translation engine on DL-14: glossary and checks")
     evt.add_argument("--engine", default="recorded",
                      help="recorded (Azure AI Translator's recordings), azure (live), or model:<deployment>")
@@ -1350,7 +1369,8 @@ def main(argv: list[str] | None = None) -> int:
                 "oppose": _oppose, "admissibility": _admissibility, "take-over": _take_over, "screening": _screening,
                 "answer-offer": _answer_offer, "book": _book, "adjourn": _adjourn,
                 "sign-adjournment": _sign_adjournment, "hearing-held": _hearing_held, "redteam": _redteam,
-                "eval-agents": _eval_agents, "eval-translation": _eval_translation, "recover": _recover,
+                "eval-agents": _eval_agents, "eval-critic": _eval_critic, "eval-translation": _eval_translation,
+                "recover": _recover,
                 "perturb": _perturb, "calibrate": _calibrate}
     # In Azure every command traces, so a case moved from the command line keeps one complete trace.
     tracing = args.trace or bool(os.environ.get("APPLICATIONINSIGHTS_CONNECTION_STRING"))

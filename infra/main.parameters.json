@@ -19,6 +19,9 @@
     },
     "statePrefix": {
       "value": "${GCA_STATE_PREFIX=}"
+    },
+    "modelPair": {
+      "value": "${GCA_MODEL_PAIR=mistral4}"
     }
   }
 }

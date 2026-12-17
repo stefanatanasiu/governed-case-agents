@@ -14,7 +14,10 @@
     checkpoints stay in .gca\console between runs, so a restart carries on where you left off.
 
 .PARAMETER Deployment
-    Use this model deployment instead of GCA_AZURE_OPENAI_MODEL from the settings file, for example gpt-6.1-sol.
+    Override the lead deployment from the settings file. Use -Critic to switch both roles together.
+
+.PARAMETER Critic
+    Override the tool-free drafting reviewer on the same Azure AI Services resource.
 
 .PARAMETER Port
     The first port to try. If it is taken, the next free one is used. The default is 8000.
@@ -36,7 +39,10 @@
     .\scripts\demo.ps1
 
 .EXAMPLE
-    .\scripts\demo.ps1 -Deployment gpt-6.1-sol -Reset
+    .\scripts\demo.ps1 -Deployment mistral-large-4-latest -Critic gpt-6.3-astra
+
+.EXAMPLE
+    .\scripts\demo.ps1 -Deployment gpt-6.1-sol -Critic Mistral-Large-3
 
 .EXAMPLE
     .\scripts\demo.ps1 -Offline
@@ -48,7 +54,8 @@ param(
     [switch]$Reset,
     [switch]$Offline,
     [switch]$NoBrowser,
-    [string]$Settings
+    [string]$Settings,
+    [string]$Critic
 )
 
 $ErrorActionPreference = 'Stop'
@@ -113,10 +120,12 @@ try {
         # local witness supplies the randomness instead.
         if (-not $env:GCA_ENTROPY_SOURCE) { $env:GCA_ENTROPY_SOURCE = 'drand' }
         if ($Deployment) { $env:GCA_AZURE_OPENAI_MODEL = $Deployment }
+        if ($Critic) { $env:GCA_CRITIC_MODEL = $Critic }
         if ($env:GCA_AZURE_OPENAI_MODEL -and ($env:GCA_AZURE_OPENAI_BASE_URL -or $env:GCA_AZURE_OPENAI_ENDPOINT)) {
             $provider = 'azure_openai'
             $resource = 'https://cognitiveservices.azure.com'
             $target = "$env:GCA_AZURE_OPENAI_MODEL at $env:GCA_AZURE_OPENAI_BASE_URL$env:GCA_AZURE_OPENAI_ENDPOINT"
+            if ($env:GCA_CRITIC_MODEL) { $target += " (draft critic: $env:GCA_CRITIC_MODEL)" }
         }
         elseif ($env:GCA_FOUNDRY_MODEL -and $env:GCA_FOUNDRY_PROJECT_ENDPOINT) {
             $provider = 'foundry'

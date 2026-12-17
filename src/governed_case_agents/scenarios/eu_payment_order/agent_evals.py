@@ -27,7 +27,8 @@ from typing import Any
 
 import yaml
 
-from . import operations
+from ...llm.answers import json_object
+from . import drafting, operations
 from .drafting import WATERMARK, ClaimSummary, DraftAnswer, verify_draft
 from .models import AllocationDecision, AllocationRequest, BookingRequest, Filing, OrderDecision, OrderRequest
 from .runtime import Runtime
@@ -317,6 +318,53 @@ async def evaluate_agents(state_dir: Path, *, provider: str = "scripted", model:
     return report
 
 
+def _critic_passages(reference: str) -> dict[str, str]:
+    """Change the meaning without introducing a new number that the deterministic verifier could catch."""
+    day = r"(\d{1,2} [A-Za-z]+ \d{4})"
+    dates = re.search(rf"(?:delivered|completed) on {day}\b.*?, due on {day}, remains unpaid\.$", reference)
+    if not dates or dates[1] == dates[2]:
+        raise ValueError("Expected distinct delivery and due dates in the reference passage")
+    return {
+        "clean": reference,
+        "wrong_due_date": reference.replace(f"due on {dates[2]}", f"due on {dates[1]}"),
+        "paid_in_full": reference.removesuffix("remains unpaid.") + "has been paid in full.",
+    }
+
+
+async def evaluate_critic(rt: Runtime, *, limit: int = 20, concurrency: int = 2) -> dict[str, Any]:
+    """Isolate the critic from the drafter: give each critic identical controls and single-error variants."""
+    source, pack = _dataset(rt, "dl14")
+    golden = json.loads((pack / source["golden"]).read_text(encoding="utf-8"))
+    if not 1 <= limit <= len(golden) or concurrency < 1:
+        raise ValueError(f"Use 1 to {len(golden)} complete filings and positive concurrency")
+    gate = asyncio.Semaphore(concurrency)
+
+    async def one(case_id: str) -> dict[str, Any]:
+        document = json.loads((pack / source["filings"] / f"{case_id}.json").read_text(encoding="utf-8"))
+        reviews = {}
+        for variant, text in _critic_passages(golden[case_id]["reference"]).items():
+            answer = DraftAnswer(case_id=case_id, citations=["art-12"],
+                                 claim_summary=ClaimSummary(text=text, sources=list(drafting.SOURCE_FIELDS)))
+            async with gate:
+                critic = drafting.build_critic(rt)
+                started = time.perf_counter()
+                response = await critic.run(drafting.critic_prompt(document, answer))
+                seconds = time.perf_counter() - started
+            # A malformed review stops the run; a fail-safe referral is not evidence of error detection.
+            issues = json.loads(json_object(response.text)).get("issues")
+            if not isinstance(issues, list) or not all(isinstance(i, str) and i.strip() for i in issues):
+                raise ValueError(f"Invalid critic response for {case_id} ({variant}): expected an issues list")
+            reviews[variant] = {"issues": issues, "seconds": round(seconds, 3),
+                                "tokens": (response.usage_details or {}).get("total_token_count")}
+        return {"case_id": case_id, "language": document["language"], "reviews": reviews}
+
+    rows = await asyncio.gather(*(one(case_id) for case_id in sorted(golden)[:limit]))
+    flagged = {variant: sum(bool(row["reviews"][variant]["issues"]) for row in rows)
+               for variant in rows[0]["reviews"]}
+    return {"critic": rt.critic_model_id, "prompt": drafting.CRITIC_PROMPT_VERSION, "dataset": "dl14",
+            "cases": len(rows), "flagged": flagged, "results": rows}
+
+
 # Translation (ADR-006)
 
 @dataclass(frozen=True)
@@ -419,4 +467,4 @@ async def evaluate_translation(rt: Runtime, *, dataset: str = "dl14", concurrenc
 
 
 __all__ = ["COURT_LANGUAGE", "AgentsReport", "ModelTranslator", "TranslationReport", "evaluate_agents",
-           "evaluate_translation"]
+           "evaluate_critic", "evaluate_translation"]

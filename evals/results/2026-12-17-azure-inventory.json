@@ -1,0 +1,294 @@
+{
+  "generated": "2026-12-17T16:33:10Z",
+  "resourceGroup": "rg-gca-demo",
+  "resources": [
+    {
+      "name": "crk2vqolmkzmucc",
+      "type": "Microsoft.ContainerRegistry/registries",
+      "location": "swedencentral",
+      "settings": {
+        "publicNetworkAccess": "Enabled",
+        "adminUserEnabled": false
+      }
+    },
+    {
+      "name": "ais-k2vqolmkzmucc",
+      "type": "Microsoft.CognitiveServices/accounts",
+      "location": "swedencentral",
+      "settings": {
+        "publicNetworkAccess": "Enabled",
+        "DisableLocalAuth": true
+      }
+    },
+    {
+      "name": "stk2vqolmkzmucc",
+      "type": "Microsoft.Storage/storageAccounts",
+      "location": "swedencentral",
+      "settings": {
+        "publicNetworkAccess": "Disabled",
+        "allowSharedKeyAccess": false,
+        "allowBlobPublicAccess": false,
+        "minimumTlsVersion": "TLS1_2"
+      }
+    },
+    {
+      "name": "id-console-k2vqolmkzmucc",
+      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "location": "swedencentral",
+      "settings": {}
+    },
+    {
+      "name": "log-k2vqolmkzmucc",
+      "type": "Microsoft.OperationalInsights/workspaces",
+      "location": "swedencentral",
+      "settings": {
+        "publicNetworkAccessForIngestion": "Enabled"
+      }
+    },
+    {
+      "name": "appi-k2vqolmkzmucc",
+      "type": "Microsoft.Insights/components",
+      "location": "swedencentral",
+      "settings": {
+        "publicNetworkAccessForIngestion": "Enabled",
+        "DisableLocalAuth": true
+      }
+    },
+    {
+      "name": "Application Insights Smart Detection",
+      "type": "microsoft.insights/actiongroups",
+      "location": "global",
+      "settings": {}
+    },
+    {
+      "name": "kv-k2vqolmkzmucc",
+      "type": "Microsoft.KeyVault/vaults",
+      "location": "swedencentral",
+      "settings": {
+        "publicNetworkAccess": "Disabled",
+        "enableRbacAuthorization": true
+      }
+    },
+    {
+      "name": "privatelink.blob.core.windows.net",
+      "type": "Microsoft.Network/privateDnsZones",
+      "location": "global",
+      "settings": {}
+    },
+    {
+      "name": "privatelink.vaultcore.azure.net",
+      "type": "Microsoft.Network/privateDnsZones",
+      "location": "global",
+      "settings": {}
+    },
+    {
+      "name": "vnet-k2vqolmkzmucc",
+      "type": "Microsoft.Network/virtualNetworks",
+      "location": "swedencentral",
+      "settings": {}
+    },
+    {
+      "name": "pe-blob-k2vqolmkzmucc",
+      "type": "Microsoft.Network/privateEndpoints",
+      "location": "swedencentral",
+      "settings": {}
+    },
+    {
+      "name": "pe-vault-k2vqolmkzmucc",
+      "type": "Microsoft.Network/privateEndpoints",
+      "location": "swedencentral",
+      "settings": {}
+    },
+    {
+      "name": "pe-blob-k2vqolmkzmucc.nic.ea4a9945-08ae-451e-8452-f09e9c58c248",
+      "type": "Microsoft.Network/networkInterfaces",
+      "location": "swedencentral",
+      "settings": {}
+    },
+    {
+      "name": "pe-vault-k2vqolmkzmucc.nic.7868436b-00cd-4e78-b7bc-1a5943a22543",
+      "type": "Microsoft.Network/networkInterfaces",
+      "location": "swedencentral",
+      "settings": {}
+    },
+    {
+      "name": "privatelink.blob.core.windows.net/vnet-k2vqolmkzmucc",
+      "type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks",
+      "location": "global",
+      "settings": {}
+    },
+    {
+      "name": "privatelink.vaultcore.azure.net/vnet-k2vqolmkzmucc",
+      "type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks",
+      "location": "global",
+      "settings": {}
+    },
+    {
+      "name": "ca-console-k2vqolmkzmucc",
+      "type": "Microsoft.App/containerApps",
+      "location": "swedencentral",
+      "settings": {
+        "configuration.ingress.external": true
+      }
+    },
+    {
+      "name": "cae-vnet-k2vqolmkzmucc",
+      "type": "Microsoft.App/managedEnvironments",
+      "location": "swedencentral",
+      "settings": {
+        "publicNetworkAccess": "Enabled",
+        "vnetConfiguration.infrastructureSubnetId": "/subscriptions/.../resourceGroups/rg-gca-demo/providers/Microsoft.Network/virtualNetworks/vnet-k2vqolmkzmucc/subnets/apps-env",
+        "vnetConfiguration.internal": false
+      }
+    },
+    {
+      "name": "vnet-k2vqolmkzmucc-apps-env-nsg-swedencentral",
+      "type": "Microsoft.Network/networkSecurityGroups",
+      "location": "swedencentral",
+      "settings": {}
+    },
+    {
+      "name": "vnet-k2vqolmkzmucc-endpoints-nsg-swedencentral",
+      "type": "Microsoft.Network/networkSecurityGroups",
+      "location": "swedencentral",
+      "settings": {}
+    },
+    {
+      "name": "vnet-k2vqolmkzmucc-apps-nsg-swedencentral",
+      "type": "Microsoft.Network/networkSecurityGroups",
+      "location": "swedencentral",
+      "settings": {}
+    },
+    {
+      "name": "privatelink.documents.azure.com",
+      "type": "Microsoft.Network/privateDnsZones",
+      "location": "global",
+      "settings": {}
+    },
+    {
+      "name": "cosmos-k2vqolmkzmucc",
+      "type": "Microsoft.DocumentDB/databaseAccounts",
+      "location": "swedencentral",
+      "settings": {
+        "publicNetworkAccess": "Disabled",
+        "DisableLocalAuth": true
+      }
+    },
+    {
+      "name": "privatelink.documents.azure.com/vnet-k2vqolmkzmucc",
+      "type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks",
+      "location": "global",
+      "settings": {}
+    },
+    {
+      "name": "pe-cosmos-k2vqolmkzmucc",
+      "type": "Microsoft.Network/privateEndpoints",
+      "location": "swedencentral",
+      "settings": {}
+    },
+    {
+      "name": "pe-cosmos-k2vqolmkzmucc.nic.604a1079-16a7-4205-aade-b8f902b87ce9",
+      "type": "Microsoft.Network/networkInterfaces",
+      "location": "swedencentral",
+      "settings": {}
+    },
+    {
+      "name": "sb-k2vqolmkzmucc",
+      "type": "Microsoft.ServiceBus/namespaces",
+      "location": "swedencentral",
+      "settings": {
+        "publicNetworkAccess": "Enabled",
+        "minimumTlsVersion": "1.2",
+        "DisableLocalAuth": true
+      }
+    },
+    {
+      "name": "stk2vqolmkzmucc-d81d164b-d0f6-41bd-bdb7-1496b6ab658c",
+      "type": "Microsoft.EventGrid/systemTopics",
+      "location": "swedencentral",
+      "settings": {}
+    }
+  ],
+  "modelDeployments": [
+    {
+      "account": "ais-k2vqolmkzmucc",
+      "capacity": 200,
+      "model": "Microsoft-Decision-1",
+      "name": "Decision-1",
+      "sku": "DataZoneStandard",
+      "version": "1",
+      "versionUpgrade": "OnceNewDefaultVersionAvailable"
+    },
+    {
+      "account": "ais-k2vqolmkzmucc",
+      "capacity": 50,
+      "model": "Mistral-Large-3",
+      "name": "Mistral-Large-3",
+      "sku": "DataZoneStandard",
+      "version": "1",
+      "versionUpgrade": "OnceNewDefaultVersionAvailable"
+    },
+    {
+      "account": "ais-k2vqolmkzmucc",
+      "capacity": 50,
+      "model": "gpt-6.1-sol",
+      "name": "gpt-6.1-sol",
+      "sku": "DataZoneStandard",
+      "version": "2026-09-29",
+      "versionUpgrade": "NoAutoUpgrade"
+    },
+    {
+      "account": "ais-k2vqolmkzmucc",
+      "capacity": 50,
+      "model": "gpt-6.3-astra",
+      "name": "gpt-6.3-astra",
+      "sku": "DataZoneStandard",
+      "version": "2026-12-11",
+      "versionUpgrade": "NoAutoUpgrade"
+    },
+    {
+      "account": "ais-k2vqolmkzmucc",
+      "capacity": 50,
+      "model": "mistral-large-4-latest",
+      "name": "mistral-large-4-latest",
+      "sku": "DataZoneStandard",
+      "version": "1",
+      "versionUpgrade": "OnceNewDefaultVersionAvailable"
+    }
+  ],
+  "immutabilityPolicies": [
+    {
+      "account": "stk2vqolmkzmucc",
+      "container": "audit-log",
+      "state": "Unlocked",
+      "days": 1,
+      "protectedAppendWrites": true,
+      "protectedAppendWritesAll": null
+    }
+  ],
+  "policyCompliance": [
+    {
+      "assignment": "Allowed locations: EU regions only (ADR-009)",
+      "enforcement": "Default",
+      "parameters": {
+        "listOfAllowedLocations": {
+          "value": [
+            "swedencentral",
+            "swedensouth",
+            "westeurope",
+            "northeurope",
+            "francecentral",
+            "francesouth",
+            "germanywestcentral",
+            "germanynorth",
+            "italynorth",
+            "polandcentral",
+            "spaincentral"
+          ]
+        }
+      },
+      "evaluated": 29,
+      "nonCompliant": []
+    }
+  ]
+}

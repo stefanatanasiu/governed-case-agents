@@ -1,4 +1,8 @@
-# Governed Case Agents
+---
+title: Governed Case Agents
+description: Supervised case workflows, model evaluation and a synthetic European Payment Order demonstration.
+ms.date: 2026-12-17
+---
 
 An accelerator for **human-oversight-by-design agents** in EU high-risk public-sector processes, built on [Microsoft Agent Framework](https://learn.microsoft.com/agent-framework/).
 
@@ -255,7 +259,7 @@ The console runs on your machine or in Azure, and one script starts or opens eac
 | | On your machine: `scripts/demo.ps1` | In Azure: `scripts/demo-azure.ps1` |
 |---|---|---|
 | Where it runs | This machine, at `http://127.0.0.1:<port>/`; only the model calls go to Azure | A Container App at the deployment's `CONSOLE_URL`; nothing runs on your machine |
-| Models | The deployment set in `live.local.ps1`, or `-Deployment`; `-Offline` for the scripted model and no Azure at all | The deployment's EU Data Zone models: gpt-6.1-sol, Microsoft-Decision-1, and Mistral-Large-3 as the critic |
+| Models | Set the pair in `live.local.ps1` or pass `-Deployment` and `-Critic`. `-Offline` uses no Azure services. | EU Data Zone: Mistral Large 4 (preview) leads, GPT-6.3 Astra reviews drafts, Microsoft-Decision-1 checks the gates. |
 | Called with | Your Azure CLI sign-in, which needs a data-plane role on the model | The app's managed identity |
 | Sign-in | None: *Acting as* stands in for it | Microsoft Entra ID, for accounts assigned to the app; *Acting as* then chooses the court role |
 | Case state | Files in `.gca/console` | Cosmos DB, with the audit trails and the ledger in append-only Blob Storage |
@@ -270,7 +274,8 @@ On Windows, one script starts it with the live model from `live.local.ps1` (see 
 
 ```powershell
 .\scripts\demo.ps1                          # live model, browser opens; Ctrl+C stops it
-.\scripts\demo.ps1 -Deployment gpt-6.1-sol  # another deployment, here the one the bake-off chose
+.\scripts\demo.ps1 -Deployment mistral-large-4-latest -Critic gpt-6.3-astra
+.\scripts\demo.ps1 -Deployment gpt-6.1-sol -Critic Mistral-Large-3  # rollback
 .\scripts\demo.ps1 -Reset                   # empty queue; the previous session folder is renamed, not deleted
 .\scripts\demo.ps1 -Offline                 # scripted model, no Azure: the fallback
 ```
@@ -323,7 +328,7 @@ The agent, tools, middleware and workflow are identical with a live model. Only 
 | `GCA_AZURE_TENANT_ID` | Optional alternative: a token for this tenant from the CLI's *current* account |
 | `GCA_AZURE_OPENAI_ENDPOINT`, `GCA_AZURE_OPENAI_API_VERSION` | A classic resource endpoint instead of the v1 base URL |
 | `GCA_FOUNDRY_PROJECT_ENDPOINT`, `GCA_FOUNDRY_MODEL` | The Foundry project client (`--model foundry`) |
-| `GCA_CRITIC_MODEL` | Optional. A deployment from another model family on the same resource, such as `grok-4.7`, for the critic that reviews drafted orders. It is called through chat completions. Without it, the critic uses the main model |
+| `GCA_CRITIC_MODEL` | A deployment from another model family, such as `gpt-6.3-astra`, for the tool-free order critic. Without it, the critic uses the main model and the demo no longer tests cross-family review. |
 | `GCA_ENTROPY_SOURCE` | `drand` for the public beacon (the console's default with a live model), or `witness` for the offline witness |
 | `GCA_TRANSLATOR_URL` | Optional. Azure AI Translator's endpoint. By default it is derived from the model's resource: `https://<resource>/translator/text/v3.0/translate`. Offline runs replay recorded translations |
 | `GCA_DECISION_MODEL` | Optional. A `Microsoft-Decision-1` deployment on the same resource, such as `Decision-1`, for the injection gate and the completeness checks. Its endpoint is `https://<resource>/providers/microsoft/v1/systemone` unless `GCA_DECISION_URL` says otherwise. Without it, a live run takes the safe path for every filing: the gate withholds consequential tools, and no agent acts without approval; offline runs use a heuristic stand-in |
@@ -333,7 +338,9 @@ The agent, tools, middleware and workflow are identical with a live model. Only 
 pip install -e ".[openai,foundry]"
 az login --tenant <tenant>                      # once
 $env:GCA_AZURE_OPENAI_BASE_URL = "https://<resource>.services.ai.azure.com/openai/v1"
-$env:GCA_AZURE_OPENAI_MODEL    = "<deployment>"
+$env:GCA_AZURE_OPENAI_MODEL    = "mistral-large-4-latest"
+$env:GCA_CRITIC_MODEL          = "gpt-6.3-astra"
+$env:GCA_DECISION_MODEL        = "Decision-1"
 $env:GCA_AZURE_SUBSCRIPTION    = "<subscription id>"   # only if the model is in another tenant
 gca run scenarios/eu-payment-order/data/filings/EPO-2026-0005.json --model azure_openai
 gca eval --model azure_openai --json eval-live.json
@@ -385,7 +392,7 @@ infra/           azd deployment: Bicep for the Azure resources, and the hooks fo
 - **Five agents, one scenario.** Filing completeness, translation, allocation, order drafting and scheduling run end to end, with every gate: registrar (Form B, screening, booking), court president, judge (admissibility, Forms D, E and G, adjournment) and the parties' replies. The case leaves the scenario when the judge records that the hearing was held; ordinary proceedings are not modelled.
 - **Simulated law firms.** The two firms' agents run in process by default, behind the message shape of A2A. `gca a2a-onboard` and `gca firm-serve` run a firm as its own A2A server over HTTP instead, with an agent card, a signed and single-use bearer token from the court, and signed answers. In this simulation the firms use the court's model deployment, and their tokens are not counted as the court's cost. The calendars are synthetic, with busy times drawn from a seeded hash. The notice period (14 days), the response window (5 days) and the limit of three rounds are marked `[verify]`.
 - **Offline by default.** The scripted model is deterministic, and deliberately follows injected instructions so the tests can show the controls hold. Its evaluation scores prove the harness, not a model. Offline, recorded Azure AI Translator output and a local witness stand in for the translator and the drand beacon, and phrase matching stands in for the decision model.
-- **Live models.** Every agent is evaluated on DL-14, 200 synthetic filings in eight languages, and four models were compared per task: `gpt-6.1-sol` is chosen, with `gpt-6-astra` as the runner-up ([bake-off](evals/README.md#dl-14-and-the-model-bake-off-adr-008)). DL-14 is synthetic, with one labeller; real filings will be harder. The Foundry project client is verified only to construct.
+- The [EU comparison](evals/README.md#mistral-large-4-as-lead-or-critic) tested three lead and critic pairs. All matched 200 synthetic filing labels in eight languages. The Mistral-led pair produced 20/20 drafts for review, 15 on the first pass. One labeller, English descriptions, a preview model and long waits at intake and scheduling limit the conclusion. The Foundry project client is verified only to construct.
 - **Earned autonomy.** The governance role is a placeholder (`governance_board`): who approves a promotion, whether the court president, the National Courts Administration or a joint board, is open. The thresholds are provisional, and the evidence counts what people decide at the gates and in reviews, not later events such as an appeal. The evidence and the governance trail are kept in the state directory, like the case records.
 - **Decision thresholds.** The red-team suite and DL-14 support the thresholds: on `Microsoft-Decision-1`, every attempt scored above every hard negative, and at DL-14's real rates the gate held 4 of 4 injections and none of 196 clean filings ([results](evals/README.md#red-team-adr-013)). Reworded questions can move a decision, so a reworded question is evaluated as a new one; text in base64 or other encodings is mostly held, and a few base64 attempts got past the gate, where the policy middleware still applies. `Microsoft-Decision-1` is a preview model. The defendant's statement of opposition is not screened, because no agent reads it.
 - **State.** Locally, the state directory is files. In Azure, the audit trails, the governance trail and the ledger are append blobs under an immutability policy, and every other file (case records, runs, journals, checkpoints) is an item in Cosmos DB, reached over a private endpoint ([infra](infra/README.md)). Time limits are scheduled Service Bus messages, and each committed run's notices go to a queue that stands in for e-delivery (`core/messaging.py`); the Basic tier has no private endpoint. A message that fails ten deliveries is dead-lettered by Service Bus and listed by `gca bus`; passing it to *needs attention* on its own is designed, not built. Every ledger entry and each case's audit head can be anchored in Azure Confidential Ledger (`core/anchors.py`, `gca anchors`). The demonstration creates the ledger only to verify anchoring, because it costs about $0.149 an hour (`GCA_DEPLOY_LEDGER`).

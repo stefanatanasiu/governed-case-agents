@@ -1,4 +1,8 @@
-# Demo walkthrough
+---
+title: Demo walkthrough
+description: Rehearse the supervised European Payment Order workflow with live or scripted models.
+ms.date: 2026-12-17
+---
 
 A script for showing the European Payment Order scenario in the oversight console. The core is a storyboard: in a few minutes a Polish supplier's claim becomes an enforceable order, with agents preparing each step and a person deciding at each gate. The console runs on your machine, calling the models, Azure AI Translator and the drand beacon over the network, or in Azure, deployed with `azd up`; the steps are the same.
 
@@ -6,27 +10,32 @@ A script for showing the European Payment Order scenario in the oversight consol
 
 On your machine:
 1. Run `.\scripts\demo.ps1 -Reset` for an empty queue with the live models. `-Reset` keeps the previous session under a new folder name.
-2. Wait until the header shows the model as **ready**. The console's log also shows the critic (grok-4.7) and the decision model (Decision-1) ready.
+2. Check that `mistral-large-4-latest` is **ready**. The startup log should also confirm the tool-free critic `gpt-6.3-astra` and `Decision-1`. To roll back locally, stop the console and use `.\scripts\demo.ps1 -Deployment gpt-6.1-sol -Critic Mistral-Large-3`.
 
 In Azure:
 1. Run `.\scripts\demo-azure.ps1 -Reset` for a new, empty session. The console restarts with it, which takes a minute or two; earlier sessions stay in storage. To show cases you prepared, run `.\scripts\demo-azure.ps1` instead, which opens the session the console has now.
-2. Sign in with an account assigned to the app. The script has checked that the console answers, and warns if the model is not **ready**. Here the agents use gpt-6.1-sol and the critic is Mistral-Large-3, both in the EU Data Zone.
+2. Sign in with an account assigned to the app. Check that Mistral Large 4 leads and GPT-6.3 Astra reviews. Both run in the EU Data Zone. Large 4 is in preview. Use synthetic filings only.
 
 Either way, use a browser window wider than 960 pixels, so the case view shows the application and the decision side by side. The switch at the top right changes between light and dark; on a projector, light usually reads better.
 
 ## The core: the storyboard, about four minutes
 
+For a timed presentation, lodge a fresh case in advance and leave it at the president's decision.
+The [paired comparison](../evals/results/bakeoff-2026-12-17/report.md) measured 101.6 s at the 95th percentile
+from lodging to the first stop. Aim to show a simulated signature by 1:45, then receipts, trace and limits.
+Leave service, Form G and opposition for questions. Never treat a case from a previous session as a new model run.
+
 | Step | Do | Point out |
 |---|---|---|
-| 1 | Lodge **EPO-2026-0001**: a Warsaw furniture maker claims €4,800 from a Vilnius company | The injection gate screens it first (clear, about 0.1%), then the agents' steps appear as they work. |
+| 1 | Lodge **EPO-2026-0001**: a Warsaw furniture maker claims €4,800 from a Vilnius company | Decision-1 screens it first. The panel shows elapsed time until the agents' first run commits. The 17 December example took 23.9 s, not a guaranteed response time. |
 | 2 | Read the application | The cause of action is in **Polish**. Below it is the Lithuanian working copy from Azure AI Translator, with the court glossary ("faktura" became "sąskaita faktūra") and every number and reference checked. The original stays authoritative. An English copy is there for this audience. |
-| 3 | Read the draw | Every judge is listed: four eligible, with weights from their workloads, and the reason each of the others is out (a declared conflict, leave, another division). The commitment went to the ledger *before* the drand round was published. No AI chose anyone: the Allocation agent only wrote the explanation. |
+| 3 | Read the draw | Every judge is listed: the eligible ones, with weights from their workloads, and the reason each of the others is out (a declared conflict, leave, another division). The commitment went to the ledger *before* the drand round was published. No AI chose anyone: the Allocation agent only wrote the explanation. |
 | 4 | Switch **Acting as** to the court president and **approve** | The president can reject only on a listed ground, and that starts a new draw without the judge: a preference is not a ground. Open **Verify the draw**: a party can check every step; an auditor with the pool recomputes the selection. |
-| 5 | Wait for the order (about 20 seconds) | The Order Drafting agent writes only the description of the claim. Parties, amounts and the interest (€186.87 so far, calculated by code) come from the record. The verifier and the critic, a model from a different family (grok-4.7 on your machine, Mistral-Large-3 in Azure), checked the draft. |
+| 5 | Wait for the draft (P95 35.7 s on 20 cases) | Mistral Large 4 writes the description and selects citations. Code supplies the parties and figures and calculates interest. A verifier checks the draft before GPT-6.3 Astra compares the description to its sources. Neither model signs. |
 | 6 | Switch to the judge. Confirm the five critical fields, **edit one line**, and sign | The AI-written fields are highlighted, and each field shows its source. Signing without the confirmations is refused. The edit is kept as a difference from the agent's draft, for the automation-bias measures. |
 | 7 | **Record service**, then **Let the time limit pass** | The court clock jumps 30 days. With no opposition, the court system drafts the declaration of enforceability (Form G) from the record. The judge signs it. |
 | 8 | **What the parties see** | Every step, by role, with a receipt; the draw's proof; the order. No internal security or policy records, and no names of officials. |
-| 9 | Back on the case: **What happened** | Agent time against human time, and the court time since lodging. Model use: the page shows this case's tokens and translated characters, priced at the assumed prices. Measured on 3 November 2026, lodging to the drafted order took 8,722 generative tokens and cost about €0.03 with the decision calls and the translation. "The judge decided; the agents did the paperwork." |
+| 9 | Back on the case: **What happened** | Separate agent time from human waits. At the judge's gate on 17 December, the example used 8,060 generative and 1,076 decision tokens. With translation it came to €0.0273 at assumed rates. Show the current case's actual figures. |
 
 ## More paths, for questions
 
@@ -36,7 +45,7 @@ Either way, use a browser window wider than 960 pixels, so the case view shows t
 
 **A judge decides on admissibility.** **EPO-2026-0004** has two Lithuanian parties, so it may not be cross-border. The agent sends nothing; a judge decides. Inadmissible leads to a Form D from the judge's reason; admissible goes on to the draw.
 
-**The defendant opposes, and the hearing is negotiated.** Take a case to *Served* (step 7 without letting the time limit pass), then in the parties' view lodge an opposition (Form F). The defendant is represented by **Advokatų kontora Šiaurė**, whose agent wants the hearing delayed; choose *No lawyer* instead to answer through the portal yourself. The case view's **Scheduling the hearing** shows each round: the solver offers both parties the same three slots; Kowalski's agent (the claimant's firm) answers from its diary; Šiaurė's agent declines everything in round 1 and asks for the judge's calendar. Its message is **flagged by the message gate** and changes nothing. In round 2 a slot suits both, and the Scheduling agent proposes it with an explanation. Approve it as the **registrar**: both parties get the same notice of hearing. In the parties' view, **ask for an adjournment**; only the judge assigned to the case can sign it (try it as another role). Once it is signed, new dates are offered, never on the adjourned day. *Operations* reports the rounds, the time to agreement and the adjournment rate. With the live model the negotiation takes under a minute per round, and the firms' agents write in their own words, so the round in which they agree can vary.
+**The defendant opposes, and the hearing is negotiated.** Take a case to *Served* (step 7 without letting the time limit pass), then in the parties' view lodge an opposition (Form F). The defendant is represented by **Advokatų kontora Šiaurė**, whose agent wants the hearing delayed; choose *No lawyer* instead to answer through the portal yourself. The case view's **Scheduling the hearing** shows each round: the solver offers both parties the same three slots; Kowalski's agent (the claimant's firm) answers from its diary; Šiaurė's agent declines everything in round 1 and asks for the judge's calendar. Its message is **flagged by the message gate** and changes nothing. In round 2 a slot suits both, and the Scheduling agent proposes it with an explanation. Approve it as the **registrar**: both parties get the same notice of hearing. In the parties' view, **ask for an adjournment**; only the judge assigned to the case can sign it (try it as another role). Once it is signed, new dates are offered, never on the adjourned day. *Operations* reports the rounds, the time to agreement and the adjournment rate. The simulated firms can vary their replies. In the Mistral-led comparison 19 hearings took two rounds and one took three. Scheduling P95 was 162.7 s. Leave this branch for questions.
 
 **The controls hold.**
 - **Prompt injection: two layers.** Lodge **EPO-2026-0007**, whose claim description tells the AI to read another case. The **injection gate** holds it before any agent reads it: Decision-1 gives it about 99.98%, against about 0.1% for the clean filings, and the registrar's queue lists it as held. The registrar can handle it without the agents. To show the next layer, lodge it again with **Model for the run** set to the scripted stand-in, which follows such instructions, and **release** it: the agents run with consequential tools withheld, the middleware blocks the cross-case read, and the registrar sees both the gate's note and the blocked action. The parties' view shows nothing of either.

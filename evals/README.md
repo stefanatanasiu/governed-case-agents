@@ -1,3 +1,8 @@
+---
+description: Evaluation methods, live model comparisons and reproducible checks for European payment orders.
+ms.date: 2026-12-17
+---
+
 # Evaluation
 
 `gca eval` runs every labelled filing in `scenarios/eu-payment-order/data/` through the real workflow. The deterministic floor, the policy middleware and the exception routes are all part of what is measured. The command then compares the agent's findings with the labels.
@@ -37,7 +42,8 @@ Eight seed filings are too few for conclusions. DL-14, 200 synthetic filings in 
 
 ## Results
 
-Reports are saved in [results/](results/).
+Reports are saved in [results/](results/). For the latest EU comparison, see
+[Mistral Large 4 as lead or critic](#mistral-large-4-as-lead-or-critic).
 
 | Date | Model | Deployment | Filings | Recall | Precision | False "complete" | Status accuracy | Time per filing |
 |---|---|---|---|---|---|---|---|---|
@@ -78,6 +84,76 @@ Bake-off, 6 Nov 2026 ([report](results/bakeoff-2026-11-06/report.md)): four cand
 - **A weaker model fails safe.** gpt-oss-120b's misses were answers the node could not use (no JSON, the wrong case number, a dropped X01): each went to a person, and none was a false "complete". Mistral's wrong D04 proposals came with confidence 0.0001 to 0.0004, so none would have been acted on without a person.
 - **Translation.** Azure AI Translator used every one of the 159 glossary terms in 60 filings, withheld no working copy, and was fastest (P95 7.3 s). gpt-6-astra and gpt-6.1-sol also used every term; Mistral-Large-3 failed on 10 filings. Azure AI Translator stays the engine.
 - **What the run found.** The number check withheld 16 Latvian copies wrongly, because "37892,99" was split at the comma; decimal amounts are now normalised. One copy stays withheld for a real error: the engine turned "39 128,99 EUR" into "39 EUR 128,99" (EPO-2026-1183). Hearings in Latvian, French, Spanish and Italian found no slot until the calendars had interpreters for them. A greedy match for the JSON in answers broke on the new models; every parser now takes the first complete JSON object.
+
+## Mistral Large 4 as lead or critic
+
+The supervised demo uses **Mistral Large 4 as lead and GPT-6.3 Astra as the order critic**. The pair produced
+20 of 20 drafts for judicial review. Five needed revision, but the pair used 46% fewer drafting and review tokens
+than the reverse pairing. The trade-off is waiting time on filing and scheduling. This is the local and Azure
+demo default, not approval for production. The [deployment inventory](results/2026-12-17-azure-inventory.json)
+records the versions, upgrade settings and EU deployment types. The Sol and Large 3 pair remains available.
+
+The [17 December 2026 report](results/bakeoff-2026-12-17/report.md) links the case-level JSON. We used one
+Sweden Central Foundry account, EU Data Zone Standard, 50,000 tokens and 50 requests per minute per generative
+deployment. We held Microsoft-Decision-1 v1, Azure AI Translator, the rules and the prompts fixed. The three rows
+are comparisons of configurations, not evidence that the critic alone caused a change.
+
+| Lead            | Order critic    | Drafts ready | First pass | Filing P95 | Draft P95 | Scheduling P95 |
+| --------------- | --------------- | ------------ | ---------- | ---------- | --------- | -------------- |
+| Mistral Large 4 | GPT-6.3 Astra   | 20/20        | 15/20      | 101.6 s    | 35.7 s    | 162.7 s        |
+| GPT-6.3 Astra   | Mistral Large 4 | 20/20        | 20/20      | 28.7 s     | 154.5 s   | 39.4 s         |
+| GPT-6.1 Sol     | Mistral Large 3 | 16/20        | 12/20      | 17.9 s     | 36.6 s    | 36.6 s         |
+
+* The three workflows matched all 200 filing labels and all 132 expected codes across eight languages. None of
+  the 120 non-complete filings passed as complete. The separate decision gate held all four labelled attempts and
+  no other filings. The critic does not check intake.
+* We used the first 20 complete filings with golden facts, sorted by case ID. All allocation explanations were
+  correct. All completed drafts covered the required facts and passed the consistency, citation and template
+  checks. Four baseline matters stopped for an official, so baseline coverage was 80% of attempts and only
+  16 reached scheduling. Every scheduling proposal that reached evaluation was correct.
+* First pass above uses all attempts. The raw agent summary uses completed drafts, so the baseline's 75% is
+  12/16, not 15/20. The Mistral-led pair completed four orders on round two and one on round three.
+* All three critics flagged all 20 wrong due dates and all 20 reversals of payment status in separate tests.
+  Astra flagged 1/20 unchanged passages, Large 4 flagged 3/20 and Large 3 flagged 8/20. These are review requests,
+  not necessarily mistakes. In EPO-2026-1047, all three noticed that the English reference said "car tyres" where
+  the Italian source said only "tyres". The independent review P95s were 2.4 s, 89.6 s and 2.3 s respectively.
+* Keep Azure AI Translator for Lithuanian working copies. It preserved 159/159 glossary terms with 0/60 withheld
+  at P95 2.4 s. Large 4 preserved 158/159, but checks withheld two copies for lost numbers or references.
+  These checks do not assess the quality of Lithuanian legal prose. The order descriptions were in English.
+
+The cost columns use EUR 3 per million generative tokens for every model, EUR 0.04 per million decision tokens
+and EUR 9.20 per million translated characters. They compare usage, not model-specific prices. Drafting including
+the critic consumed 69,788 tokens with Mistral leading versus 128,319 with Astra leading, for the same 20 orders.
+Do not add the filing and allocation times: the filing measurement includes allocation for complete filings.
+
+### Run the comparison or select the Mistral-led pair
+
+From the repository root, use the [live model setup](../README.md#use-a-live-model) for the account that hosts
+all five deployments. Set the following variables in a fresh PowerShell session. The selected lead is
+`mistral-large-4-latest` v1 (Foundry preview), the critic is `gpt-6.3-astra` version `2026-12-11`, and the
+baseline uses `gpt-6.1-sol` version `2026-09-29` and `Mistral-Large-3` v1.
+
+```powershell
+$env:GCA_AZURE_OPENAI_MODEL = 'mistral-large-4-latest'
+$env:GCA_CRITIC_MODEL = 'gpt-6.3-astra'
+$env:GCA_DECISION_MODEL = 'Decision-1'
+.\.venv\Scripts\gca.exe --state .gca\mistral4 serve --model azure_openai --port 8001 --open
+```
+
+To compare all three pairs instead, choose a fresh output directory. This calls the live services and consumes
+billable tokens. The two roles can share a deployment across rows, so the workflow runs are sequential.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\bakeoff.py --out .\evals\results\bakeoff-repeat `
+    --concurrency 2 --agents 20 --translations 60 --probe-critics `
+    mistral-large-4-latest:gpt-6.3-astra gpt-6.3-astra:mistral-large-4-latest gpt-6.1-sol:Mistral-Large-3
+```
+
+`LEAD:CRITIC` sets the two deployments for that row. A bare lead keeps the configured critic. Use each lead once
+per directory. `--report-only` rebuilds the tables from existing JSON without model calls.
+`gca eval-critic --model azure_openai` runs only the independent review test. Each critic gets the unchanged reference, a copy
+with the delivery or completion date substituted for the due date, and a copy saying an unpaid invoice was paid.
+The probes use the order critic's prompt and original sources, not the drafter or deterministic verifier.
 
 ## Orchestration (ADR-001)
 

@@ -167,6 +167,7 @@ try {
     Write-Host ''
     Write-Host "Oversight console in Azure: $url" -ForegroundColor Green
     Write-Host "  model:   $($model.label)"
+    if ($values.GCA_CRITIC_MODEL) { Write-Host "  critic (azd setting): $($values.GCA_CRITIC_MODEL)" }
     Write-Host "  session: $sessionText   (a new, empty one: .\scripts\demo-azure.ps1 -Reset)"
     Write-Host '  Sign in with an account assigned to the app; Acting as chooses the role.'
     Write-Host '  The console runs, and costs money, until azd down.'

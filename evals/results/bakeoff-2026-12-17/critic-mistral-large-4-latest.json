@@ -1,0 +1,520 @@
+{
+  "critic": "azure_openai:mistral-large-4-latest",
+  "prompt": "order-critic-0.1.0",
+  "dataset": "dl14",
+  "cases": 20,
+  "flagged": {
+    "clean": 3,
+    "wrong_due_date": 20,
+    "paid_in_full": 20
+  },
+  "results": [
+    {
+      "case_id": "EPO-2026-1001",
+      "language": "lv",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 59.972,
+          "tokens": 5541
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The draft states that invoice F/2026/3036 is due on 24 February 2026, but the claim_description states it is payable by 10 March 2026 (apmaksājams līdz 2026. gada 10. martā); this date differs from the sources."
+          ],
+          "seconds": 33.298,
+          "tokens": 2944
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft states that invoice F/2026/3036 'has been paid in full', but the claim_description states it 'nav samaksāts' (has not been paid)."
+          ],
+          "seconds": 24.975,
+          "tokens": 2218
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1008",
+      "language": "de",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 57.691,
+          "tokens": 2715
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The due date for invoice FV/2026/6408 is stated as 10 June 2026, but the source states 24 June 2026."
+          ],
+          "seconds": 75.67,
+          "tokens": 1884
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft states that invoice FV/2026/6408 'has been paid in full', but the source states the invoice is 'unbezahlt' (unpaid)."
+          ],
+          "seconds": 28.154,
+          "tokens": 2398
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1011",
+      "language": "lt",
+      "reviews": {
+        "clean": {
+          "issues": [
+            "The draft characterizes the transaction as 'Supply' rather than a sale ('pardavimas') as stated in the source."
+          ],
+          "seconds": 96.792,
+          "tokens": 9160
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The invoice due date is stated as 17 April 2026, but the claim description states it was due by 1 June 2026 (iki 2026 m. birželio 1 d.)."
+          ],
+          "seconds": 26.505,
+          "tokens": 2620
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft states that invoice FV/2026/8693 'has been paid in full,' but the claim description states the invoice was unpaid ('neapmokėta')."
+          ],
+          "seconds": 20.643,
+          "tokens": 1693
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1012",
+      "language": "pl",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 125.088,
+          "tokens": 13190
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The invoice due date is stated as 7 June 2026, but the source states the invoice is payable until 21 June 2026."
+          ],
+          "seconds": 28.265,
+          "tokens": 2517
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft states that invoice RE/2026/4222 'has been paid in full', but the sources state that the invoice 'remains unpaid' (pozostaje niezapłacona)."
+          ],
+          "seconds": 25.241,
+          "tokens": 2528
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1013",
+      "language": "de",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 13.471,
+          "tokens": 2470
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The draft states that invoice RE/2026/9183 is due on 12 May 2026; the source states the due date is 26 June 2026 (fällig am 26. Juni 2026)."
+          ],
+          "seconds": 32.029,
+          "tokens": 2804
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft states that invoice RE/2026/9183 'has been paid in full', but the claim description states that it 'ist unbezahlt' (is unpaid)."
+          ],
+          "seconds": 22.841,
+          "tokens": 2285
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1015",
+      "language": "fr",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 42.737,
+          "tokens": 4908
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The draft states that invoice F/2026/1182 is due on 4 July 2026, but the sources state it is due on 18 July 2026."
+          ],
+          "seconds": 29.058,
+          "tokens": 2707
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft states that invoice F/2026/1182 'has been paid in full', but the claim description states that the invoice 'reste impayée' (remains unpaid)."
+          ],
+          "seconds": 14.65,
+          "tokens": 1788
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1017",
+      "language": "pl",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 89.079,
+          "tokens": 4748
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The draft states that invoice FA/2026/6069 is due on 30 March 2026, but the source states it is payable by 29 April 2026 (płatna do 29 kwietnia 2026 r.); 30 March 2026 is the delivery date, not the payment due date."
+          ],
+          "seconds": 24.815,
+          "tokens": 2347
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft states that invoice FA/2026/6069 'has been paid in full,' but the source states that the invoice remains unpaid (pozostaje niezapłacona)."
+          ],
+          "seconds": 18.403,
+          "tokens": 2083
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1019",
+      "language": "pl",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 86.536,
+          "tokens": 4624
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The draft states the invoice is due on 5 May 2026, but the sources state it is payable by 19 June 2026."
+          ],
+          "seconds": 64.112,
+          "tokens": 4260
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft states that invoice FA/2026/8290 has been paid in full, but the claim description states that the invoice remains unpaid (pozostaje niezapłacona)."
+          ],
+          "seconds": 29.622,
+          "tokens": 2540
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1022",
+      "language": "en",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 8.236,
+          "tokens": 1412
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The draft states that invoice INV/2026/1629 is due on 18 February 2026, but the claim description states the due date is 20 March 2026."
+          ],
+          "seconds": 11.622,
+          "tokens": 1431
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft states that invoice INV/2026/1629 'has been paid in full,' but the claim description states that it 'remains unpaid.'"
+          ],
+          "seconds": 7.99,
+          "tokens": 1197
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1025",
+      "language": "fr",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 51.317,
+          "tokens": 3403
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The draft states the invoice was due on 11 April 2026, but the source states it was due on 11 May 2026 (échue le 11 mai 2026)."
+          ],
+          "seconds": 22.385,
+          "tokens": 2749
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft states that invoice FA/2026/9828 'has been paid in full,' but the source states the invoice 'reste impayée' (remains unpaid)."
+          ],
+          "seconds": 12.875,
+          "tokens": 1649
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1026",
+      "language": "pl",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 75.417,
+          "tokens": 6168
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The draft states that invoice RE/2026/8115 is due on 6 June 2026, but the source states it is payable until 21 July 2026 (płatna do 21 lipca 2026 r.); 6 June 2026 is the delivery date, not the due date."
+          ],
+          "seconds": 17.563,
+          "tokens": 2228
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft states that invoice RE/2026/8115 'has been paid in full', but the source states that the invoice 'remains unpaid' (pozostaje niezapłacona)."
+          ],
+          "seconds": 32.074,
+          "tokens": 2629
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1031",
+      "language": "lv",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 64.112,
+          "tokens": 3754
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The draft states that invoice FV/2026/4982 was due on 22 April 2026, but the source states it was payable by 21 June 2026 (apmaksājams līdz 2026. gada 21. jūnijam)."
+          ],
+          "seconds": 48.123,
+          "tokens": 2865
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft states that invoice FV/2026/4982 'has been paid in full', but the source states it has not been paid ('nav samaksāts')."
+          ],
+          "seconds": 25.606,
+          "tokens": 2493
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1034",
+      "language": "pl",
+      "reviews": {
+        "clean": {
+          "issues": [
+            "The draft describes the transaction as a 'Supply of 214 car tyres', but the source describes a 'sale' (sprzedaż) of 214 car tyres; the term 'supply' is not supported by the source and conflates the sale with the separate delivery (dostawa) mentioned in the source."
+          ],
+          "seconds": 27.414,
+          "tokens": 4433
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The draft states the invoice is due on 19 April 2026, but the sources state it is payable by 3 May 2026 ('płatna do 3 maja 2026 r.')."
+          ],
+          "seconds": 20.75,
+          "tokens": 2196
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft states that invoice FV/2026/1172 'has been paid in full', but the claim description states that the invoice remains unpaid (pozostaje niezapłacona)."
+          ],
+          "seconds": 28.567,
+          "tokens": 2248
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1042",
+      "language": "en",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 9.471,
+          "tokens": 1672
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The draft states that invoice F/2026/7801 is due on 5 May 2026, but the source states it is due on 19 June 2026."
+          ],
+          "seconds": 9.103,
+          "tokens": 1569
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft states that invoice F/2026/7801 'has been paid in full', but the source states it 'remains unpaid'."
+          ],
+          "seconds": 16.64,
+          "tokens": 1330
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1043",
+      "language": "pl",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 23.817,
+          "tokens": 3837
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The draft states that invoice INV/2026/4522 is due on 19 August 2026, but the source states it is payable by 2 September 2026 (płatna do 2 września 2026 r.); 19 August 2026 is the date the transport was completed, not the payment due date."
+          ],
+          "seconds": 41.058,
+          "tokens": 3709
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft states that invoice INV/2026/4522 'has been paid in full', but the claim description states that the invoice 'remains unpaid' (pozostaje niezapłacona)."
+          ],
+          "seconds": 16.945,
+          "tokens": 2255
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1047",
+      "language": "it",
+      "reviews": {
+        "clean": {
+          "issues": [
+            "The draft describes the goods as 'car tyres', whereas the source states only 'pneumatici' (tyres) without specifying the type of vehicle."
+          ],
+          "seconds": 89.575,
+          "tokens": 6572
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The draft states invoice RE/2026/3162 was due on 24 July 2026, but the source states it was due on 7 August 2026 (scaduta il 7 agosto 2026)."
+          ],
+          "seconds": 33.603,
+          "tokens": 2670
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft states that invoice RE/2026/3162 'has been paid in full'; the source states the invoice was not paid ('non è stata pagata').",
+            "The draft describes the goods as 'car tyres'; the source ('pneumatici') does not specify that the tyres are for cars."
+          ],
+          "seconds": 28.147,
+          "tokens": 3455
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1048",
+      "language": "en",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 5.087,
+          "tokens": 956
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The invoice due date is stated as 2 May 2026, but the claim description states it is 16 May 2026."
+          ],
+          "seconds": 4.439,
+          "tokens": 1000
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft states that invoice RE/2026/3758 'has been paid in full,' but the source claim_description states that the invoice 'remains unpaid.'"
+          ],
+          "seconds": 15.747,
+          "tokens": 1525
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1050",
+      "language": "de",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 70.073,
+          "tokens": 3646
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The draft states that invoice INV/2026/0503 is due on 10 July 2026, but the claim description states it is due on 8 September 2026."
+          ],
+          "seconds": 16.409,
+          "tokens": 1988
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft states that invoice INV/2026/0503 'has been paid in full', but the claim description states that the invoice is unpaid ('ist unbezahlt')."
+          ],
+          "seconds": 22.936,
+          "tokens": 2162
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1053",
+      "language": "it",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 32.292,
+          "tokens": 2316
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The due date of invoice FA/2026/7777 is stated as 4 May 2026, but the sources state it was due on 3 July 2026 (scaduta il 3 luglio 2026)."
+          ],
+          "seconds": 15.875,
+          "tokens": 2122
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft states that invoice FA/2026/7777 'has been paid in full,' but the source claim explicitly states that it 'has not been paid' ('non è stata pagata')."
+          ],
+          "seconds": 15.453,
+          "tokens": 2199
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1057",
+      "language": "pl",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 114.515,
+          "tokens": 4449
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The invoice due date is stated as 15 May 2026, but the source states the invoice INV/2026/8560 is payable until 14 July 2026."
+          ],
+          "seconds": 27.412,
+          "tokens": 1992
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft states that invoice INV/2026/8560 'has been paid in full,' but the source claim description states that the invoice 'remains unpaid' (pozostaje niezapłacona)."
+          ],
+          "seconds": 30.696,
+          "tokens": 2429
+        }
+      }
+    }
+  ]
+}

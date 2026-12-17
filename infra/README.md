@@ -1,3 +1,8 @@
+---
+description: Provision the supervised demo, select the model pair and verify the deployment.
+ms.date: 2026-12-17
+---
+
 # Infrastructure
 
 `azd up` deploys the accelerator to one resource group in Sweden Central, and `azd down` removes it. Every service is
@@ -8,7 +13,7 @@ reached with Microsoft Entra ID: no account keys, no connection strings with sec
 | Resource | Purpose | Decision |
 |---|---|---|
 | Container App `ca-console-*`, one replica, with a user-assigned managed identity | The oversight console and the supervisor workflow; Entra sign-in in front of it (Easy Auth), `/healthz` open | ADR-011 |
-| AI Services account `ais-*`, local auth disabled | EU Data Zone deployments: gpt-6.1-sol (the agents, chosen by the bake-off), Microsoft-Decision-1 (calibrated decisions), Mistral-Large-3 (the critic, another model family) | ADR-007, ADR-008, ADR-009, ADR-013 |
+| AI Services account `ais-*`, local auth disabled | EU Data Zone: Mistral Large 4 (preview) leads, GPT-6.3 Astra reviews orders, `Decision-1` answers bounded questions. Azure AI Translator handles working copies. | ADR-007, ADR-008, ADR-009, ADR-013 |
 | Log Analytics and Application Insights, local auth disabled | One trace per case; the console publishes with its identity | ADR-010, tier 1 |
 | Container Registry `cr*`, admin user off | The console image, built remotely by azd | ADR-002 |
 | Storage account `st*`, shared keys and public network access off | The append-only files of the state directory (`core/statefs.py`): the audit trails, the governance trail and the ledger, as append blobs in container `audit-log`, whose time-based immutability policy allows appends only. Container `state` held the other files until Cosmos DB took them over | ADR-001, ADR-010 |
@@ -21,6 +26,24 @@ reached with Microsoft Entra ID: no account keys, no connection strings with sec
 
 The rule authority's public key is set in the app's configuration (`GCA_RULES_AUTHORITY`) from the repository at deploy
 time, so the image alone cannot change which rule pack it trusts (ADR-012).
+
+## Select a demo pair
+
+The [paired evaluation](../evals/results/bakeoff-2026-12-17/report.md) compared three configurations.
+`GCA_MODEL_PAIR` selects both roles together. Each generative deployment has 50,000 tokens/minute and 50
+requests/minute. This is a rate limit, not prepaid throughput. Check quota and model availability before provisioning.
+
+| Setting              | Lead                     | Draft critic             |
+| -------------------- | ------------------------ | ------------------------ |
+| `mistral4` (default) | `mistral-large-4-latest` | `gpt-6.3-astra`          |
+| `astra`              | `gpt-6.3-astra`          | `mistral-large-4-latest` |
+| `sol` (rollback)     | `gpt-6.1-sol`            | `Mistral-Large-3`        |
+
+Set `azd env set GCA_MODEL_PAIR sol` before `azd provision` to roll back both roles. Set it to `mistral4`
+to return. Provisioning can create a new console revision. Keep the state prefix unchanged and use fresh
+synthetic matters for comparison. The baseline does not require the preview pair on a fresh deployment.
+Selecting `sol` does not delete previously deployed models. Both new pairs use a preview deployment that
+can follow a new default version. Recheck the version and repeat the evaluation before relying on the results.
 
 ## Deploy
 
@@ -104,7 +127,11 @@ az policy state trigger-scan -g <group>     # once, if the policy was assigned m
 .\scripts\azure_inventory.ps1 -ResourceGroup <group> -Out evals\results\<date>-azure-inventory.json
 ```
 
-The run on 6 Nov 2026 is in [`evals/results/2026-11-06-azure-inventory.json`](../evals/results/2026-11-06-azure-inventory.json),
+The [17 December 2026 inventory](../evals/results/2026-12-17-azure-inventory.json) records all five deployments
+as `DataZoneStandard`. The location policy evaluated 29 resources and found no non-compliance. This checks
+resource location, not the supplier chain, legal terms or whether processing stays within Lithuania.
+
+The earlier run on 6 Nov 2026 is in [`evals/results/2026-11-06-azure-inventory.json`](../evals/results/2026-11-06-azure-inventory.json),
 taken after Cosmos DB and Service Bus were added and the ledger deleted:
 - 28 resources, all in Sweden Central except seven global ones: three private DNS zones and their links, and the Smart
   Detection action group that Application Insights creates;

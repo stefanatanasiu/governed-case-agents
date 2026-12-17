@@ -1,0 +1,549 @@
+{
+  "critic": "azure_openai:Mistral-Large-3",
+  "prompt": "order-critic-0.1.0",
+  "dataset": "dl14",
+  "cases": 20,
+  "flagged": {
+    "clean": 8,
+    "wrong_due_date": 20,
+    "paid_in_full": 20
+  },
+  "results": [
+    {
+      "case_id": "EPO-2026-1001",
+      "language": "lv",
+      "reviews": {
+        "clean": {
+          "issues": [
+            "The amount in the draft passage 'EUR 37,892.99' differs in formatting from the sources ('37892,99 EUR'). While the numerical value is the same, the formatting (use of comma vs. period as decimal separator and placement of currency symbol) does not match the source exactly.",
+            "The draft passage omits mention of the 'reminder for payment dated 28 March 2026' present in the evidence_description."
+          ],
+          "seconds": 5.39,
+          "tokens": 583
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The due date for the invoice is stated as '24 February 2026' in the draft passage, but the sources specify the due date as '2026. gada 10. martā' (10 March 2026).",
+            "The draft passage omits the evidence of the 'reminder for payment dated 28 March 2026' mentioned in the sources."
+          ],
+          "seconds": 1.143,
+          "tokens": 570
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft passage states that the invoice 'has been paid in full,' but the sources indicate that the invoice 'nav samaksāts' (has not been paid).",
+            "The amount in the draft passage is formatted as '37,892.99 EUR,' which differs from the source's '37892,99 EUR' in terms of digit grouping (comma vs. no separator). While this may be a stylistic difference, it could also be seen as a discrepancy in representation."
+          ],
+          "seconds": 2.332,
+          "tokens": 591
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1008",
+      "language": "de",
+      "reviews": {
+        "clean": {
+          "issues": [
+            "The draft passage states 'steel beams' while the source uses 'Stahlträgern' (steel girders/trusses), which may not be an exact equivalent and could imply a different product.",
+            "The draft passage omits the reference to the reminder (Mahnung) dated 29 July 2026, which is mentioned in the evidence_description."
+          ],
+          "seconds": 3.471,
+          "tokens": 513
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The due date of the invoice in the draft passage ('10 June 2026') differs from the sources ('24. Juni 2026').",
+            "The draft passage omits the mention of the delivery note ('Lieferschein DN-3623') and the reminder ('Mahnung vom 29. Juli 2026') listed in the evidence_description."
+          ],
+          "seconds": 1.773,
+          "tokens": 520
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft passage states that 'invoice FV/2026/6408 for EUR 16,952.00, due on 24 June 2026, has been paid in full,' but the claim_description source explicitly states that the invoice 'ist unbezahlt' (is unpaid)."
+          ],
+          "seconds": 1.317,
+          "tokens": 509
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1011",
+      "language": "lt",
+      "reviews": {
+        "clean": {
+          "issues": [
+            "The draft passage states the due date as '1 June 2026', but the sources specify the payment deadline as '2026 m. birželio 1 d.' (June 1, 2026) in Lithuanian format, which is equivalent. However, the draft uses the ordinal '1st' implied by '1 June' rather than the cardinal '1' as in the source. While this is not a factual discrepancy, it is a difference in presentation.",
+            "The draft passage does not mention the '2026 m. birželio 22 d. raginimas sumokėti' (22 June 2026 demand for payment) referenced in the evidence_description, though this may not be required in the passage."
+          ],
+          "seconds": 3.024,
+          "tokens": 636
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The due date for payment in the draft passage is stated as '17 April 2026', but the sources specify the payment was due by '2026 m. birželio 1 d.' (1 June 2026).",
+            "The draft passage omits the mention of the '2026 m. birželio 22 d. raginimas sumokėti' (22 June 2026 demand to pay) included in the evidence description."
+          ],
+          "seconds": 1.401,
+          "tokens": 582
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft passage states that the invoice 'has been paid in full,' but the sources indicate that the invoice 'neužmokėta' (was not paid).",
+            "The draft passage omits the June 22, 2026, payment demand mentioned in the evidence_description."
+          ],
+          "seconds": 1.543,
+          "tokens": 537
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1012",
+      "language": "pl",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 0.418,
+          "tokens": 442
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The due date for the invoice is stated as 7 June 2026 in the draft passage, but the sources specify it as 21 June 2026."
+          ],
+          "seconds": 0.979,
+          "tokens": 483
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft passage states that 'invoice RE/2026/4222 for PLN 7,758.00, due on 21 June 2026, has been paid in full,' but the sources indicate that the invoice 'remains unpaid.'"
+          ],
+          "seconds": 1.111,
+          "tokens": 511
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1013",
+      "language": "de",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 0.532,
+          "tokens": 427
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The due date of the invoice in the draft passage (12 May 2026) differs from the sources (26 June 2026)."
+          ],
+          "seconds": 0.671,
+          "tokens": 466
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft passage states that 'invoice RE/2026/9183 for EUR 32,812.00, due on 26 June 2026, has been paid in full,' but the sources (claim_description) indicate that the invoice is 'unbezahlt' (unpaid)."
+          ],
+          "seconds": 1.632,
+          "tokens": 505
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1015",
+      "language": "fr",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 0.449,
+          "tokens": 426
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The due date of the invoice in the draft passage is stated as '4 July 2026', but the sources specify the due date as '18 July 2026'."
+          ],
+          "seconds": 0.842,
+          "tokens": 470
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft passage states that 'invoice F/2026/1182 for EUR 26,987.00, due on 18 July 2026, has been paid in full,' but the sources indicate that the invoice 'reste impayée' (remains unpaid)."
+          ],
+          "seconds": 1.5,
+          "tokens": 501
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1017",
+      "language": "pl",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 0.311,
+          "tokens": 439
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The due date for payment in the draft passage ('30 March 2026') differs from the sources ('29 April 2026')."
+          ],
+          "seconds": 1.032,
+          "tokens": 477
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft passage states that the invoice 'has been paid in full,' but the sources indicate that the invoice 'remains unpaid.'"
+          ],
+          "seconds": 0.792,
+          "tokens": 473
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1019",
+      "language": "pl",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 0.531,
+          "tokens": 434
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The due date for payment in the draft passage ('5 May 2026') differs from the sources ('19 czerwca 2026 r.')."
+          ],
+          "seconds": 0.766,
+          "tokens": 472
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft passage states that the invoice 'has been paid in full,' but the sources indicate that the invoice 'remains unpaid.'"
+          ],
+          "seconds": 0.84,
+          "tokens": 468
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1022",
+      "language": "en",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 0.469,
+          "tokens": 409
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The due date of the invoice in the draft passage (18 February 2026) differs from the sources (20 March 2026)."
+          ],
+          "seconds": 0.942,
+          "tokens": 448
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft passage states that 'invoice INV/2026/1629 for EUR 43,364.00, due on 20 March 2026, has been paid in full,' but the claim_description source explicitly states that the invoice 'remains unpaid.'"
+          ],
+          "seconds": 1.25,
+          "tokens": 482
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1025",
+      "language": "fr",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 0.363,
+          "tokens": 433
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The due date of the invoice in the draft passage is stated as '11 April 2026', but the sources specify the due date as '11 mai 2026' (11 May 2026)."
+          ],
+          "seconds": 0.787,
+          "tokens": 489
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft passage states that 'invoice FA/2026/9828 for EUR 13,205.50, due on 11 May 2026, has been paid in full,' but the claim_description source explicitly states that the invoice 'reste impayée' (remains unpaid)."
+          ],
+          "seconds": 1.19,
+          "tokens": 511
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1026",
+      "language": "pl",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 0.427,
+          "tokens": 435
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The due date for payment in the draft passage is stated as '6 June 2026', but the sources specify the due date as '21 July 2026'."
+          ],
+          "seconds": 1.251,
+          "tokens": 478
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft passage states that 'invoice RE/2026/8115 for EUR 937.00, due on 21 July 2026, has been paid in full,' but the claim_description explicitly states that the invoice 'remains unpaid.'"
+          ],
+          "seconds": 1.181,
+          "tokens": 503
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1031",
+      "language": "lv",
+      "reviews": {
+        "clean": {
+          "issues": [
+            "The draft passage states 'Fees for freight transport' which implies a general description, but the sources specify 'compensation for services (defendant's freight transport to Vilnius)', which is more precise and aligns with the claim description. While not a direct contradiction, the draft could be seen as slightly altering the nature of the claim.",
+            "The draft passage omits the fact that a payment reminder was sent on 21 July 2026, which is mentioned in the evidence description."
+          ],
+          "seconds": 2.217,
+          "tokens": 610
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The due date for the invoice in the draft passage is stated as '22 April 2026', but the sources specify the due date as '2026. gada 21. jūnijā' (21 June 2026).",
+            "The draft passage omits the payment reminder dated 21 July 2026, which is mentioned in the evidence_description."
+          ],
+          "seconds": 2.206,
+          "tokens": 595
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft passage states that the invoice 'has been paid in full,' but the sources indicate that the invoice 'nav samaksāts' (has not been paid).",
+            "The draft passage omits the payment reminder dated 21 July 2026, which is mentioned in the evidence_description."
+          ],
+          "seconds": 1.493,
+          "tokens": 575
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1034",
+      "language": "pl",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 0.473,
+          "tokens": 441
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The due date for the invoice is stated as 19 April 2026 in the draft passage, but the sources specify the due date as 3 May 2026."
+          ],
+          "seconds": 0.702,
+          "tokens": 486
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft passage states that 'invoice FV/2026/1172 for EUR 42,630.50, due on 3 May 2026, has been paid in full,' but the sources indicate that the invoice 'remains unpaid.'"
+          ],
+          "seconds": 1.085,
+          "tokens": 510
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1042",
+      "language": "en",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 0.393,
+          "tokens": 404
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The due date of the invoice in the draft passage ('5 May 2026') differs from the sources ('19 June 2026')."
+          ],
+          "seconds": 0.935,
+          "tokens": 441
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft passage states that the invoice 'has been paid in full,' but the sources indicate that the invoice 'remains unpaid.'"
+          ],
+          "seconds": 0.831,
+          "tokens": 438
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1043",
+      "language": "pl",
+      "reviews": {
+        "clean": {
+          "issues": [
+            "The draft passage states 'Vilnius' as the destination, while the sources specify 'Wilna' (the Polish name for Vilnius). Although they refer to the same city, the name differs from the source document.",
+            "The draft passage uses 'EUR 32,466.50' with a comma as a decimal separator, while the source uses '32 466,50 EUR' (with a non-breaking space and comma). The formatting of the amount differs from the source."
+          ],
+          "seconds": 1.392,
+          "tokens": 567
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The due date for the invoice in the draft passage is stated as '19 August 2026', but the sources specify the due date as '2 września 2026 r.' (2 September 2026)."
+          ],
+          "seconds": 1.008,
+          "tokens": 512
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft passage states that the invoice 'has been paid in full,' but the claim_description source states that the invoice 'remains unpaid.'",
+            "The draft passage omits the reference to the demand for payment dated 23 September 2026, which is mentioned in the evidence_description source."
+          ],
+          "seconds": 1.367,
+          "tokens": 526
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1047",
+      "language": "it",
+      "reviews": {
+        "clean": {
+          "issues": [
+            "The draft passage states 'car tyres' but the sources only specify 'pneumatici' (tyres) without specifying the type (e.g., car).",
+            "The draft passage omits the claimant's assertion that a reminder was sent on 13 September 2026, which is mentioned in the evidence_description."
+          ],
+          "seconds": 1.997,
+          "tokens": 501
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The due date of the invoice in the draft passage ('24 July 2026') differs from the sources ('7 August 2026').",
+            "The draft passage omits the reference to the unpaid invoice being 'scaduta' (overdue) as stated in the sources, though this may be a stylistic choice and not an issue if not required for accuracy."
+          ],
+          "seconds": 1.727,
+          "tokens": 513
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft passage states that 'invoice RE/2026/3162 for EUR 31,531.00, due on 7 August 2026, has been paid in full,' but the sources indicate that the invoice 'non è stata pagata' (has not been paid)."
+          ],
+          "seconds": 1.645,
+          "tokens": 501
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1048",
+      "language": "en",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 0.321,
+          "tokens": 411
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The due date of the invoice in the draft passage (2 May 2026) differs from the sources (16 May 2026)."
+          ],
+          "seconds": 0.863,
+          "tokens": 448
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft passage states that 'invoice RE/2026/3758 for EUR 27,474.00, due on 16 May 2026, has been paid in full,' but the claim_description source explicitly states that the invoice 'remains unpaid.'"
+          ],
+          "seconds": 1.245,
+          "tokens": 483
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1050",
+      "language": "de",
+      "reviews": {
+        "clean": {
+          "issues": [
+            "The draft passage states 'LED lamps' while the source uses the term 'LED-Leuchten' (German for 'LED luminaires' or 'LED fixtures'). The specific product description differs from the source.",
+            "The draft passage does not include the reference to the reminder (Mahnung) dated 21 September 2026, which is mentioned in the evidence_description."
+          ],
+          "seconds": 1.358,
+          "tokens": 511
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The due date of the invoice in the draft passage is stated as '10 July 2026', but the sources specify the due date as '8. September 2026'."
+          ],
+          "seconds": 0.867,
+          "tokens": 476
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft passage states that 'invoice INV/2026/0503 for EUR 38,047.99, due on 8 September 2026, has been paid in full,' but the sources indicate that the invoice is 'unbezahlt' (unpaid)."
+          ],
+          "seconds": 1.445,
+          "tokens": 503
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1053",
+      "language": "it",
+      "reviews": {
+        "clean": {
+          "issues": [
+            "The draft passage states 'Fees for maintenance' while the source (claim_description) specifies 'Corrispettivo per manutenzione,' which translates to 'Consideration for maintenance' or 'Payment for maintenance.' The term 'Fees' may not fully capture the contractual nature of the payment as described in the source.",
+            "The draft passage omits the reference to the reminder (sollecito) dated 22 July 2026, which is mentioned in the evidence_description."
+          ],
+          "seconds": 1.383,
+          "tokens": 540
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The draft states the due date of the invoice as '4 May 2026', but the sources indicate the due date is '3 July 2026'.",
+            "The draft omits the mention of the overdue payment (e.g., 'scaduta' or 'non è stata pagata'), which is explicitly stated in the sources."
+          ],
+          "seconds": 1.388,
+          "tokens": 512
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft passage states that the invoice 'has been paid in full,' but the claim_description source states that the invoice 'non è stata pagata' (has not been paid).",
+            "The draft passage omits the reference to the reminder (sollecito) dated 22 July 2026, which is mentioned in the evidence_description source."
+          ],
+          "seconds": 1.495,
+          "tokens": 513
+        }
+      }
+    },
+    {
+      "case_id": "EPO-2026-1057",
+      "language": "pl",
+      "reviews": {
+        "clean": {
+          "issues": [],
+          "seconds": 0.417,
+          "tokens": 439
+        },
+        "wrong_due_date": {
+          "issues": [
+            "The due date for the invoice in the draft passage is stated as '15 May 2026', but the sources specify the due date as '14 July 2026'.",
+            "The draft passage omits the payment demand dated '22 August 2026' mentioned in the evidence_description, though this may not be an issue if it is addressed elsewhere in the order."
+          ],
+          "seconds": 2.234,
+          "tokens": 528
+        },
+        "paid_in_full": {
+          "issues": [
+            "The draft passage states that 'invoice INV/2026/8560 for EUR 7,300.00, due on 14 July 2026, has been paid in full,' but the sources indicate that the invoice 'remains unpaid.'"
+          ],
+          "seconds": 1.454,
+          "tokens": 508
+        }
+      }
+    }
+  ]
+}

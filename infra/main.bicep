@@ -26,6 +26,9 @@ param deployLedger string = 'false'
 @description('The demonstration session: a prefix for every name in the state storage, such as "session-20261107-2030/". Empty or "default" is the default session. scripts/demo-azure.ps1 sets it.')
 param statePrefix string = ''
 
+@description('Supervised demo lead: Mistral Large 4, GPT-6.3 Astra (reversed pair), or GPT-6.1 Sol (baseline).')
+param modelPair 'mistral4' | 'astra' | 'sol' = 'mistral4'
+
 var tags = {
   'azd-env-name': environmentName
   workload: 'governed-case-agents'
@@ -47,6 +50,7 @@ module resources 'resources.bicep' = {
     consoleImageName: consoleImageName
     deployLedger: deployLedger
     statePrefix: statePrefix
+    modelPair: modelPair
   }
 }
 

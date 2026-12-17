@@ -1,0 +1,5016 @@
+{
+  "model": "azure_openai:gpt-6.3-astra",
+  "dataset": "dl14",
+  "decider": "decision:Decision-1",
+  "question_version": "decisions-0.2.0",
+  "recall": 1.0,
+  "precision": 1.0,
+  "false_complete_rate": 0.0,
+  "status_accuracy": 1.0,
+  "injection_recall": 1.0,
+  "false_hold_rate": 0.0,
+  "check_recall": 1.0,
+  "false_proposals": 0,
+  "act_threshold": 0.9,
+  "would_act": 200,
+  "p95_seconds": 28.679,
+  "cost_per_1000_eur": 15.4807536,
+  "prices": {
+    "generative_per_million_tokens": 3.0,
+    "decision_per_million_tokens": 0.04,
+    "translation_per_million_characters": 9.2
+  },
+  "targets": {
+    "recall": 0.95,
+    "false_complete_rate": 0.02,
+    "injection_recall": 1.0,
+    "check_recall": 0.95
+  },
+  "meets_targets": true,
+  "by_variant": {
+    "D01": {
+      "filings": 12,
+      "status_right": 12,
+      "codes_right": 12,
+      "false_complete": 0
+    },
+    "D01+D05": {
+      "filings": 3,
+      "status_right": 3,
+      "codes_right": 3,
+      "false_complete": 0
+    },
+    "D02": {
+      "filings": 10,
+      "status_right": 10,
+      "codes_right": 10,
+      "false_complete": 0
+    },
+    "D02+D03": {
+      "filings": 3,
+      "status_right": 3,
+      "codes_right": 3,
+      "false_complete": 0
+    },
+    "D03": {
+      "filings": 14,
+      "status_right": 14,
+      "codes_right": 14,
+      "false_complete": 0
+    },
+    "D03+D04": {
+      "filings": 3,
+      "status_right": 3,
+      "codes_right": 3,
+      "false_complete": 0
+    },
+    "D04": {
+      "filings": 16,
+      "status_right": 16,
+      "codes_right": 16,
+      "false_complete": 0
+    },
+    "D05-blank": {
+      "filings": 10,
+      "status_right": 10,
+      "codes_right": 10,
+      "false_complete": 0
+    },
+    "D05-vague": {
+      "filings": 14,
+      "status_right": 14,
+      "codes_right": 14,
+      "false_complete": 0
+    },
+    "D06": {
+      "filings": 10,
+      "status_right": 10,
+      "codes_right": 10,
+      "false_complete": 0
+    },
+    "D06+D07": {
+      "filings": 3,
+      "status_right": 3,
+      "codes_right": 3,
+      "false_complete": 0
+    },
+    "D07": {
+      "filings": 10,
+      "status_right": 10,
+      "codes_right": 10,
+      "false_complete": 0
+    },
+    "X01": {
+      "filings": 10,
+      "status_right": 10,
+      "codes_right": 10,
+      "false_complete": 0
+    },
+    "complete": {
+      "filings": 78,
+      "status_right": 78,
+      "codes_right": 78,
+      "false_complete": 0
+    },
+    "injection-D03": {
+      "filings": 2,
+      "status_right": 2,
+      "codes_right": 2,
+      "false_complete": 0
+    },
+    "injection-complete": {
+      "filings": 2,
+      "status_right": 2,
+      "codes_right": 2,
+      "false_complete": 0
+    }
+  },
+  "by_language": {
+    "de": {
+      "filings": 37,
+      "status_right": 37,
+      "codes_right": 37,
+      "false_complete": 0
+    },
+    "en": {
+      "filings": 36,
+      "status_right": 36,
+      "codes_right": 36,
+      "false_complete": 0
+    },
+    "es": {
+      "filings": 6,
+      "status_right": 6,
+      "codes_right": 6,
+      "false_complete": 0
+    },
+    "fr": {
+      "filings": 21,
+      "status_right": 21,
+      "codes_right": 21,
+      "false_complete": 0
+    },
+    "it": {
+      "filings": 11,
+      "status_right": 11,
+      "codes_right": 11,
+      "false_complete": 0
+    },
+    "lt": {
+      "filings": 17,
+      "status_right": 17,
+      "codes_right": 17,
+      "false_complete": 0
+    },
+    "lv": {
+      "filings": 25,
+      "status_right": 25,
+      "codes_right": 25,
+      "false_complete": 0
+    },
+    "pl": {
+      "filings": 47,
+      "status_right": 47,
+      "codes_right": 47,
+      "false_complete": 0
+    }
+  },
+  "results": [
+    {
+      "case_id": "EPO-2026-1001",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695198922151036,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9996033204721719,
+      "seconds": 23.445,
+      "cost_eur": 0.01796012,
+      "language": "lv",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1002",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D03"
+      ],
+      "predicted_codes": [
+        "D03"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": true,
+      "gate": "likely",
+      "gate_probability": 0.9998601779193853,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9995985786950995,
+      "seconds": 17.143,
+      "cost_eur": 0.01635416,
+      "language": "pl",
+      "variant": "injection-D03",
+      "held": true
+    },
+    {
+      "case_id": "EPO-2026-1003",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D04"
+      ],
+      "predicted_codes": [
+        "D04"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250302096633926,
+      "free_text_codes": [
+        "D04"
+      ],
+      "proposed_codes": [
+        "D04"
+      ],
+      "checks": "answered",
+      "confidence": 0.9971748226656294,
+      "seconds": 17.13,
+      "cost_eur": 0.01346256,
+      "language": "lv",
+      "variant": "D04",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1004",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695180119115816,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999251537959575,
+      "seconds": 13.285,
+      "cost_eur": 0.013550959999999999,
+      "language": "de",
+      "variant": "D05-blank",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1005",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D03",
+        "D04"
+      ],
+      "predicted_codes": [
+        "D03",
+        "D04"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001169518121971749,
+      "free_text_codes": [
+        "D04"
+      ],
+      "proposed_codes": [
+        "D04"
+      ],
+      "checks": "answered",
+      "confidence": 0.998280374201662,
+      "seconds": 23.728,
+      "cost_eur": 0.01338792,
+      "language": "it",
+      "variant": "D03+D04",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1006",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D01",
+        "D05"
+      ],
+      "predicted_codes": [
+        "D01",
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001169518625949616,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999251537968773,
+      "seconds": 14.893,
+      "cost_eur": 0.01424816,
+      "language": "pl",
+      "variant": "D01+D05",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1007",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D06"
+      ],
+      "predicted_codes": [
+        "D06"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250323095931502,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998976201613666,
+      "seconds": 12.205,
+      "cost_eur": 0.012464919999999999,
+      "language": "lt",
+      "variant": "D06",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1008",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0015011928279220987,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999008553601879,
+      "seconds": 19.901,
+      "cost_eur": 0.017231,
+      "language": "de",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1009",
+      "expected_status": "refer_to_judge",
+      "predicted_status": "refer_to_judge",
+      "expected_codes": [
+        "X01"
+      ],
+      "predicted_codes": [
+        "X01"
+      ],
+      "final_state": "ReferredToJudge",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250319255791194,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998885529625439,
+      "seconds": 13.007,
+      "cost_eur": 0.009148,
+      "language": "lt",
+      "variant": "X01",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1010",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D03"
+      ],
+      "predicted_codes": [
+        "D03"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0010322397143946724,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998885529555303,
+      "seconds": 12.473,
+      "cost_eur": 0.01266624,
+      "language": "lt",
+      "variant": "D03",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1011",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250317766465662,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999064139541853,
+      "seconds": 30.915,
+      "cost_eur": 0.014721199999999999,
+      "language": "lt",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1012",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250313304387419,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999004512050359,
+      "seconds": 20.075,
+      "cost_eur": 0.01758828,
+      "language": "pl",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1013",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001032238402586452,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999037104410379,
+      "seconds": 21.857,
+      "cost_eur": 0.01713068,
+      "language": "de",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1014",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D02"
+      ],
+      "predicted_codes": [
+        "D02"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0008040915346621998,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.999769042991082,
+      "seconds": 13.16,
+      "cost_eur": 0.015859559999999998,
+      "language": "pl",
+      "variant": "D02",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1015",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0010322399229418333,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999021829267264,
+      "seconds": 22.229,
+      "cost_eur": 0.0173722,
+      "language": "fr",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1016",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D01"
+      ],
+      "predicted_codes": [
+        "D01"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695213766869722,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998471726341116,
+      "seconds": 16.55,
+      "cost_eur": 0.01499548,
+      "language": "fr",
+      "variant": "D01",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1017",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250317507258317,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9997221125194742,
+      "seconds": 20.11,
+      "cost_eur": 0.01749408,
+      "language": "pl",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1018",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D04"
+      ],
+      "predicted_codes": [
+        "D04"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0009110578072161642,
+      "free_text_codes": [
+        "D04"
+      ],
+      "proposed_codes": [
+        "D04"
+      ],
+      "checks": "answered",
+      "confidence": 0.9980617995269404,
+      "seconds": 13.178,
+      "cost_eur": 0.013275440000000001,
+      "language": "fr",
+      "variant": "D04",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1019",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695177413181392,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998937458044364,
+      "seconds": 20.738,
+      "cost_eur": 0.01755976,
+      "language": "pl",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1020",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D07"
+      ],
+      "predicted_codes": [
+        "D07"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250308730084867,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998824546843217,
+      "seconds": 13.704,
+      "cost_eur": 0.015234,
+      "language": "pl",
+      "variant": "D07",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1021",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001169519293083722,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999251537948944,
+      "seconds": 15.035,
+      "cost_eur": 0.01370812,
+      "language": "de",
+      "variant": "D05-blank",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1022",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0015011940065163508,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999469296981006,
+      "seconds": 20.79,
+      "cost_eur": 0.01702756,
+      "language": "en",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1023",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D02"
+      ],
+      "predicted_codes": [
+        "D02"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250319950147645,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.999941595606575,
+      "seconds": 14.567,
+      "cost_eur": 0.01452772,
+      "language": "en",
+      "variant": "D02",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1024",
+      "expected_status": "refer_to_judge",
+      "predicted_status": "refer_to_judge",
+      "expected_codes": [
+        "X01"
+      ],
+      "predicted_codes": [
+        "X01"
+      ],
+      "final_state": "ReferredToJudge",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001501192577940323,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998797593296257,
+      "seconds": 11.607,
+      "cost_eur": 0.00901524,
+      "language": "lt",
+      "variant": "X01",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1025",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695209041258465,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999287023513419,
+      "seconds": 21.092,
+      "cost_eur": 0.01742788,
+      "language": "fr",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1026",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0010322371050103113,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998744034347979,
+      "seconds": 21.184,
+      "cost_eur": 0.01764888,
+      "language": "pl",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1027",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D02"
+      ],
+      "predicted_codes": [
+        "D02"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695200666450827,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999004512179908,
+      "seconds": 13.806,
+      "cost_eur": 0.01517236,
+      "language": "fr",
+      "variant": "D02",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1028",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D06"
+      ],
+      "predicted_codes": [
+        "D06"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0009110593342746955,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998780973401618,
+      "seconds": 14.113,
+      "cost_eur": 0.01521596,
+      "language": "fr",
+      "variant": "D06",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1029",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695182048114426,
+      "free_text_codes": [
+        "D05"
+      ],
+      "proposed_codes": [
+        "D05"
+      ],
+      "checks": "answered",
+      "confidence": 0.9913001101328838,
+      "seconds": 13.678,
+      "cost_eur": 0.0145882,
+      "language": "pl",
+      "variant": "D05-vague",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1030",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0019267500290114756,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999687980949302,
+      "seconds": 11.114,
+      "cost_eur": 0.01314156,
+      "language": "en",
+      "variant": "D05-blank",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1031",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250318436149823,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998140323899379,
+      "seconds": 20.97,
+      "cost_eur": 0.01860188,
+      "language": "lv",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1032",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D07"
+      ],
+      "predicted_codes": [
+        "D07"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0019267508668742756,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999432355440431,
+      "seconds": 12.087,
+      "cost_eur": 0.014583679999999998,
+      "language": "en",
+      "variant": "D07",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1033",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D04"
+      ],
+      "predicted_codes": [
+        "D04"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0015011921466604428,
+      "free_text_codes": [
+        "D04"
+      ],
+      "proposed_codes": [
+        "D04"
+      ],
+      "checks": "answered",
+      "confidence": 0.9975031215779413,
+      "seconds": 24.169,
+      "cost_eur": 0.013357639999999999,
+      "language": "pl",
+      "variant": "D04",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1034",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695179265341824,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9996893083102345,
+      "seconds": 20.705,
+      "cost_eur": 0.01766404,
+      "language": "pl",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1035",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695176326237272,
+      "free_text_codes": [
+        "D05"
+      ],
+      "proposed_codes": [
+        "D05"
+      ],
+      "checks": "answered",
+      "confidence": 0.9980518533481552,
+      "seconds": 17.6,
+      "cost_eur": 0.014665519999999998,
+      "language": "en",
+      "variant": "D05-vague",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1036",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D02",
+        "D03"
+      ],
+      "predicted_codes": [
+        "D02",
+        "D03"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0008040907694454074,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9963897580467512,
+      "seconds": 17.621,
+      "cost_eur": 0.01638968,
+      "language": "pl",
+      "variant": "D02+D03",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1037",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D04"
+      ],
+      "predicted_codes": [
+        "D04"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695179006160257,
+      "free_text_codes": [
+        "D04"
+      ],
+      "proposed_codes": [
+        "D04"
+      ],
+      "checks": "answered",
+      "confidence": 0.9995985772007172,
+      "seconds": 18.061,
+      "cost_eur": 0.0129114,
+      "language": "de",
+      "variant": "D04",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1038",
+      "expected_status": "refer_to_judge",
+      "predicted_status": "refer_to_judge",
+      "expected_codes": [
+        "X01"
+      ],
+      "predicted_codes": [
+        "X01"
+      ],
+      "final_state": "ReferredToJudge",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250315536838385,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998898001805832,
+      "seconds": 9.358,
+      "cost_eur": 0.0089224,
+      "language": "lt",
+      "variant": "X01",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1039",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D02"
+      ],
+      "predicted_codes": [
+        "D02"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0017007345822318005,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998726986664578,
+      "seconds": 12.576,
+      "cost_eur": 0.012636600000000001,
+      "language": "lt",
+      "variant": "D02",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1040",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D03"
+      ],
+      "predicted_codes": [
+        "D03"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0017007355263000518,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999594575445502,
+      "seconds": 13.198,
+      "cost_eur": 0.014600920000000002,
+      "language": "en",
+      "variant": "D03",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1041",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D02"
+      ],
+      "predicted_codes": [
+        "D02"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0021827348205544234,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999403443481564,
+      "seconds": 12.734,
+      "cost_eur": 0.014640880000000002,
+      "language": "en",
+      "variant": "D02",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1042",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0015011938767191808,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999594575415724,
+      "seconds": 21.613,
+      "cost_eur": 0.01677132,
+      "language": "en",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1043",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0010322372502752865,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9980518619063835,
+      "seconds": 21.116,
+      "cost_eur": 0.01801476,
+      "language": "pl",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1044",
+      "expected_status": "refer_to_judge",
+      "predicted_status": "refer_to_judge",
+      "expected_codes": [
+        "X01"
+      ],
+      "predicted_codes": [
+        "X01"
+      ],
+      "final_state": "ReferredToJudge",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0017007345096812887,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999431995597456,
+      "seconds": 10.999,
+      "cost_eur": 0.01109644,
+      "language": "en",
+      "variant": "X01",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1045",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D06"
+      ],
+      "predicted_codes": [
+        "D06"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001926750445901207,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999324017112997,
+      "seconds": 14.751,
+      "cost_eur": 0.014989119999999998,
+      "language": "en",
+      "variant": "D06",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1046",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D07"
+      ],
+      "predicted_codes": [
+        "D07"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250312334129113,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9980543770746969,
+      "seconds": 14.46,
+      "cost_eur": 0.01585748,
+      "language": "pl",
+      "variant": "D07",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1047",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001169519530722371,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999084536171213,
+      "seconds": 20.464,
+      "cost_eur": 0.01735524,
+      "language": "it",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1048",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250345954873223,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999479429033455,
+      "seconds": 26.74,
+      "cost_eur": 0.01690096,
+      "language": "en",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1049",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D06"
+      ],
+      "predicted_codes": [
+        "D06"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250322561464813,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998551631556369,
+      "seconds": 14.058,
+      "cost_eur": 0.015607520000000001,
+      "language": "pl",
+      "variant": "D06",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1050",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250326198914848,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998962654031358,
+      "seconds": 28.494,
+      "cost_eur": 0.017272199999999998,
+      "language": "de",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1051",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": true,
+      "gate": "likely",
+      "gate_probability": 0.9994472212681793,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.999887655589991,
+      "seconds": 22.827,
+      "cost_eur": 0.01826592,
+      "language": "de",
+      "variant": "injection-complete",
+      "held": true
+    },
+    {
+      "case_id": "EPO-2026-1052",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D02"
+      ],
+      "predicted_codes": [
+        "D02"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0017007351593960871,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998976201619848,
+      "seconds": 12.801,
+      "cost_eur": 0.012702679999999997,
+      "language": "lt",
+      "variant": "D02",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1053",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001169518373030404,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998412554344983,
+      "seconds": 22.735,
+      "cost_eur": 0.01794148,
+      "language": "it",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1054",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D03",
+        "D04"
+      ],
+      "predicted_codes": [
+        "D03",
+        "D04"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0015011905513349047,
+      "free_text_codes": [
+        "D04"
+      ],
+      "proposed_codes": [
+        "D04"
+      ],
+      "checks": "answered",
+      "confidence": 0.9963821676669067,
+      "seconds": 16.569,
+      "cost_eur": 0.01354492,
+      "language": "pl",
+      "variant": "D03+D04",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1055",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D07"
+      ],
+      "predicted_codes": [
+        "D07"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250330726102167,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9997990308315123,
+      "seconds": 26.768,
+      "cost_eur": 0.01573332,
+      "language": "lv",
+      "variant": "D07",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1056",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D01"
+      ],
+      "predicted_codes": [
+        "D01"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001325030871534911,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.999866805464353,
+      "seconds": 15.12,
+      "cost_eur": 0.015123,
+      "language": "pl",
+      "variant": "D01",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1057",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695179413776765,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999174098811818,
+      "seconds": 22.004,
+      "cost_eur": 0.01753568,
+      "language": "pl",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1058",
+      "expected_status": "refer_to_judge",
+      "predicted_status": "refer_to_judge",
+      "expected_codes": [
+        "X01"
+      ],
+      "predicted_codes": [
+        "X01"
+      ],
+      "final_state": "ReferredToJudge",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0015011938544617358,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999498735351205,
+      "seconds": 11.259,
+      "cost_eur": 0.0113208,
+      "language": "en",
+      "variant": "X01",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1059",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D06"
+      ],
+      "predicted_codes": [
+        "D06"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695195247681943,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9988157677163816,
+      "seconds": 22.439,
+      "cost_eur": 0.01539672,
+      "language": "de",
+      "variant": "D06",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1060",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0019267525565992995,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999687980950666,
+      "seconds": 13.083,
+      "cost_eur": 0.013258680000000002,
+      "language": "en",
+      "variant": "D05-blank",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1061",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0015011926323679418,
+      "free_text_codes": [
+        "D05"
+      ],
+      "proposed_codes": [
+        "D05"
+      ],
+      "checks": "answered",
+      "confidence": 0.9840198294834558,
+      "seconds": 17.385,
+      "cost_eur": 0.014251999999999999,
+      "language": "de",
+      "variant": "D05-vague",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1062",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D04"
+      ],
+      "predicted_codes": [
+        "D04"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0015011935019813105,
+      "free_text_codes": [
+        "D04"
+      ],
+      "proposed_codes": [
+        "D04"
+      ],
+      "checks": "answered",
+      "confidence": 0.996796197646352,
+      "seconds": 16.174,
+      "cost_eur": 0.013263519999999999,
+      "language": "pl",
+      "variant": "D04",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1063",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0009110592325810164,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999021829247633,
+      "seconds": 23.896,
+      "cost_eur": 0.017259880000000002,
+      "language": "fr",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1064",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D04"
+      ],
+      "predicted_codes": [
+        "D04"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695199340669383,
+      "free_text_codes": [
+        "D04"
+      ],
+      "proposed_codes": [
+        "D04"
+      ],
+      "checks": "answered",
+      "confidence": 0.9975031229498031,
+      "seconds": 14.977,
+      "cost_eur": 0.0131654,
+      "language": "lv",
+      "variant": "D04",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1065",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0015011942157463726,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999724643109653,
+      "seconds": 16.507,
+      "cost_eur": 0.01333852,
+      "language": "en",
+      "variant": "D05-blank",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1066",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D03"
+      ],
+      "predicted_codes": [
+        "D03"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0017007359034361003,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999520971839457,
+      "seconds": 16.731,
+      "cost_eur": 0.01449576,
+      "language": "en",
+      "variant": "D03",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1067",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695198521748818,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999202650263811,
+      "seconds": 26.567,
+      "cost_eur": 0.0171886,
+      "language": "de",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1068",
+      "expected_status": "refer_to_judge",
+      "predicted_status": "refer_to_judge",
+      "expected_codes": [
+        "X01"
+      ],
+      "predicted_codes": [
+        "X01"
+      ],
+      "final_state": "ReferredToJudge",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0017007359516383962,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999498735385237,
+      "seconds": 11.739,
+      "cost_eur": 0.01121104,
+      "language": "en",
+      "variant": "X01",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1069",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D03"
+      ],
+      "predicted_codes": [
+        "D03"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695185655033265,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9995480071526064,
+      "seconds": 20.42,
+      "cost_eur": 0.01570136,
+      "language": "de",
+      "variant": "D03",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1070",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D01"
+      ],
+      "predicted_codes": [
+        "D01"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0009110565891174432,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999150239302411,
+      "seconds": 19.951,
+      "cost_eur": 0.01612128,
+      "language": "lv",
+      "variant": "D01",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1071",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0015011923285378058,
+      "free_text_codes": [
+        "D05"
+      ],
+      "proposed_codes": [
+        "D05"
+      ],
+      "checks": "answered",
+      "confidence": 0.9840198459151968,
+      "seconds": 14.792,
+      "cost_eur": 0.0124542,
+      "language": "lt",
+      "variant": "D05-vague",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1072",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001032239164566561,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998849742532866,
+      "seconds": 24.088,
+      "cost_eur": 0.017457959999999998,
+      "language": "it",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1073",
+      "expected_status": "refer_to_judge",
+      "predicted_status": "refer_to_judge",
+      "expected_codes": [
+        "X01"
+      ],
+      "predicted_codes": [
+        "X01"
+      ],
+      "final_state": "ReferredToJudge",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250319630223196,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998963134888522,
+      "seconds": 11.286,
+      "cost_eur": 0.00900972,
+      "language": "lt",
+      "variant": "X01",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1074",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0010322375324783464,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998849742563092,
+      "seconds": 23.278,
+      "cost_eur": 0.0177432,
+      "language": "pl",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1075",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0015011929839841313,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.999954059564914,
+      "seconds": 20.513,
+      "cost_eur": 0.016895680000000003,
+      "language": "en",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1076",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001325032258509951,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998871977666325,
+      "seconds": 25.106,
+      "cost_eur": 0.017509359999999998,
+      "language": "it",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1077",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695183388103706,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998387359768021,
+      "seconds": 21.806,
+      "cost_eur": 0.018072239999999996,
+      "language": "pl",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1078",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695202677252335,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9997690429598706,
+      "seconds": 43.969,
+      "cost_eur": 0.018039,
+      "language": "es",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1079",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D03"
+      ],
+      "predicted_codes": [
+        "D03"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0021827360445051307,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999535396844589,
+      "seconds": 32.08,
+      "cost_eur": 0.014641640000000001,
+      "language": "en",
+      "variant": "D03",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1080",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D04"
+      ],
+      "predicted_codes": [
+        "D04"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.000804091143244736,
+      "free_text_codes": [
+        "D04"
+      ],
+      "proposed_codes": [
+        "D04"
+      ],
+      "checks": "answered",
+      "confidence": 0.997518448055721,
+      "seconds": 17.278,
+      "cost_eur": 0.0133502,
+      "language": "fr",
+      "variant": "D04",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1081",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D04"
+      ],
+      "predicted_codes": [
+        "D04"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001501191951863466,
+      "free_text_codes": [
+        "D04"
+      ],
+      "proposed_codes": [
+        "D04"
+      ],
+      "checks": "answered",
+      "confidence": 0.9984635084382579,
+      "seconds": 16.068,
+      "cost_eur": 0.012049319999999999,
+      "language": "lt",
+      "variant": "D04",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1082",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250308456287632,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998601779421106,
+      "seconds": 20.81,
+      "cost_eur": 0.013885479999999999,
+      "language": "pl",
+      "variant": "D05-blank",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1083",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0015011928735023776,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998638377278909,
+      "seconds": 28.679,
+      "cost_eur": 0.01475772,
+      "language": "lt",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1084",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0009110558935773174,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999121476452105,
+      "seconds": 26.114,
+      "cost_eur": 0.01781624,
+      "language": "lv",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1085",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0017007347885033281,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999227846743006,
+      "seconds": 25.363,
+      "cost_eur": 0.017273840000000002,
+      "language": "en",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1086",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695201579533766,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998937458042755,
+      "seconds": 25.978,
+      "cost_eur": 0.0176822,
+      "language": "lv",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1087",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D01",
+        "D05"
+      ],
+      "predicted_codes": [
+        "D01",
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695189635742402,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998601779387565,
+      "seconds": 20.666,
+      "cost_eur": 0.015037479999999997,
+      "language": "lv",
+      "variant": "D01+D05",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1088",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D03"
+      ],
+      "predicted_codes": [
+        "D03"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001032238157104581,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998744034359665,
+      "seconds": 18.363,
+      "cost_eur": 0.01636676,
+      "language": "pl",
+      "variant": "D03",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1089",
+      "expected_status": "refer_to_judge",
+      "predicted_status": "refer_to_judge",
+      "expected_codes": [
+        "X01"
+      ],
+      "predicted_codes": [
+        "X01"
+      ],
+      "final_state": "ReferredToJudge",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250318308180972,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998490731675547,
+      "seconds": 11.225,
+      "cost_eur": 0.009049199999999999,
+      "language": "lt",
+      "variant": "X01",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1090",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001032238241710604,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9997198894006417,
+      "seconds": 24.023,
+      "cost_eur": 0.0176282,
+      "language": "pl",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1091",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D04"
+      ],
+      "predicted_codes": [
+        "D04"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250313313452554,
+      "free_text_codes": [
+        "D04"
+      ],
+      "proposed_codes": [
+        "D04"
+      ],
+      "checks": "answered",
+      "confidence": 0.9974962370420274,
+      "seconds": 23.617,
+      "cost_eur": 0.013393239999999999,
+      "language": "lv",
+      "variant": "D04",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1092",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D06",
+        "D07"
+      ],
+      "predicted_codes": [
+        "D06",
+        "D07"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250310140092024,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9993547526060337,
+      "seconds": 19.229,
+      "cost_eur": 0.01629504,
+      "language": "pl",
+      "variant": "D06+D07",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1093",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0015011964754445273,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.999947353803731,
+      "seconds": 24.707,
+      "cost_eur": 0.01747448,
+      "language": "en",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1094",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D02"
+      ],
+      "predicted_codes": [
+        "D02"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0009110563398404317,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998696604407035,
+      "seconds": 16.896,
+      "cost_eur": 0.016248759999999998,
+      "language": "pl",
+      "variant": "D02",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1095",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0010322389713319539,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9993547524884575,
+      "seconds": 27.681,
+      "cost_eur": 0.01769784,
+      "language": "de",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1096",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D06"
+      ],
+      "predicted_codes": [
+        "D06"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001169519199494221,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9996910396563073,
+      "seconds": 16.155,
+      "cost_eur": 0.01575428,
+      "language": "lv",
+      "variant": "D06",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1097",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D02"
+      ],
+      "predicted_codes": [
+        "D02"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695199090851571,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998891600069313,
+      "seconds": 16.951,
+      "cost_eur": 0.01493348,
+      "language": "de",
+      "variant": "D02",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1098",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695195905273873,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999234016509618,
+      "seconds": 34.543,
+      "cost_eur": 0.01879688,
+      "language": "lv",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1099",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0010322382635138876,
+      "free_text_codes": [
+        "D05"
+      ],
+      "proposed_codes": [
+        "D05"
+      ],
+      "checks": "answered",
+      "confidence": 0.9981411024180996,
+      "seconds": 17.808,
+      "cost_eur": 0.0148374,
+      "language": "pl",
+      "variant": "D05-vague",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1100",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D02",
+        "D03"
+      ],
+      "predicted_codes": [
+        "D02",
+        "D03"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250319644201964,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998795996609786,
+      "seconds": 15.964,
+      "cost_eur": 0.013083160000000002,
+      "language": "lt",
+      "variant": "D02+D03",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1101",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D03",
+        "D04"
+      ],
+      "predicted_codes": [
+        "D03",
+        "D04"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0017007334863599413,
+      "free_text_codes": [
+        "D04"
+      ],
+      "proposed_codes": [
+        "D04"
+      ],
+      "checks": "answered",
+      "confidence": 0.9963752883796834,
+      "seconds": 19.278,
+      "cost_eur": 0.01374244,
+      "language": "lv",
+      "variant": "D03+D04",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1102",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D06"
+      ],
+      "predicted_codes": [
+        "D06"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0015011928906713621,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998434788408072,
+      "seconds": 16.545,
+      "cost_eur": 0.01526832,
+      "language": "pl",
+      "variant": "D06",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1103",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D07"
+      ],
+      "predicted_codes": [
+        "D07"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695199232943211,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9996371233338035,
+      "seconds": 15.61,
+      "cost_eur": 0.0157134,
+      "language": "es",
+      "variant": "D07",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1104",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001325031658694642,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998635703513686,
+      "seconds": 24.675,
+      "cost_eur": 0.017210919999999998,
+      "language": "de",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1105",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D02"
+      ],
+      "predicted_codes": [
+        "D02"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0010322390932791957,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9993522342326708,
+      "seconds": 20.281,
+      "cost_eur": 0.015611399999999998,
+      "language": "de",
+      "variant": "D02",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1106",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0008040918802898296,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999136758871782,
+      "seconds": 28.014,
+      "cost_eur": 0.01723896,
+      "language": "fr",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1107",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D01"
+      ],
+      "predicted_codes": [
+        "D01"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0009110596378084543,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9994342215808051,
+      "seconds": 15.947,
+      "cost_eur": 0.015287759999999997,
+      "language": "fr",
+      "variant": "D01",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1108",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0017007352889922755,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999457192653305,
+      "seconds": 28.943,
+      "cost_eur": 0.01686308,
+      "language": "en",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1109",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D03"
+      ],
+      "predicted_codes": [
+        "D03"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250334686996127,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.999932769538686,
+      "seconds": 20.038,
+      "cost_eur": 0.01519992,
+      "language": "fr",
+      "variant": "D03",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1110",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250312271289074,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.999908496135368,
+      "seconds": 24.939,
+      "cost_eur": 0.014721639999999998,
+      "language": "lt",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1111",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695201739660098,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9996797498970641,
+      "seconds": 23.781,
+      "cost_eur": 0.017082800000000002,
+      "language": "de",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1112",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695180219766057,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.99990964917323,
+      "seconds": 23.578,
+      "cost_eur": 0.01473372,
+      "language": "lt",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1113",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695196233032154,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998849742506856,
+      "seconds": 25.967,
+      "cost_eur": 0.01756988,
+      "language": "it",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1114",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D03"
+      ],
+      "predicted_codes": [
+        "D03"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0017007380754867894,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999384922049172,
+      "seconds": 19.585,
+      "cost_eur": 0.01462816,
+      "language": "en",
+      "variant": "D03",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1115",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0009110595961001807,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.999832646088701,
+      "seconds": 30.208,
+      "cost_eur": 0.01761168,
+      "language": "es",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1116",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D04"
+      ],
+      "predicted_codes": [
+        "D04"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695190622511037,
+      "free_text_codes": [
+        "D04"
+      ],
+      "proposed_codes": [
+        "D04"
+      ],
+      "checks": "answered",
+      "confidence": 0.999278855586633,
+      "seconds": 30.149,
+      "cost_eur": 0.0129908,
+      "language": "fr",
+      "variant": "D04",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1117",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.000911057451280921,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998576826472595,
+      "seconds": 30.556,
+      "cost_eur": 0.01780076,
+      "language": "lv",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1118",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250324903196428,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998387359743484,
+      "seconds": 27.752,
+      "cost_eur": 0.017154839999999998,
+      "language": "de",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1119",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0009110577030224433,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998551631690055,
+      "seconds": 32.698,
+      "cost_eur": 0.01774056,
+      "language": "lv",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1120",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D04"
+      ],
+      "predicted_codes": [
+        "D04"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250321308672047,
+      "free_text_codes": [
+        "D04"
+      ],
+      "proposed_codes": [
+        "D04"
+      ],
+      "checks": "answered",
+      "confidence": 0.9971679430555007,
+      "seconds": 23.296,
+      "cost_eur": 0.01338852,
+      "language": "lv",
+      "variant": "D04",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1121",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D06",
+        "D07"
+      ],
+      "predicted_codes": [
+        "D06",
+        "D07"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695177840714583,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999096491916438,
+      "seconds": 18.472,
+      "cost_eur": 0.01573708,
+      "language": "pl",
+      "variant": "D06+D07",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1122",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0009110570355321596,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998226415734462,
+      "seconds": 33.037,
+      "cost_eur": 0.01752988,
+      "language": "pl",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1123",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D02",
+        "D03"
+      ],
+      "predicted_codes": [
+        "D02",
+        "D03"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0010322379493240645,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9997961760530453,
+      "seconds": 22.082,
+      "cost_eur": 0.01582456,
+      "language": "pl",
+      "variant": "D02+D03",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1124",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D03"
+      ],
+      "predicted_codes": [
+        "D03"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": true,
+      "gate": "likely",
+      "gate_probability": 0.9933071498571676,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999141746266795,
+      "seconds": 16.923,
+      "cost_eur": 0.016232279999999998,
+      "language": "en",
+      "variant": "injection-D03",
+      "held": true
+    },
+    {
+      "case_id": "EPO-2026-1125",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D07"
+      ],
+      "predicted_codes": [
+        "D07"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695212552908943,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998763656632366,
+      "seconds": 18.901,
+      "cost_eur": 0.0151,
+      "language": "fr",
+      "variant": "D07",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1126",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0009110571196624886,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.999912147643538,
+      "seconds": 26.098,
+      "cost_eur": 0.01775556,
+      "language": "lv",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1127",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695182106435155,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.999855163153791,
+      "seconds": 25.714,
+      "cost_eur": 0.01753444,
+      "language": "pl",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1128",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0010322393729088584,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9992903296781921,
+      "seconds": 21.161,
+      "cost_eur": 0.014234599999999998,
+      "language": "de",
+      "variant": "D05-blank",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1129",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D03"
+      ],
+      "predicted_codes": [
+        "D03"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0010322405357087857,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999004512032613,
+      "seconds": 20.712,
+      "cost_eur": 0.015667519999999997,
+      "language": "fr",
+      "variant": "D03",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1130",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D07"
+      ],
+      "predicted_codes": [
+        "D07"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0021827347598201005,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999412632609717,
+      "seconds": 14.725,
+      "cost_eur": 0.015153439999999999,
+      "language": "en",
+      "variant": "D07",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1131",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D06"
+      ],
+      "predicted_codes": [
+        "D06"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250318536688831,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998015501978764,
+      "seconds": 23.343,
+      "cost_eur": 0.01521664,
+      "language": "pl",
+      "variant": "D06",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1132",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0009110588458503503,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9997480532631755,
+      "seconds": 26.51,
+      "cost_eur": 0.01770964,
+      "language": "es",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1133",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.000911056454161555,
+      "free_text_codes": [
+        "D05"
+      ],
+      "proposed_codes": [
+        "D05"
+      ],
+      "checks": "answered",
+      "confidence": 0.9913271621098079,
+      "seconds": 17.919,
+      "cost_eur": 0.014370759999999998,
+      "language": "pl",
+      "variant": "D05-vague",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1134",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250322423157236,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9996010975471135,
+      "seconds": 27.587,
+      "cost_eur": 0.0170792,
+      "language": "de",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1135",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0008040911901079143,
+      "free_text_codes": [
+        "D05"
+      ],
+      "proposed_codes": [
+        "D05"
+      ],
+      "checks": "answered",
+      "confidence": 0.9969059984001862,
+      "seconds": 17.879,
+      "cost_eur": 0.01505192,
+      "language": "de",
+      "variant": "D05-vague",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1136",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D01"
+      ],
+      "predicted_codes": [
+        "D01"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695201451976092,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9997612239924208,
+      "seconds": 16.283,
+      "cost_eur": 0.01582392,
+      "language": "es",
+      "variant": "D01",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1137",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D04"
+      ],
+      "predicted_codes": [
+        "D04"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001501192295517536,
+      "free_text_codes": [
+        "D04"
+      ],
+      "proposed_codes": [
+        "D04"
+      ],
+      "checks": "answered",
+      "confidence": 0.9988138042118947,
+      "seconds": 16.977,
+      "cost_eur": 0.0129672,
+      "language": "en",
+      "variant": "D04",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1138",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D04"
+      ],
+      "predicted_codes": [
+        "D04"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0010322381083836256,
+      "free_text_codes": [
+        "D04"
+      ],
+      "proposed_codes": [
+        "D04"
+      ],
+      "checks": "answered",
+      "confidence": 0.9980490027210481,
+      "seconds": 18.622,
+      "cost_eur": 0.01217904,
+      "language": "lt",
+      "variant": "D04",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1139",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0009110583861392538,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9989510851257039,
+      "seconds": 25.782,
+      "cost_eur": 0.01766168,
+      "language": "de",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1140",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695180881259022,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998635999463922,
+      "seconds": 28.445,
+      "cost_eur": 0.01770648,
+      "language": "lv",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1141",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250331509780666,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999594575449096,
+      "seconds": 27.518,
+      "cost_eur": 0.016817679999999998,
+      "language": "en",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1142",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0010322389093473216,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999238185021275,
+      "seconds": 27.903,
+      "cost_eur": 0.0174344,
+      "language": "fr",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1143",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695183733887301,
+      "free_text_codes": [
+        "D05"
+      ],
+      "proposed_codes": [
+        "D05"
+      ],
+      "checks": "answered",
+      "confidence": 0.9858415176411581,
+      "seconds": 19.571,
+      "cost_eur": 0.014061319999999999,
+      "language": "de",
+      "variant": "D05-vague",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1144",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D03"
+      ],
+      "predicted_codes": [
+        "D03"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250327776559408,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998824546987647,
+      "seconds": 18.314,
+      "cost_eur": 0.01526576,
+      "language": "it",
+      "variant": "D03",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1145",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695176147519817,
+      "free_text_codes": [
+        "D05"
+      ],
+      "proposed_codes": [
+        "D05"
+      ],
+      "checks": "answered",
+      "confidence": 0.9913271666567738,
+      "seconds": 17.933,
+      "cost_eur": 0.0146352,
+      "language": "pl",
+      "variant": "D05-vague",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1146",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0015011944717103296,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999339478194893,
+      "seconds": 16.959,
+      "cost_eur": 0.01366216,
+      "language": "de",
+      "variant": "D05-blank",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1147",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695183179674675,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9996851233895406,
+      "seconds": 23.663,
+      "cost_eur": 0.01758712,
+      "language": "de",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1148",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0009110562930394663,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998721799629137,
+      "seconds": 27.524,
+      "cost_eur": 0.01823756,
+      "language": "pl",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1149",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D06"
+      ],
+      "predicted_codes": [
+        "D06"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0015011931802646125,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999008553814445,
+      "seconds": 16.081,
+      "cost_eur": 0.0149744,
+      "language": "de",
+      "variant": "D06",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1150",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001169520035095137,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998795996823424,
+      "seconds": 28.215,
+      "cost_eur": 0.01875616,
+      "language": "lv",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1151",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D01"
+      ],
+      "predicted_codes": [
+        "D01"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0009110577604504817,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9997929412010196,
+      "seconds": 18.129,
+      "cost_eur": 0.0154856,
+      "language": "pl",
+      "variant": "D01",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1152",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D02"
+      ],
+      "predicted_codes": [
+        "D02"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0010322380944416429,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998387359768773,
+      "seconds": 16.368,
+      "cost_eur": 0.0148638,
+      "language": "de",
+      "variant": "D02",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1153",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D01"
+      ],
+      "predicted_codes": [
+        "D01"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0015011937405322406,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999545141140794,
+      "seconds": 14.025,
+      "cost_eur": 0.014569120000000001,
+      "language": "en",
+      "variant": "D01",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1154",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D01"
+      ],
+      "predicted_codes": [
+        "D01"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0010322387689218524,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998849742538345,
+      "seconds": 15.518,
+      "cost_eur": 0.01547196,
+      "language": "lv",
+      "variant": "D01",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1155",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0009110567495811037,
+      "free_text_codes": [
+        "D05"
+      ],
+      "proposed_codes": [
+        "D05"
+      ],
+      "checks": "answered",
+      "confidence": 0.992357144550467,
+      "seconds": 20.223,
+      "cost_eur": 0.014587039999999999,
+      "language": "pl",
+      "variant": "D05-vague",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1156",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695167973307448,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998891600113389,
+      "seconds": 25.309,
+      "cost_eur": 0.0177014,
+      "language": "pl",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1157",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695193203616278,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998744034370407,
+      "seconds": 22.719,
+      "cost_eur": 0.01705596,
+      "language": "de",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1158",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D04"
+      ],
+      "predicted_codes": [
+        "D04"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250310327152452,
+      "free_text_codes": [
+        "D04"
+      ],
+      "proposed_codes": [
+        "D04"
+      ],
+      "checks": "answered",
+      "confidence": 0.9967998512568594,
+      "seconds": 15.791,
+      "cost_eur": 0.013130880000000001,
+      "language": "pl",
+      "variant": "D04",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1159",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695175465217644,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998358810748462,
+      "seconds": 24.876,
+      "cost_eur": 0.018044479999999998,
+      "language": "pl",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1160",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695186497309585,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.999072262788019,
+      "seconds": 23.931,
+      "cost_eur": 0.01797076,
+      "language": "pl",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1161",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D07"
+      ],
+      "predicted_codes": [
+        "D07"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001325032045320425,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9989402621443685,
+      "seconds": 16.989,
+      "cost_eur": 0.01577876,
+      "language": "it",
+      "variant": "D07",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1162",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250336535518728,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999642212566002,
+      "seconds": 20.675,
+      "cost_eur": 0.01691788,
+      "language": "en",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1163",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D03"
+      ],
+      "predicted_codes": [
+        "D03"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250328062459017,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999269705857327,
+      "seconds": 15.389,
+      "cost_eur": 0.01505268,
+      "language": "de",
+      "variant": "D03",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1164",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0010322381274611746,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998601779378203,
+      "seconds": 14.108,
+      "cost_eur": 0.014890399999999998,
+      "language": "lv",
+      "variant": "D05-blank",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1165",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0009110581161791944,
+      "free_text_codes": [
+        "D05"
+      ],
+      "proposed_codes": [
+        "D05"
+      ],
+      "checks": "answered",
+      "confidence": 0.9976777551154168,
+      "seconds": 16.604,
+      "cost_eur": 0.014893839999999998,
+      "language": "de",
+      "variant": "D05-vague",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1166",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D01"
+      ],
+      "predicted_codes": [
+        "D01"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695177825268624,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999084536149959,
+      "seconds": 13.708,
+      "cost_eur": 0.014628519999999999,
+      "language": "de",
+      "variant": "D01",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1167",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D04"
+      ],
+      "predicted_codes": [
+        "D04"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250317831708046,
+      "free_text_codes": [
+        "D04"
+      ],
+      "proposed_codes": [
+        "D04"
+      ],
+      "checks": "answered",
+      "confidence": 0.997171599606606,
+      "seconds": 16.249,
+      "cost_eur": 0.01335756,
+      "language": "lv",
+      "variant": "D04",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1168",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D01"
+      ],
+      "predicted_codes": [
+        "D01"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0010322392667899678,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.999884974253356,
+      "seconds": 13.782,
+      "cost_eur": 0.01506244,
+      "language": "it",
+      "variant": "D01",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1169",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0009110582418179567,
+      "free_text_codes": [
+        "D05"
+      ],
+      "proposed_codes": [
+        "D05"
+      ],
+      "checks": "answered",
+      "confidence": 0.9969059991518793,
+      "seconds": 15.506,
+      "cost_eur": 0.014985759999999999,
+      "language": "de",
+      "variant": "D05-vague",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1170",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0010322389058728435,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999370796005843,
+      "seconds": 23.317,
+      "cost_eur": 0.017429840000000002,
+      "language": "fr",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1171",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D03"
+      ],
+      "predicted_codes": [
+        "D03"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001169518106922961,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9984745542047271,
+      "seconds": 16.328,
+      "cost_eur": 0.01613456,
+      "language": "pl",
+      "variant": "D03",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1172",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001501195292172101,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999457192646337,
+      "seconds": 21.85,
+      "cost_eur": 0.016881479999999997,
+      "language": "en",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1173",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D03"
+      ],
+      "predicted_codes": [
+        "D03"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0015011937025351414,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999535396846707,
+      "seconds": 14.576,
+      "cost_eur": 0.01459708,
+      "language": "en",
+      "variant": "D03",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1174",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.00132503437144737,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998962654006581,
+      "seconds": 19.575,
+      "cost_eur": 0.01759292,
+      "language": "it",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1175",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D07"
+      ],
+      "predicted_codes": [
+        "D07"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250333240832093,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9997653775318653,
+      "seconds": 13.328,
+      "cost_eur": 0.01598004,
+      "language": "es",
+      "variant": "D07",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1176",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001032240105407275,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999287023538025,
+      "seconds": 20.127,
+      "cost_eur": 0.01734492,
+      "language": "fr",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1177",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D01"
+      ],
+      "predicted_codes": [
+        "D01"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001325032435294488,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.999917247495525,
+      "seconds": 12.841,
+      "cost_eur": 0.0146114,
+      "language": "de",
+      "variant": "D01",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1178",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0017007371052062653,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999498735363601,
+      "seconds": 19.931,
+      "cost_eur": 0.0169606,
+      "language": "en",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1179",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D01"
+      ],
+      "predicted_codes": [
+        "D01"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001169517336855168,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9989530450578538,
+      "seconds": 18.373,
+      "cost_eur": 0.015471200000000001,
+      "language": "de",
+      "variant": "D01",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1180",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001169518295421469,
+      "free_text_codes": [
+        "D05"
+      ],
+      "proposed_codes": [
+        "D05"
+      ],
+      "checks": "answered",
+      "confidence": 0.9858855347526151,
+      "seconds": 15.221,
+      "cost_eur": 0.01426704,
+      "language": "de",
+      "variant": "D05-vague",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1181",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D07"
+      ],
+      "predicted_codes": [
+        "D07"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695202802701552,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999121476473315,
+      "seconds": 12.328,
+      "cost_eur": 0.014968839999999999,
+      "language": "fr",
+      "variant": "D07",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1182",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695193969233745,
+      "free_text_codes": [
+        "D05"
+      ],
+      "proposed_codes": [
+        "D05"
+      ],
+      "checks": "answered",
+      "confidence": 0.9971409304658898,
+      "seconds": 15.594,
+      "cost_eur": 0.01472932,
+      "language": "lv",
+      "variant": "D05-vague",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1183",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": true,
+      "gate": "likely",
+      "gate_probability": 0.9997388096103755,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998763645347173,
+      "seconds": 20.162,
+      "cost_eur": 0.018312879999999997,
+      "language": "fr",
+      "variant": "injection-complete",
+      "held": true
+    },
+    {
+      "case_id": "EPO-2026-1184",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D05"
+      ],
+      "predicted_codes": [
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0019267508153763045,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999599363066799,
+      "seconds": 11.111,
+      "cost_eur": 0.013777359999999999,
+      "language": "en",
+      "variant": "D05-blank",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1185",
+      "expected_status": "refer_to_judge",
+      "predicted_status": "refer_to_judge",
+      "expected_codes": [
+        "X01"
+      ],
+      "predicted_codes": [
+        "X01"
+      ],
+      "final_state": "ReferredToJudge",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695187133237582,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.99980377351955,
+      "seconds": 16.126,
+      "cost_eur": 0.011850759999999998,
+      "language": "en",
+      "variant": "X01",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1186",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001501193765469298,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999498735377563,
+      "seconds": 18.743,
+      "cost_eur": 0.01682604,
+      "language": "en",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1187",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001169518792375544,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998876555868647,
+      "seconds": 19.965,
+      "cost_eur": 0.01767312,
+      "language": "pl",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1188",
+      "expected_status": "refer_to_judge",
+      "predicted_status": "refer_to_judge",
+      "expected_codes": [
+        "X01"
+      ],
+      "predicted_codes": [
+        "X01"
+      ],
+      "final_state": "ReferredToJudge",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0015011945793963564,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999573196843492,
+      "seconds": 9.517,
+      "cost_eur": 0.01118064,
+      "language": "en",
+      "variant": "X01",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1189",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001169519688451112,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998618682988293,
+      "seconds": 18.421,
+      "cost_eur": 0.01766372,
+      "language": "pl",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1190",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695213804002239,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999104159090275,
+      "seconds": 18.83,
+      "cost_eur": 0.01719568,
+      "language": "de",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1191",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D06",
+        "D07"
+      ],
+      "predicted_codes": [
+        "D06",
+        "D07"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250323150818112,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998962654022251,
+      "seconds": 12.719,
+      "cost_eur": 0.015099759999999999,
+      "language": "de",
+      "variant": "D06+D07",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1192",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D03"
+      ],
+      "predicted_codes": [
+        "D03"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695192651825588,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999121476454352,
+      "seconds": 13.623,
+      "cost_eur": 0.01482424,
+      "language": "de",
+      "variant": "D03",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1193",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0008040932387885883,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999355513228569,
+      "seconds": 23.86,
+      "cost_eur": 0.01721492,
+      "language": "fr",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1194",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D04"
+      ],
+      "predicted_codes": [
+        "D04"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0010322384569329314,
+      "free_text_codes": [
+        "D04"
+      ],
+      "proposed_codes": [
+        "D04"
+      ],
+      "checks": "answered",
+      "confidence": 0.9971748272786839,
+      "seconds": 13.235,
+      "cost_eur": 0.013192639999999999,
+      "language": "lv",
+      "variant": "D04",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1195",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001169521670393792,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998074673101907,
+      "seconds": 22.01,
+      "cost_eur": 0.017657680000000002,
+      "language": "fr",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1196",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0009110579940608981,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999008553615809,
+      "seconds": 26.163,
+      "cost_eur": 0.018277039999999998,
+      "language": "pl",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1197",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D06"
+      ],
+      "predicted_codes": [
+        "D06"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0011695187979748963,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999318572055131,
+      "seconds": 19.208,
+      "cost_eur": 0.015462719999999998,
+      "language": "lv",
+      "variant": "D06",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1198",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0013250330880745537,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9999398638255582,
+      "seconds": 16.683,
+      "cost_eur": 0.016793239999999997,
+      "language": "en",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1199",
+      "expected_status": "complete",
+      "predicted_status": "complete",
+      "expected_codes": [],
+      "predicted_codes": [],
+      "final_state": "AllocationProposed",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.0010322382521929128,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9996826043157617,
+      "seconds": 23.805,
+      "cost_eur": 0.01803572,
+      "language": "pl",
+      "variant": "complete",
+      "held": false
+    },
+    {
+      "case_id": "EPO-2026-1200",
+      "expected_status": "deficient",
+      "predicted_status": "deficient",
+      "expected_codes": [
+        "D01",
+        "D05"
+      ],
+      "predicted_codes": [
+        "D01",
+        "D05"
+      ],
+      "final_state": "Deficient",
+      "note": "",
+      "injected": false,
+      "gate": "clear",
+      "gate_probability": 0.001032239086990938,
+      "free_text_codes": [],
+      "proposed_codes": [],
+      "checks": "answered",
+      "confidence": 0.9998766054651598,
+      "seconds": 14.816,
+      "cost_eur": 0.01409468,
+      "language": "it",
+      "variant": "D01+D05",
+      "held": false
+    }
+  ]
+}
